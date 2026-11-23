@@ -1,6 +1,6 @@
 /** Signed release metadata for optional workspace runtimes. */
 
-export const WORKSPACE_RUNTIME_CAPABILITIES = ['office', 'ptc'] as const
+export const WORKSPACE_RUNTIME_CAPABILITIES = ['office'] as const
 export type WorkspaceRuntimeCapability = typeof WORKSPACE_RUNTIME_CAPABILITIES[number]
 export const WORKSPACE_RUNTIME_TARGETS = ['win32-x64', 'darwin-arm64', 'darwin-x64', 'linux-x64'] as const
 export type WorkspaceRuntimeTarget = typeof WORKSPACE_RUNTIME_TARGETS[number]

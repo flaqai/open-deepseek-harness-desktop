@@ -27,8 +27,7 @@ function props(snapshot: PluginInventorySnapshot): PluginDiagnosticsSectionProps
   const unexpected = async (): Promise<never> => { throw new Error('unexpected mutation') }
   return {
     ...globals,
-    t,
-    close: vi.fn(),
+    t, close: vi.fn(),
     list: async () => snapshot,
     startDependencyDoctor: unexpected,
     getDependencyDoctor: unexpected,

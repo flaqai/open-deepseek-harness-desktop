@@ -23,7 +23,7 @@ jobs:
 
       - uses: actions/setup-node@v6
         with:
-          node-version: '24.22.1'
+          node-version: '24.22.3'
 
       - name: Verify profile qualification behavior
         run: pwsh -NoLogo -NoProfile -NonInteractive -File apps/desktop/scripts/windows-qualification-host.test.ps1

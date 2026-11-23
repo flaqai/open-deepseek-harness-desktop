@@ -1,11 +1,11 @@
 {
-  "nodeVersion": "24.22.1",
+  "nodeVersion": "24.22.3",
   "pythonVersion": "3.12.15",
   "pythonRelease": "20261021",
   "targets": {
     "win-x64": {
       "nodeArchive": "win-x64.zip",
-      "nodeSha256": "d2046d28c2c3dcd211ac5145c0bf30e2047ef9dfb306693c8c6e2eccd8b95fa5",
+      "nodeSha256": "e612af99f626ab415ea225af6bce5c971feb448cb5cae250bb1c3fa50c5f7d9f",
       "pythonTarget": "x86_64-pc-windows-msvc",
       "pythonSha256": "aac5d331fc3307343f95928fdbea4583f0d53973d08c7e1d081884fbd229a0e1",
       "wheels": [
@@ -29,7 +29,7 @@
     },
     "mac-arm64": {
       "nodeArchive": "darwin-arm64.tar.gz",
-      "nodeSha256": "89c682593d76cd44233fa53b1563264e7de9cbb189cad169135c5b4fadfbc0a7",
+      "nodeSha256": "ff6e17d4874b76d272212b908cc020d6e815fba5a6c7eaaa06add725840307fd",
       "pythonTarget": "aarch64-apple-darwin",
       "pythonSha256": "7b8d00b751db21cea87dc551a8f8165147c5fbc5251d5537d7e5497dde00a219",
       "wheels": [
@@ -53,7 +53,7 @@
     },
     "mac-x64": {
       "nodeArchive": "darwin-x64.tar.gz",
-      "nodeSha256": "d132557e7ee2b85af08b0c8c34338e65c6430f2238d01f727728ef42dc83b035",
+      "nodeSha256": "977614af0504c81045e7fd85596dbca0e5f951b96681516dadafedcca8c447f7",
       "pythonTarget": "x86_64-apple-darwin",
       "pythonSha256": "f12e0504397683d6be0745ffd4c39ef45a455cec169adf35c628840d06133773",
       "wheels": [
@@ -77,7 +77,7 @@
     },
     "linux-x64": {
       "nodeArchive": "linux-x64.tar.gz",
-      "nodeSha256": "eb6728e77c576a35162c122c45ccadf224d89ff00abc8dae46cc2897c6002d7c",
+      "nodeSha256": "061ec3e3062115705b56b51fa9cc330ab50d34b6969387d4e4b1a50c6809acc2",
       "pythonTarget": "x86_64-unknown-linux-gnu",
       "pythonSha256": "6d7521138fd33afddc1ccd08abb007d9a2829e38117c2576f9efdc0ec73ce772",
       "wheels": [

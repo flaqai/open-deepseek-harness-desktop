@@ -12,7 +12,7 @@ describe('platform application menus', () => {
     const menu = applicationMenuTemplate({ ...state, platform }, vi.fn())
     expect(menu.map(item => item.id)).toEqual([...(platform === 'darwin' ? ['app'] : []), 'file', 'edit', 'view', 'tools', 'window', 'help'])
     const items = flatten(menu)
-    for (const id of ['about', 'new-session', 'settings', 'updates', 'market', 'snapshots', 'models', 'custom-instructions', 'nas', 'cli-command', 'restart', 'quit']) {
+    for (const id of ['about', 'new-session', 'settings', 'updates', 'market', 'snapshots', 'models', 'custom-instructions', 'cli-command', 'restart', 'quit']) {
       expect(items.filter(item => item.id === id)).toHaveLength(1)
     }
     expect(items.some(item => item.id === 'open-web')).toBe(platform !== 'linux')
@@ -27,7 +27,7 @@ describe('platform application menus', () => {
     const tools = menu.find(item => item.id === 'tools')?.submenu
     if (!Array.isArray(tools)) throw new Error('missing Tools menu')
     expect(tools.filter(item => item.type !== 'separator').map(item => item.id))
-      .toEqual(['external-tools', 'models', 'custom-instructions', 'nas', 'market', 'recovery', 'cli-command', 'restart'])
+      .toEqual(['external-tools', 'models', 'custom-instructions', 'market', 'recovery', 'cli-command', 'restart'])
     const recovery = tools.find(item => item.id === 'recovery')?.submenu
     if (!Array.isArray(recovery)) throw new Error('missing Recovery menu')
     expect(recovery.filter(item => item.type !== 'separator').map(item => item.id))
@@ -91,7 +91,7 @@ describe('platform application menus', () => {
     expect(commandEnabled('about', { ...state, ready: false, clientAvailable: true })).toBe(true)
     expect(commandEnabled('about', { ...state, ready: false, clientAvailable: false })).toBe(false)
     expect(commandEnabled('about', { ...state, busy: true })).toBe(false)
-    for (const command of ['models', 'custom-instructions', 'nas'] as const) {
+    for (const command of ['models', 'custom-instructions'] as const) {
       expect(commandEnabled(command, { ...state, ready: false })).toBe(false)
       expect(commandEnabled(command, { ...state, busy: true })).toBe(false)
     }

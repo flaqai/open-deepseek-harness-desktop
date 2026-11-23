@@ -37,14 +37,6 @@ export interface WebStartupValues {
   publicUrl?: string
   /** Explicit `--trusted-host` authorities, in argument order. */
   trustedHosts: string[]
-  /** Whether this invocation is the NAS deployment carrier. */
-  nas: boolean
-  /** Operator-visible NAS name. */
-  nasName?: string
-  /** Optional fixed first pairing code; normally generated at boot. */
-  pairingCode?: string
-  /** Per-device credential lifetime. */
-  deviceLifetimeDays: number
   /** Server certificate chain and unencrypted private key supplied together. */
   tls?: TlsConfig
 }
@@ -56,10 +48,6 @@ interface WebOptions {
   port?: string
   publicUrl?: string
   trustedHost?: string[]
-  nas?: boolean
-  nasName?: string
-  pairingCode?: string
-  deviceLifetimeDays?: string
   tlsCert?: string
   tlsKey?: string
 }
@@ -73,15 +61,11 @@ function webCommand(): Command {
     .name('dsh --profile web')
     .description('Serve the DeepSeek Harness browser UI.')
     .helpOption('-h, --help', 'show this help')
-    .option('--host <host>', 'bind address: one concrete IPv4 or IPv6 literal; 0.0.0.0 requires --nas')
+    .option('--host <host>', 'bind address: one concrete IPv4 or IPv6 literal of a local interface; wildcard addresses are rejected')
     .option('--no-open', 'do not open the Web UI in the default browser')
     .option('--port <port>', 'listen port; pass 0 to let the OS pick a free one')
     .option('--public-url <url>', 'advertise this HTTP(S) root in the printed, opened, runtime-context, and DSH_WEB_URL forms; grants no trust')
     .option('--trusted-host <authority...>', 'extra authority the /api browser-trust fence accepts (host or host:port; repeatable)')
-    .option('--nas', 'serve as a remote NAS runtime behind a trusted HTTPS reverse proxy')
-    .option('--nas-name <name>', 'operator-visible NAS name')
-    .option('--pairing-code <code>', 'fixed initial 8-digit pairing code (otherwise generated)')
-    .option('--device-lifetime-days <days>', 'paired device credential lifetime', '90')
     .option('--tls-cert <file>', 'PEM server certificate chain; requires --tls-key')
     .option('--tls-key <file>', 'unencrypted PEM private key; requires --tls-cert')
     .addHelpText('after', `
@@ -108,22 +92,11 @@ export function apply(ctx: Context): void {
   const program = webCommand()
   program.action(() => {
     const options = program.opts<WebOptions>()
-    if (options.host !== undefined && isWildcardHost(options.host)
-      && !(options.nas === true && options.host === '0.0.0.0')) {
+    if (options.host !== undefined && isWildcardHost(options.host)) {
       program.error(`error: --host ${options.host} is an unspecified (wildcard) address, which is not supported: binding every interface would expose remote code execution to the network; bind one concrete IPv4 or IPv6 address instead`)
     }
     if (options.port !== undefined && !/^\d+$/.test(options.port)) {
       program.error(`error: --port must be a number, got ${JSON.stringify(options.port)}`)
-    }
-    if (options.nas === true && (options.trustedHost?.length ?? 0) === 0) {
-      program.error('error: --nas requires at least one --trusted-host authority')
-    }
-    if (options.pairingCode !== undefined && !/^\d{8}$/.test(options.pairingCode)) {
-      program.error('error: --pairing-code must contain exactly 8 digits')
-    }
-    if (options.deviceLifetimeDays === undefined || !/^\d+$/.test(options.deviceLifetimeDays)
-      || Number(options.deviceLifetimeDays) < 1) {
-      program.error('error: --device-lifetime-days must be a positive integer')
     }
     let tls: TlsConfig | undefined
     if (options.tlsCert !== undefined && options.tlsKey !== undefined) {
@@ -145,10 +118,6 @@ export function apply(ctx: Context): void {
       ...options.publicUrl !== undefined && { publicUrl: options.publicUrl },
       ...tls !== undefined && { tls },
       trustedHosts: options.trustedHost ?? [],
-      nas: options.nas === true,
-      ...options.nasName !== undefined && { nasName: options.nasName },
-      ...options.pairingCode !== undefined && { pairingCode: options.pairingCode },
-      deviceLifetimeDays: Number(options.deviceLifetimeDays),
     } satisfies WebStartupValues)
   })
   parseCmdline(ctx, program)

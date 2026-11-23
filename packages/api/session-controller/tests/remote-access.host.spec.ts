@@ -8,24 +8,21 @@
  */
 
 import { Context } from '@deepseek-ai/cordis'
-import { AttachmentId } from '@deepseek-ai/dsh-attachment'
+import type { AttachmentId } from '@deepseek-ai/dsh-attachment/types'
+import { brandString } from '@deepseek-ai/dsh-brand'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '@deepseek-ai/dsh-agent-loop-testkit'
 import TypertGatewayService from '@deepseek-ai/dsh-api-gateway'
 import type { RemoteAccessBinding, RemoteAccessRole } from '@deepseek-ai/dsh-api-remote-access'
-import { createUserMessage, LlmAdapter, type GenerateOptions, type StreamChunk } from '@deepseek-ai/dsh-llm'
-import { Peer } from '@deepseek-ai/dsh-client-connection'
-import { NasAccess } from '@deepseek-ai/dsh-client-connection/src/nas-access.ts'
-import { installNasPolicy } from '@deepseek-ai/dsh-client-connection/src/nas-policy.ts'
-import { MemoryCredentials } from '../../../credentials/credentials/tests/memory.ts'
-import { SessionId } from '@deepseek-ai/dsh-session'
+import { createUserMessage } from '@deepseek-ai/dsh-llm'
+import type { SessionId } from '@deepseek-ai/dsh-session'
 import { remoteMethods, type PeerId, type PeerScope, type Principal, type RemoteInvocation } from '@deepseek-ai/dsh-typert-protocol'
 import TypertRegistry from '@deepseek-ai/dsh-typert-registry'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type SessionController from '../src/index.ts'
 import { ApiSessionList } from '../src/list.ts'
 import type { SessionControlFrame, SessionRequestId, SessionSearchValue } from '../src/types.ts'
-import { createSessionTestController, testSessionPersistence } from './test-remote.ts'
+import { createSessionTestController } from './test-remote.ts'
 
 declare module '@deepseek-ai/dsh-typert-protocol' {
   interface PrincipalMap {
@@ -36,8 +33,8 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
 
 const OWNER: Principal = { kind: 'owner' }
 const GUEST: Principal = { kind: 'test-guest', guest: 'session-controller' }
-const SHARED = SessionId('shared-session')
-const PRIVATE = SessionId('private-session')
+const SHARED = brandString<SessionId>('shared-session')
+const PRIVATE = brandString<SessionId>('private-session')
 
 /** Calls the Session list and control methods; each item still needs a Session role. */
 const LISTER: RemoteAccessRole<'global'> = { name: 'test:session-lister', resource: 'global', actions: ['session/list', 'session/control'] }
@@ -78,7 +75,7 @@ function guestCall(ctx: Context, method: string, args: Readonly<Record<string, u
   return ctx.typertGateway.invoke({ peer, namespace: 'session', method, args })
 }
 
-async function harness(options: { provider?: string; model?: string } = {}): Promise<{
+async function harness(): Promise<{
   readonly ctx: Context
   readonly controller: SessionController
   readonly shared: Agent
@@ -91,7 +88,7 @@ async function harness(options: { provider?: string; model?: string } = {}): Pro
   await ctx.plugin(TypertRegistry)
   await mountAgentLoopTestDependencies(ctx)
   const loop = await mountAgentLoopTestHarness(ctx)
-  const shared = await loop.create(SHARED, options, { cwd: '/tmp' })
+  const shared = await loop.create(SHARED, {}, { cwd: '/tmp' })
   const hidden = await loop.create(PRIVATE, {}, { cwd: '/tmp' })
   const controller = await createSessionTestController(ctx, { defaultModelSelection: () => ({ provider: 'p', model: 'm' }), cwd: '/tmp' })
   const as = (principal: Principal, method: string): Context => {
@@ -112,71 +109,7 @@ function message(text: string) {
 }
 
 describe('Session Controller access', () => {
-  it.each([false, true])('records the active NAS task caller, including queued successor=%s', async (queuedSuccessor) => {
-    const { ctx, shared } = await harness({ provider: 'p', model: 'm' })
-    const failures: unknown[] = []
-    ctx.on('agent/error', ({ error }) => { failures.push(error) })
-    const entered = Promise.withResolvers<boolean>()
-    const nextEntered = Promise.withResolvers<boolean>()
-    const finishFirst = Promise.withResolvers<boolean>()
-    let calls = 0
-    class WaitingAdapter extends LlmAdapter {
-      async *stream(options: GenerateOptions): AsyncIterable<StreamChunk> {
-        calls += 1
-        if (calls === 1) entered.resolve(true)
-        else nextEntered.resolve(true)
-        if (queuedSuccessor && calls === 1) {
-          await finishFirst.promise
-          yield { type: 'finish', reason: { kind: 'stop' } }
-          return
-        }
-        if (!options.signal?.aborted) await new Promise<boolean>((resolve) => {
-          options.signal?.addEventListener('abort', () => { resolve(true) }, { once: true })
-        })
-        yield { type: 'finish', reason: { kind: 'aborted', failure: { code: 'UNKNOWN', message: 'Test task cancelled' } } }
-      }
-    }
-    ctx.llm.registerAdapter(['p'], new WaitingAdapter())
-    vi.spyOn(console, 'log').mockImplementation(() => {})
-    const access = await NasAccess.create(new MemoryCredentials(ctx), {
-      enabled: true, name: 'NAS', version: 'test', protocolVersion: 1, trustedHosts: [], deviceLifetimeDays: 90,
-    })
-    vi.spyOn(access, 'device').mockImplementation(id => ({ id, role: 'user', name: id,
-      createdAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 100_000).toISOString() }))
-    ctx.provide('sessionPersistence', testSessionPersistence(ctx, { list: async () => [] }))
-    ctx.provide('workspaceRegistry', { list: () => [], archivedSessionIds: [], pinnedSessionIds: [] } as never)
-    await installNasPolicy(ctx, access)
-    await ctx.plugin(TypertGatewayService)
-    const first = new Peer(ctx, { principal: { kind: 'nas', deviceId: 'first' } })
-    const other = new Peer(ctx, { principal: { kind: 'nas', deviceId: 'other' } })
-    const invoke = (peer: PeerScope, method: string, request: object) => ctx.typertGateway.invoke({
-      peer, namespace: 'session', method, args: { request },
-    })
-    await expect(invoke(first, 'prompt', {
-      sessionId: SHARED, requestId: 'nas-owned-request', mode: 'queue', content: [{ type: 'text', text: 'Hold this task' }],
-    })).resolves.toEqual({ accepted: true })
-    await Promise.race([entered.promise, shared.whenIdle().then(() => {
-      throw new Error(`Task ended before the adapter started: ${failures.map(error => error instanceof Error ? error.stack : String(error)).join('; ')}`)
-    })])
-    expect(shared.status).toBe('running')
-    await expect(invoke(other, 'cancel', { sessionId: SHARED })).rejects.toMatchObject({ code: 'remote-access/denied' })
-    if (queuedSuccessor) {
-      await expect(invoke(other, 'prompt', {
-        sessionId: SHARED, requestId: 'nas-queued-request', mode: 'queue', content: [{ type: 'text', text: 'Queued task' }],
-      })).resolves.toEqual({ accepted: true })
-      await expect(invoke(other, 'cancel', { sessionId: SHARED })).rejects.toMatchObject({ code: 'remote-access/denied' })
-      finishFirst.resolve(true)
-      await nextEntered.promise
-      await expect(invoke(first, 'cancel', { sessionId: SHARED })).rejects.toMatchObject({ code: 'remote-access/denied' })
-      await expect(invoke(other, 'cancel', { sessionId: SHARED })).resolves.toEqual({ accepted: true })
-    } else {
-      await expect(invoke(first, 'cancel', { sessionId: SHARED })).resolves.toEqual({ accepted: true })
-    }
-    await shared.whenIdle()
-    expect(shared.status).toBe('idle')
-    await expect(invoke(first, 'cancel', { sessionId: SHARED })).rejects.toMatchObject({ code: 'remote-access/denied' })
-  })
-  it('owns the Session resource kind and its default sessionId field', async () => {
+  it('owns the Session resource kind and its default resolver', async () => {
     const { ctx } = await harness()
     expect(() => ctx.typert.resources.register('session', { field: 'sessionId' })).toThrow(/already registered/)
   })
@@ -342,7 +275,7 @@ describe('Session Controller access', () => {
     await ctx.plugin(TypertGatewayService)
     const bindings = guestPolicy(ctx)
     const ref = {
-      attachmentId: AttachmentId(`sha256:${'ab'.repeat(32)}`),
+      attachmentId: brandString<AttachmentId>(`sha256:${'ab'.repeat(32)}`),
       mediaType: 'image/png' as const, bytes: 2, width: 1, height: 1,
     }
     hidden.session.append('user/message', createUserMessage({

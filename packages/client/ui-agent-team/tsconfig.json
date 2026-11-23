@@ -30,7 +30,7 @@
       "path": "../../core/agent"
     },
     {
-      "path": "../ui-subagent"
+      "path": "../ui-session-panel"
     },
     {
       "path": "../locale/tsconfig.client.json"
@@ -60,7 +60,7 @@
       "path": "../../core/session"
     },
     {
-      "path": "../ui-workspace"
+      "path": "../ui-workspace/tsconfig.client.json"
     },
     {
       "path": "../ui-plugin-manager/tsconfig.client.json"

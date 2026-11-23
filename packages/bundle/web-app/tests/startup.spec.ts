@@ -3,7 +3,7 @@
  * releases a consumer whose config reads `ctx.webStartup` directly.
  */
 
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -13,13 +13,12 @@ import Include from '@deepseek-ai/cordis-plugin-include'
 import { internals, provideCmdline } from '@deepseek-ai/dsh-cmdline'
 import { afterEach, describe, expect, it } from 'vitest'
 import { apply, WEB_STARTUP_SERVICE, type WebStartupValues } from '../src/startup.ts'
-import { Config as WebRuntimeConfig } from '../src/index.ts'
 
 /** What one fixture boot observed. */
 interface Observed {
   exits: number[]
   out: string
-  readerConfig?: WebStartupValues & { nasRuntime?: WebRuntimeConfig['nas'] }
+  readerConfig?: unknown
 }
 
 const disposers: (() => Promise<void>)[] = []
@@ -37,21 +36,15 @@ afterEach(async () => {
 /**
  * Mount the real provider and a consumer using injection-ordered config.
  * @param args - the invocation's inner arguments.
- * @param readBundleNas - whether the consumer evaluates the shipped NAS expression.
  * @returns the service value and observed consumer/process effects.
  */
-async function bootProvider(args: string[], readBundleNas = false): Promise<{
+async function bootProvider(args: string[]): Promise<{
   values: WebStartupValues | undefined
   observed: Observed
 }> {
   const dir = mkdtempSync(join(tmpdir(), 'dsh-web-startup-'))
   tempDirs.push(dir)
   const observed: Observed = { exits: [], out: '' }
-  const nasRow = readBundleNas
-    ? readFileSync(new URL('../cordis.patch.yml', import.meta.url), 'utf8')
-      .split('\n').find(line => /^\s+nas: !!js /.test(line))
-    : undefined
-  if (readBundleNas && nasRow === undefined) throw new Error('Web bundle is missing its NAS runtime expression')
   writeFileSync(join(dir, 'reader.mjs'), `
 export function apply(_ctx, config) { globalThis.__webStartupObserved.readerConfig = config }
 `)
@@ -67,14 +60,11 @@ export const apply = ctx => globalThis.__webStartupApply(ctx)
     `  name: ${pathToFileURL(join(dir, 'reader.mjs')).href}`,
     `  inject: [${WEB_STARTUP_SERVICE}]`,
     '  config:',
-    '    host: !!js "ctx.webStartup.host ?? (ctx.webStartup.nas ? \'0.0.0.0\' : \'127.0.0.1\')"',
+    "    host: !!js ctx.webStartup.host ?? '127.0.0.1'",
     '    openBrowser: !!js ctx.webStartup.openBrowser',
     '    port: !!js ctx.webStartup.port ?? 3080',
     '    publicUrl: !!js ctx.webStartup.publicUrl',
     '    trustedHosts: !!js ctx.webStartup.trustedHosts',
-    '    nas: !!js ctx.webStartup.nas',
-    '    deviceLifetimeDays: !!js ctx.webStartup.deviceLifetimeDays',
-    ...nasRow === undefined ? [] : [nasRow.replace(/^\s+nas:/, '    nasRuntime:')],
     '    tls: !!js ctx.webStartup.tls',
     '- id: provider',
     `  name: ${pathToFileURL(join(dir, 'provider.mjs')).href}`,
@@ -119,8 +109,6 @@ describe('web command-line provider', () => {
       openBrowser: false,
       port: 8080,
       trustedHosts: ['lab.internal', 'lab-2.internal', '10.0.0.9'],
-      nas: false,
-      deviceLifetimeDays: 90,
       tls: { certFile: 'fullchain.pem', keyFile: 'private-key.pem' },
     })
     expect(observed.readerConfig).toEqual(values)
@@ -139,14 +127,12 @@ describe('web command-line provider', () => {
 
   it('leaves deployment values to each consumer when flags omit them', async () => {
     const { values, observed } = await bootProvider([])
-    expect(values).toEqual({ openBrowser: true, trustedHosts: [], nas: false, deviceLifetimeDays: 90 })
+    expect(values).toEqual({ openBrowser: true, trustedHosts: [] })
     expect(observed.readerConfig).toEqual({
       host: '127.0.0.1',
       openBrowser: true,
       port: 3080,
       trustedHosts: [],
-      nas: false,
-      deviceLifetimeDays: 90,
     })
   })
 
@@ -169,60 +155,6 @@ describe('web command-line provider', () => {
     expect(observed.exits).toEqual([1])
   })
 
-  it('rejects the intentionally unsupported all-interfaces host before the consumer activates', async () => {
-    const { values, observed } = await bootProvider(['--host', '0.0.0.0'])
-    expect(observed.out).toContain('--host 0.0.0.0 is an unspecified (wildcard) address')
-    expect(values).toBeUndefined()
-    expect(observed.readerConfig).toBeUndefined()
-    expect(observed.exits).toEqual([1])
-  })
-
-  it('allows all-interfaces binding only for an explicitly trusted NAS deployment', async () => {
-    const { values, observed } = await bootProvider([
-      '--host', '0.0.0.0',
-      '--trusted-host', 'harness.example.com',
-      '--nas',
-      '--nas-name', 'Studio NAS',
-      '--pairing-code', '12345678',
-      '--device-lifetime-days', '30',
-    ])
-    expect(values).toEqual({
-      host: '0.0.0.0', openBrowser: true, trustedHosts: ['harness.example.com'],
-      nas: true, nasName: 'Studio NAS', pairingCode: '12345678', deviceLifetimeDays: 30,
-    })
-    expect(observed.exits).toEqual([])
-  })
-
-  it('requires explicit NAS trust even when a public URL is advertised', async () => {
-    const { values, observed } = await bootProvider([
-      '--nas', '--public-url', 'https://nas.example/ui',
-    ])
-    expect(observed.out).toContain('--nas requires at least one --trusted-host authority')
-    expect(values).toBeUndefined()
-    expect(observed.readerConfig).toBeUndefined()
-    expect(observed.exits).toEqual([1])
-  })
-
-  it.each(['::', '::ffff:0.0.0.0'])('rejects NAS wildcard spelling %s outside the IPv4 carrier', async (host) => {
-    const { values, observed } = await bootProvider(['--nas', '--trusted-host', 'nas.example', '--host', host])
-    expect(values).toBeUndefined()
-    expect(observed.exits).toEqual([1])
-  })
-
-  it('resolves the shipped NAS expression into the required runtime configuration', async () => {
-    const { observed } = await bootProvider([
-      '--nas', '--trusted-host', 'nas.example', '--nas-name', 'Studio NAS',
-      '--pairing-code', '12345678', '--device-lifetime-days', '30',
-    ], true)
-    expect(observed.exits).toEqual([])
-    const nas = observed.readerConfig?.nasRuntime
-    expect(nas).toMatchObject({
-      enabled: true, name: 'Studio NAS',
-      protocolVersion: 1, pairingCode: '12345678', deviceLifetimeDays: 30,
-    })
-    expect(nas?.version).toBeTypeOf('string')
-    expect(new WebRuntimeConfig({ nas }).nas).toEqual(nas)
-  })
   it('publishes --public-url as advertisement only, leaving the fence to --trusted-host', async () => {
     const { values, observed } = await bootProvider([
       '--public-url', 'https://web.example/ui',
@@ -232,8 +164,6 @@ describe('web command-line provider', () => {
       openBrowser: true,
       publicUrl: 'https://web.example/ui',
       trustedHosts: ['lab.internal'],
-      nas: false,
-      deviceLifetimeDays: 90,
     })
     expect(observed.readerConfig).toEqual({
       host: '127.0.0.1',
@@ -241,24 +171,7 @@ describe('web command-line provider', () => {
       port: 3080,
       publicUrl: 'https://web.example/ui',
       trustedHosts: ['lab.internal'],
-      nas: false,
-      deviceLifetimeDays: 90,
     })
-    expect(observed.exits).toEqual([])
-  })
-
-  it('defaults an explicitly enabled NAS deployment to all interfaces', async () => {
-    const { values, observed } = await bootProvider([
-      '--trusted-host', 'harness.example.com',
-      '--nas',
-      '--nas-name', 'Studio NAS',
-      '--pairing-code', '12345678',
-    ])
-    expect(values).toEqual({
-      openBrowser: true, trustedHosts: ['harness.example.com'],
-      nas: true, nasName: 'Studio NAS', pairingCode: '12345678', deviceLifetimeDays: 90,
-    })
-    expect(observed.readerConfig).toMatchObject({ host: '0.0.0.0', nas: true })
     expect(observed.exits).toEqual([])
   })
 

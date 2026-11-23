@@ -232,13 +232,13 @@ describe('bundled plugin seed', () => {
     expect(archivePaths).toContain(`package/lib/${generatedHostChunk}`)
     expect(new Set(manifest.plugins.map(entry => entry.seedId)).size).toBe(manifest.plugins.length)
     expect(manifest.plugins.find(entry => entry.packageName === 'dsh-better-sidebar'))
-      .toMatchObject({ version: '0.24.1', refreshPolicy: 'pinned', approvedBuilds: ['node-pty'] })
+      .toMatchObject({ version: '0.32.1', refreshPolicy: 'pinned', approvedBuilds: ['node-pty'] })
     expect(Object.fromEntries(manifest.plugins.flatMap(entry => (
       entry.managedUpgradeFrom === undefined ? [] : [[entry.packageName, entry.managedUpgradeFrom]]
     )))).toEqual({
       '@xmanrui/dsh-im': ['3.0.6'],
       'dsh-pocket': ['1.14.5', '2.10.6'],
-      'dsh-better-sidebar': ['0.16.1', '0.21.1'],
+      'dsh-better-sidebar': ['0.16.1', '0.21.1', '0.24.1'],
     })
     expect(manifest.plugins.map(entry => entry.packageName)).not.toContain('@deepseek-ai/dsh-subagent-codex')
     expect(manifest.plugins.map(entry => entry.packageName)).not.toContain('@deepseek-ai/dsh-subagent-claude-code')

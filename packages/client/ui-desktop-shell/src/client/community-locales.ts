@@ -8,7 +8,6 @@ import { DESKTOP_ADDITIONAL_TRANSLATIONS } from './community-translations/deskto
 import { COMMUNITY_TRANSLATIONS } from './community-translations/index.ts'
 import { COMMUNITY_SURFACE_TRANSLATIONS } from './community-translations/surfaces.ts'
 import { DOWNLOAD_NETWORK_TRANSLATIONS } from './download-network-locales.ts'
-import { NAS_TRANSLATIONS } from './nas-locales.ts'
 import { ru } from './locales.ts'
 
 /** Additional languages offered by Open DSH Desktop. */
@@ -54,7 +53,6 @@ export function registerDesktopLanguages(ctx: Context): () => void {
       dictionaries['desktop-shell'] = {
         ...dictionaries['desktop-shell'],
         ...(definition.id === 'ru' ? ru : DOWNLOAD_NETWORK_TRANSLATIONS[definition.id]),
-        ...(definition.id === 'ru' ? {} : NAS_TRANSLATIONS[definition.id]),
         ...DESKTOP_ADDITIONAL_TRANSLATIONS[definition.id],
       }
       for (const [namespace, dictionary] of Object.entries(dictionaries)) {

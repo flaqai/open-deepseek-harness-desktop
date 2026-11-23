@@ -8,9 +8,9 @@
 
 左侧工作区浏览区域在对话仍打开时发生故障，会显示局部重试入口，不重启 Harness 或清空历史。桌面端把有限长度、脱敏后的工作区前端错误及可取得的堆栈写入 `harness.log`。仅监听当前选中 Harness 的主框架，排除其他控制台输出及内嵌框架，并限制重复错误的记录频率。这些记录用于后续诊断，不能据此确认此前未记录故障的原因。
 
-本工作区使用 Harness 0.2.2-rc.2 和开发版 Desktop 0.2.2-rc.2，以及外部 Node 24.22.1。Electron 固定为 44.9.3，electron-builder 固定为 26.17.0，pnpm 固定为 11.28.5。macOS 安装版要求 macOS 13.5 或更高版本；这是内置 Node 二进制的最低要求，不能只根据 Electron 推断系统兼容性。
+本工作区使用 Harness 0.2.3-alpha.2 和开发版 Desktop 0.2.3-alpha.2，以及外部 Node 24.22.3。Electron 固定为 44.11.5，electron-builder 固定为 26.17.0，pnpm 固定为 11.28.5。macOS 安装版要求 macOS 13.5 或更高版本；这是内置 Node 二进制的最低要求，不能只根据 Electron 推断系统兼容性。
 
-托管 Python 运行时采用 Astral 20261021 构建的 CPython 3.12.15，保留 cp312 wheel 包 ABI。独立 Node 更新包含 [CVE-2026-111497 修复](https://nodejs.org/en/blog/release/v24.22.1)；Electron 则链接 Chromium 的 Brotli，不能只凭其显示的 Node 版本判断解码库补丁状态。Pillow 12.3.0 仍携带独立构建、尚未验证包含该修复的 Brotli 库，更新 CPython 不会替换它。Office 原生依赖也需单独核验供应方修复。这些源码更新不代表新安装包已验收，也不会修复已经安装的副本。用户选择的自定义解释器保持不变。
+托管 Python 运行时采用 Astral 20261021 构建的 CPython 3.12.15，保留 cp312 wheel 包 ABI。独立 Node 更新包含 [CVE-2026-111497 修复](https://nodejs.org/en/blog/release/v24.22.3)；Electron 则链接 Chromium 的 Brotli，不能只凭其显示的 Node 版本判断解码库补丁状态。Pillow 12.3.0 仍携带独立构建、尚未验证包含该修复的 Brotli 库，更新 CPython 不会替换它。Office 原生依赖也需单独核验供应方修复。这些源码更新不代表新安装包已验收，也不会修复已经安装的副本。用户选择的自定义解释器保持不变。
 
 会话历史遵循完整的 V0 → V1 → V2 → V3 → V4 迁移链。迁移保留旧代文件并写入经过校验的后继文件，但不能假设旧客户端能理解新写入的 V4 数据。插件快照不包含会话，也不能撤销会话格式升级。复用重要历史数据前，应使用数据目录的隔离副本验证升级。
 
@@ -18,9 +18,10 @@
 
 桌面端会在启动依赖变更前检查缺失的本地归档来源。恢复界面只有在逐项展示并确认全部替换版本后，才会采用精确、已校验的预装版本替换缺失来源；无关自定义来源保持不变。修复在候选环境中进行并保留原始元数据，随后仍须验证正常启动。完整撤回候选后，原活动 Profile 可以在当前核心检查下重新启动。已经恢复环境但尚未删除的闲置候选目录可保留待清理记录，该状态本身不表示活动 Profile 已损坏。归档清理仅在正常就绪及事务提交后、持有变更租约时执行，并只考虑有明确完整性依据的受管归档。有保留快照、未结事务或引用信息不完整时继续保护归档；来源不明的历史归档保持保留。
 
+<a id="run-from-this-checkout"></a>
 ## 从当前仓库运行
 
-开发时使用已修补的 Node 24.22.1，先构建仓库，再启动桌面应用。包声明中更宽的引擎范围表示兼容性，不代表已覆盖安全补丁：
+开发时使用已修补的 Node 24.22.3，先构建仓库，再启动桌面应用。包声明中更宽的引擎范围表示兼容性，不代表已覆盖安全补丁：
 
 ```sh
 node scripts/install-dependencies.mjs
@@ -124,7 +125,7 @@ Windows 辅助卸载向导默认保留本地配置和数据。用户可以主动
 
 每个原生安装包都内置一份根据 `primary-runtime-lock.json` 构建的目标平台 Python 3.12 归档，其中包含 NumPy、pandas、Pillow、lxml、python-docx、python-pptx、openpyxl、XlsxWriter 及锁定的传递依赖。打包流程会先使用原生解释器验证依赖，再把归档及其目标元数据加入 Electron 资源。已发布客户端只接受匹配原生目标、预期文件名、大小上限、SHA-256 和载荷摘要的归档；安装包缺少归档时视为安装损坏，不会回退到联网下载 Python。
 
-`OptionalRuntimeManager` 统一拥有有界输出、归档策略、原子解压、共享的 `userData/optional-runtimes` 缓存，以及按规范化 `DSH_HOME` 保存的独立引用。渲染层 IPC 只能提交 `office` 或 `ptc`，不能提交 URL、路径或包坐标。托管 Python 与目标平台的官方 LibreOffice Kit 引擎随安装包提供；Office 文档预览无需为 Profile 启用 Office 技能，即可使用已安装的引擎。启动时从实际选中的 Harness 运行时定位 Office；引擎不可用会记录日志，但不会中断桌面启动，用户明确启用 Office 时仍会得到校验错误。在本地 Profile 启用 Office 技能时也使用这些已安装资源，无需下载引擎。启用操作通过现有启动 Profile 事务写入受管块；只有普通客户端与事件分发都正常就绪并提交事务后，状态才会从等待重启变为已启用。Office 加载 `@deepseek-ai/dsh-host-workspace-runtime`，由它发布 `load_workspace_dependencies` 和内置 Office Skill，并显式指向经过校验的载荷以及安装包 Node/pnpm。PTC 使用独立受管块，Windows 不支持。实验性 PTC 适配包不在默认 CLI 依赖中；用户手动启用后，Desktop 会在重启事务中通过 npm 把同一发行版本的适配包安装到该 Profile。此 PTC 启用操作需要联网；安装失败时保留先前的 Profile。停用一项不会影响另一项。NAS 模式中的两张卡片仅展示不可用状态。
+`OptionalRuntimeManager` 统一拥有有界输出、归档策略、原子解压、共享的 `userData/optional-runtimes` 缓存，以及按规范化 `DSH_HOME` 保存的独立引用。渲染层 IPC 只能提交 `office`，不能提交 URL、路径或包坐标。托管 Python 与目标平台的官方 LibreOffice Kit 引擎随安装包提供；Office 文档预览无需为 Profile 启用 Office 技能，即可使用已安装的引擎。启动时从实际选中的 Harness 运行时定位 Office；引擎不可用会记录日志，但不会中断桌面启动，用户明确启用 Office 时仍会得到校验错误。在本地 Profile 启用 Office 技能时也使用这些已安装资源，无需下载引擎。启用操作通过现有启动 Profile 事务写入受管块；只有普通客户端与事件分发都正常就绪并提交事务后，状态才会从等待重启变为已启用。Office 加载 `@deepseek-ai/dsh-host-workspace-runtime`，由它发布 `load_workspace_dependencies` 和内置 Office Skill，并显式指向经过校验的载荷以及安装包 Node/pnpm。升级时，启动事务移除社区桌面生成的旧 Python PTC 受管块，同时保留 Office、托管 Python 和其他用户配置。
 
 自定义 CPython 的探测和 pip 命令会显式使用 UTF-8 模式，Windows 也一样。启动变更遇到缺少单侧应用受管标记的 Office 块时，仅在对应受管条目唯一的情况下重建；条目含糊时保持原文件不变，并要求手动恢复。
 
@@ -171,7 +172,7 @@ npm run package:desktop:macos:arm64
 npm run package:desktop:macos:x64
 ```
 
-产物写入 `.artifacts/desktop-macos/`。原生安装包携带 Harness 生产依赖、Node 24.22.1、pnpm 11.28.5、目标平台 Python 归档和官方 LibreOffice Kit 引擎、小型工作运行时适配模块、内置 Office Skill 资源，以及独立的预构建 Profile 模板。macOS 与 Linux 将 Harness 存在 `harness-runtime.tar` 中，启动时先解压到按版本划分的用户数据目录，再从实际运行时定位 Office 引擎；Windows 使用展开的 `Resources/harness`。打包在 Harness 运行时中保留并校验针对目标平台选择的引擎；缺少引擎会使安装包校验失败。复制 `.app` 时一并安装核心资源。安装程序不执行用户插件脚本，也不选择配置目录。准备阶段验证固定 Node 与 Python 校验值，将模板迁移到含空格的路径，检查正常启动和离线卸载插件。最终资源校验在打包及 macOS 签名后执行。安装、文件部署、Doctor、服务端就绪、客户端就绪和第二次启动分别记录耗时；部署加快不代表整个启动已经加快。
+产物写入 `.artifacts/desktop-macos/`。原生安装包携带 Harness 生产依赖、Node 24.22.3、pnpm 11.28.5、目标平台 Python 归档和官方 LibreOffice Kit 引擎、小型工作运行时适配模块、内置 Office Skill 资源，以及独立的预构建 Profile 模板。macOS 与 Linux 将 Harness 存在 `harness-runtime.tar` 中，启动时先解压到按版本划分的用户数据目录，再从实际运行时定位 Office 引擎；Windows 使用展开的 `Resources/harness`。打包在 Harness 运行时中保留并校验针对目标平台选择的引擎；缺少引擎会使安装包校验失败。复制 `.app` 时一并安装核心资源。安装程序不执行用户插件脚本，也不选择配置目录。准备阶段验证固定 Node 与 Python 校验值，将模板迁移到含空格的路径，检查正常启动和离线卸载插件。最终资源校验在打包及 macOS 签名后执行。安装、文件部署、Doctor、服务端就绪、客户端就绪和第二次启动分别记录耗时；部署加快不代表整个启动已经加快。
 
 重定位后的 Profile 元数据在 JSON 与 pnpm 锁文件中统一使用正斜杠配置目录路径，Windows 也如此。本地归档的依赖地址必须一致，才能执行冻结安装与离线维护。
 
@@ -185,7 +186,7 @@ npm run package:desktop:macos:x64
 npm run package:desktop:win:x64
 ```
 
-安装程序写入 `.artifacts/desktop-windows/DeepSeek-Harness-windows-x64.exe`。它包含官方 Windows x64 Node 24.22.1 可执行文件、pnpm 11.28.5，以及保留真实 `node_modules` 层级且无符号链接的 Harness 生产依赖闭包，用户无需在 `PATH` 中安装 Node 或 pnpm。Harness 环境会把内置运行时放在最前面，保证包含 `%SystemRoot%`、`System32`、Wbem 与 Windows PowerShell，再保留 Electron 启动时继承的用户 PATH。因此插件可以按裸命令名启动 Windows 系统程序和已继承的第三方命令。未出现在这份继承 PATH 中的第三方工具仍不可用；客户端运行期间修改注册表 PATH 或安装新命令后需要重启应用，客户端不会执行 PowerShell profile 来发现其他命令。Electron Builder 运行前，准备脚本会校验官方 Node 归档的 SHA-256、必需的 Windows 原生模块、内置 pnpm 版本，并实际启动 Harness 等待就绪。
+安装程序写入 `.artifacts/desktop-windows/DeepSeek-Harness-windows-x64.exe`。它包含官方 Windows x64 Node 24.22.3 可执行文件、pnpm 11.28.5，以及保留真实 `node_modules` 层级且无符号链接的 Harness 生产依赖闭包，用户无需在 `PATH` 中安装 Node 或 pnpm。Harness 环境会把内置运行时放在最前面，保证包含 `%SystemRoot%`、`System32`、Wbem 与 Windows PowerShell，再保留 Electron 启动时继承的用户 PATH。因此插件可以按裸命令名启动 Windows 系统程序和已继承的第三方命令。未出现在这份继承 PATH 中的第三方工具仍不可用；客户端运行期间修改注册表 PATH 或安装新命令后需要重启应用，客户端不会执行 PowerShell profile 来发现其他命令。Electron Builder 运行前，准备脚本会校验官方 Node 归档的 SHA-256、必需的 Windows 原生模块、内置 pnpm 版本，并实际启动 Harness 等待就绪。
 
 Windows CI 会在构建安装包前运行首次启动候选事务的聚焦测试和原生打包检查。安装版烟雾测试先检查首次启动，再检查升级与卸载。若只修改验收代码，已完成的候选安装包可免于重新构建，但打包输入指纹、打包工作流、预装插件内容和 EXE 哈希必须一致；快速预检和完整安装版烟雾测试仍会执行。产品代码或打包工作流有改动时必须重新构建安装包。
 
@@ -216,17 +217,9 @@ npm run package:desktop:linux:x64
 DEB 与 RPM 文件写入 `.artifacts/desktop-linux/`。与 macOS 相同，它们包含目标平台原生的 Node、pnpm 与 Harness 生产运行时归档。手动触发的 `Desktop packages` 工作流会构建所选原生目标并生成 `SHA256SUMS`。选择全部目标时上传八个安装包资产：四个 macOS DMG/ZIP 文件、Windows EXE 与 ZIP 文件，以及两个 Linux DEB/RPM 文件。产物只保留为 Actions artifact；工作流没有发布 GitHub Release 的权限。
 
 <a id="nas-runtime-mode"></a>
-## NAS 运行端模式
+## 从 NAS 预览版升级
 
-Desktop 可以保存多个 Linux NAS 运行端，并在本地 Harness 与一个已选远程运行端之间切换。NAS 拥有插件、模型设置、会话与工作区；窗口等展示偏好仍保存在当前设备。选择 NAS 后会跳过本地 Profile 引导和本地 Harness 启动。连接失败会明确展示，未由用户显式切换时绝不会回退到本机。
-
-配对使用十分钟有效的八位码和随机逐设备 Bearer grant，grant 通过 Electron `safeStorage` 保存。自签名来源需要核对并固定 SHA-256 证书指纹。请求只向精确匹配的已选 HTTPS/WSS 来源附加 grant。远程 preload 由正向白名单组装：保留设备偏好、生命周期重启与就绪报告、Release 检查和 NAS 管理，同时不提供本机日志、插件与进程控制、诊断、命令行注册、文件系统或环境变量能力。新增本机 preload 方法不会自动暴露给远程页面，只有显式更新远程投影及其精确键测试后才会开放。mDNS 结果只是不受信任的地址建议，仍必须核对证书并完成配对。Compose 部署与备份要求见 [`../../deploy/nas/README.zh.md`](../../deploy/nas/README.zh.md)。
-
-NAS 仅在保存配对凭据或为 NAS 操作读取已有凭据时访问系统安全存储。本地启动、读取状态、选择本地运行端及删除配对均不会查询或解锁它，即使已有保存的 NAS 记录也如此。`secureStorageAvailable` 在凭据操作检查可用性前省略；省略不表示不可用。自动化 NAS 测试注入隔离的加密实现，不访问用户钥匙串。下载代理密码独立按需加密。
-
-`DesktopNasRuntimeAuthority` 统一拥有运行端选择、配对确认、证书 pin、精确 origin 凭据注入、身份检查、设备撤销、连接展示和重启顺序。Electron 生命周期、窗口、TLS、请求与 IPC 代码只是该 seam 上的 adapters，不再重复实现 NAS 策略。
-
-`@deepseek-ai/dsh-nas-protocol` 统一拥有 NAS 线路协议 v1 的方法、路由、JSON 文档、构造和运行时校验。Desktop 网络代码是该 seam 上的一个 adapter，NAS 运行端主机是另一个。
+社区桌面版 0.2.3-alpha.2 启动本机 Harness。旧 NAS 上的会话、工作区和配置仍留在原服务器，桌面启动不读取旧配对凭据。升级前可从旧版导出会话并备份工作区。官方远程访问继续通过本机 Harness 提供。
 
 ## 进程生命周期
 

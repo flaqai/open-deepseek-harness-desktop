@@ -78,7 +78,12 @@ function surface(locale: keyof typeof COMMUNITY_TRANSLATIONS, extra: SurfaceExtr
       'error.notText': preview['error.notText'] ?? '', 'error.notRegularFile': preview['error.notRegularFile'] ?? '',
       'error.unavailable': preview['error.unavailable'] ?? '', retry: preview.retry ?? '',
     },
-    documentMarkdown: { 'viewer.label': extra.markdown[0], 'code.copy': extra.markdown[1], 'code.copied': extra.markdown[2], footnotes: extra.markdown[3] },
+    documentMarkdown: { 'viewer.label': extra.markdown[0], 'code.copy': extra.markdown[1], 'code.copied': extra.markdown[2], footnotes: extra.markdown[3],
+      ...(locale === 'ko' ? {
+        'summary.title': '컨텍스트 요약',
+        'summary.expired': '이 미리 보기는 만료되었습니다. 페이지를 새로 고치면 이전 창에서 연 콘텐츠는 유지되지 않습니다.',
+      } : {}),
+    },
     sidebarPdf: {
       ...zoom,
       title: extra.pdf[0], pageImage: extra.pdf[1], loading: extra.pdf[2], rendering: extra.pdf[3], failed: extra.pdf[4],

@@ -47,10 +47,9 @@ Installers include Node.js, pnpm, and the Harness runtime, so users do not need 
 - **Built-in support for 9 interface languages**: Simplified Chinese, English, Japanese, Korean, German, French, Spanish, Portuguese (Brazil), and Russian. Switch languages in Settings without installing a language plugin.
 - [AI conversation workspace](#ai-conversation-workspace): adjustable content, turn navigation, exact token usage, queued messages, and richer image and file handling.
 - [First launch and independent data environments](#first-launch-and-independent-data-environments): import an official configuration, share a directory directly, or start fresh.
-- [NAS runtime (preview)](#nas-runtime-preview): a community-provided Linux runtime that lets multiple desktop clients use one Profile, conversation store, and Workspace set.
 - [Plugin discovery, installation, and updates](#plugin-discovery-installation-and-updates): live market data, categories, local status, direct installation, and online updates.
 - [Experimental capabilities](#experimental-capabilities): preinstalled Browser Use and Computer Use Native, with Auto review and other backends available on demand.
-- [Bundled work runtimes](#bundled-work-runtimes): use bundled or local Python, then enable the Office toolkit or experimental Python PTC separately.
+- [Bundled work runtimes](#bundled-work-runtimes): use bundled or local Python with the Office toolkit.
 - [Supercharged diagnostics](#supercharged-diagnostics): inspect pnpm, Cordis, and Loader state before startup, then exercise, quarantine, or recover plugins.
 - [Customizable Settings navigation](#customizable-settings-navigation): scroll, reorder, and preserve the user's Settings layout.
 - [Desktop enhancements](#desktop-enhancements-to-the-upstream-web-experience): native installers, tray operation, quick restart, notifications, logs, updates, and system integration.
@@ -93,35 +92,9 @@ After initial setup, the data directory can still be changed from **Settings →
 
 After entry, the setup wizard can configure a model API key, connect phone access, set up WeChat or Feishu and other IM bots, and optionally connect Codex. Every task can be skipped and completed later from Settings.
 
-### NAS runtime (preview)
+### Upgrading from the NAS preview
 
-When several computers need the same plugins, model settings, conversation history, and workspaces, run the community-provided Compose deployment on a Linux x64/arm64 NAS and pair it from **Settings → Runtime & NAS**. This is an experimental Open DeepSeek Harness Desktop capability, not an official DeepSeek Harness desktop distribution. The NAS owns `/config` and `/workspaces`; Desktop acts only as its client, never places a local Profile on SMB/NFS, and never silently falls back to the local runtime after a connection failure.
-
-NAS mode shares plugins, model settings, sessions, and Workspaces. Window, theme, notification, and download preferences remain on each computer. Before first use, back up the directories that will be mounted as `/config` and `/workspaces`; do not keep the only copy of important data in this preview capability.
-
-#### Prepare and start the NAS
-
-1. Obtain this repository on a Linux x64/arm64 NAS with Docker Compose, open [`deploy/nas`](../../deploy/nas/README.md), and copy `.env.example` to `.env`.
-2. Configure a dedicated root HTTPS hostname such as `harness.local`; v1 does not accept a subpath such as `https://host/path`. Make the hostname resolve to the NAS from every desktop computer.
-3. Point `CONFIG_PATH` and `WORKSPACES_PATH` at durable, backed-up NAS directories, then set `PUID` and `PGID` to a user and group that can write both directories. Set `HTTPS_PORT` only when another external HTTPS port is required.
-4. Start Compose by following the [NAS deployment guide](../../deploy/nas/README.md). The Harness container does not publish its HTTP port to the LAN; by default, only Caddy HTTPS accepts client connections.
-5. Read the eight-digit pairing code from the Harness container log and obtain the site certificate's TLS SHA-256 fingerprint separately from the NAS administration terminal. The code is valid for ten minutes. Ten consecutive incorrect attempts require waiting for the next ten-minute window and reading the new code.
-
-#### Pair and connect Desktop
-
-1. Open **Settings → Runtime & NAS**. Select **Search for NAS on the network**, or enter `https://<NAS_HOSTNAME>` directly. An mDNS result only fills the address and does not establish trust.
-2. Enter a recognizable name for the current computer and the eight-digit pairing code, then select **Inspect certificate**.
-3. Compare the displayed SHA-256 fingerprint character by character with the value from the NAS administration terminal. Only after an exact match, select the trust confirmation and then **Trust and pair**. Do not establish identity from the LAN discovery result alone.
-4. After pairing, select **Test connection** on the saved NAS card. When the connection is healthy, select **Connect and restart**. After Desktop fully restarts, the NAS supplies tasks, plugins, model settings, sessions, and Workspaces.
-
-Each computer receives its own device credential, which is valid for 90 days by default and stored through protected system storage. To stop one computer from connecting, open **Manage devices** on the NAS card from another connected Desktop and revoke that device. Revocation does not delete sessions or Workspaces on the NAS.
-
-#### Return to local, back up, and recover
-
-- **Use local** restarts Desktop with the current computer's data directory. It neither moves nor deletes NAS data. Switch to local before removing the active NAS from this computer's saved list.
-- Desktop does not silently fall back to local when the NAS is offline or its certificate changes. Use **Test connection** first. If the fingerprint changes unexpectedly, do not trust it until confirming whether Caddy's `caddy_data` was deleted or the HTTPS proxy was replaced.
-- `/config` contains sessions, plugins, and model settings; `/workspaces` contains shared work directories. Back up both before upgrading NAS containers. Desktop files are not migrated automatically and must be copied through an explicit user operation.
-- With an existing HTTPS reverse proxy, connect the proxy only to `harness:3080` on the same Docker network. Do not publish port 3080 directly to the LAN. See the [NAS deployment guide](../../deploy/nas/README.md) for complete commands, reverse-proxy guidance, and current limitations.
+Community Desktop 0.2.3-alpha.2 starts the local Harness. Conversations and workspaces on a former NAS stay on that server. Export needed conversations from the previous version and back up the NAS workspace before upgrading. Official mobile access remains available.
 
 ## Plugin discovery, installation, and updates
 
@@ -264,9 +237,7 @@ Editable inputs have a separate menu with undo, redo, cut, copy, paste, select-a
 
 ### Bundled work runtimes
 
-Each desktop installer contains managed CPython 3.12 for its platform together with NumPy, pandas, Pillow, lxml, python-docx, python-pptx, openpyxl, XlsxWriter, and their locked transitive dependencies. **Settings → Tools & capabilities → Work runtimes** still separates Python selection, the Office toolkit, and Python PTC, and advanced users may select an existing CPython 3.10+ installation. The installer also includes the official platform-specific LibreOffice Kit engine; Office document previews can use it without first enabling the Office toolkit for a Profile. The app does not discover or invoke a system LibreOffice installation. The managed Python already contains the Office Python dependencies, while changes to existing packages in a custom interpreter require confirmation. Selecting Python alone exposes no model tool. Office and experimental PTC are activated independently, and PTC remains available only on macOS and Linux with a separate non-sandbox execution warning.
-
-On first activation, the app verifies and extracts the bundled Python archive into its application cache. Office and PTC remain independently enabled per `DSH_HOME`. Office uses the verified engine in the installer rather than downloading it; the experimental PTC adapter may still require a network install for this release. The user then chooses **Quick restart to enable**. Both cards are disabled in NAS mode because this release does not extend the NAS remote-install protocol. Disabling a capability removes only its managed Profile configuration and never removes Python from the installed application.
+Each desktop installer contains managed CPython 3.12, Office document dependencies, and the platform's LibreOffice Kit engine. Office preview can use the bundled engine directly. Enable Office skills for a Profile in **Settings → Tools & capabilities → Workspace runtime**. The same page supports an existing local CPython 3.10+ interpreter and asks for confirmation before changing its installed packages. The app verifies and extracts the bundled Python archive when first enabled. The experimental Python PTC adapter has been retired. Bundled Python and PDF preview remain available.
 
 ### Experimental capabilities
 

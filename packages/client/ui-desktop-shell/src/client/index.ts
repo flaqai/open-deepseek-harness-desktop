@@ -5,7 +5,7 @@ import * as editableMenuLocales from './editable-menu-locales.ts'
 
 import { createElement } from 'react'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import { IconInfoOutlineMedium, IconGlobeOutlineMedium, type EditableHistoryRegistry } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconInfoOutlineMedium, type EditableHistoryRegistry } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { Context } from '@deepseek-ai/cordis'
 import type { ConnectionHandle } from '@deepseek-ai/dsh-client-connection/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
@@ -20,7 +20,6 @@ import { DesktopLogDirectoryAction } from './DesktopLogDirectoryAction.tsx'
 import { DesktopSidebarUpdateButton } from './DesktopSidebarUpdateButton.tsx'
 import { DesktopDownloadProgress } from './DesktopDownloadProgress.tsx'
 import { DesktopUpdateBadge } from './DesktopUpdateBadge.tsx'
-import { NasRuntimeSection } from './NasRuntimeSection.tsx'
 import { readDesktopBridge, readDesktopLocalShell } from './bridge.ts'
 import { captureDesktopReturnTarget, requestDesktopReturn } from './browser-return.ts'
 import { DesktopShellController } from './controller.ts'
@@ -110,10 +109,7 @@ export function apply(ctx: Context): void {
           open: (request) => { inner.settingsNavigation.open(request) },
           hasSection: id => inner.slots.entries('settings.section').some(entry => entry.options.id === id),
           general: (destination) => { controller.navigate(destination) },
-          openRemoteControl: async () => {
-            if ((await bridge.shell.getCapabilities()).runtimeKind === 'nas') {
-              throw new Error(inner.locale.bind(NS)('remote.nasUnavailable'))
-            }
+          openRemoteControl: () => {
             const plugins = inner.get('pluginNavigation')
             if (plugins === undefined) throw new Error(inner.locale.bind(NS)('menu.unavailable'))
             plugins.openBundle('@agents-anywhere/dsh-bridge-next')
@@ -158,14 +154,6 @@ export function apply(ctx: Context): void {
       },
     }),
   }, DesktopAboutSection))
-  const nasBridge = bridge.nas
-  if (nasBridge !== undefined) ctx.slots.inject('settings.section.icon', () => ctx.slots.register({
-    name: 'settings.section.icon', id: 'nas-runtime',
-  }, ({ size }: PropsRuntime<'settings.section.icon'>) => createElement(IconGlobeOutlineMedium, { size })))
-  if (nasBridge !== undefined) ctx.slots.inject('settings.section', () => ctx.slots.register({
-    name: 'settings.section', id: 'nas-runtime', order: 45, label: () => ctx.locale.bind(NS)('nas.nav'), locale: NS,
-    inject: () => ({ bridge: nasBridge }),
-  }, NasRuntimeSection))
   if (localShell !== undefined) ctx.slots.inject('settings.action', () => ctx.slots.register({
     name: 'settings.action', id: 'desktop-log-directory', order: -10, locale: NS,
     inject: () => ({ openLog: () => localShell.openLog() }),

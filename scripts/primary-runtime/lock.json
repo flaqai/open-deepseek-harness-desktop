@@ -1,11 +1,11 @@
 {
-  "nodeVersion": "24.22.1",
+  "nodeVersion": "24.22.3",
   "pythonVersion": "3.12.15",
   "pythonRelease": "20261021",
   "targets": {
     "win-x64": {
       "nodeArchive": "win-x64.zip",
-      "nodeSha256": "d2046d28c2c3dcd211ac5145c0bf30e2047ef9dfb306693c8c6e2eccd8b95fa5",
+      "nodeSha256": "e612af99f626ab415ea225af6bce5c971feb448cb5cae250bb1c3fa50c5f7d9f",
       "pythonTarget": "x86_64-pc-windows-msvc",
       "pythonSha256": "aac5d331fc3307343f95928fdbea4583f0d53973d08c7e1d081884fbd229a0e1",
       "wheels": [
@@ -29,7 +29,7 @@
     },
     "mac-arm64": {
       "nodeArchive": "darwin-arm64.tar.gz",
-      "nodeSha256": "89c682593d76cd44233fa53b1563264e7de9cbb189cad169135c5b4fadfbc0a7",
+      "nodeSha256": "ff6e17d4874b76d272212b908cc020d6e815fba5a6c7eaaa06add725840307fd",
       "pythonTarget": "aarch64-apple-darwin",
       "pythonSha256": "7b8d00b751db21cea87dc551a8f8165147c5fbc5251d5537d7e5497dde00a219",
       "wheels": [
@@ -53,7 +53,7 @@
     },
     "mac-x64": {
       "nodeArchive": "darwin-x64.tar.gz",
-      "nodeSha256": "d132557e7ee2b85af08b0c8c34338e65c6430f2238d01f727728ef42dc83b035",
+      "nodeSha256": "977614af0504c81045e7fd85596dbca0e5f951b96681516dadafedcca8c447f7",
       "pythonTarget": "x86_64-apple-darwin",
       "pythonSha256": "f12e0504397683d6be0745ffd4c39ef45a455cec169adf35c628840d06133773",
       "wheels": [
@@ -77,7 +77,7 @@
     },
     "linux-x64": {
       "nodeArchive": "linux-x64.tar.gz",
-      "nodeSha256": "eb6728e77c576a35162c122c45ccadf224d89ff00abc8dae46cc2897c6002d7c",
+      "nodeSha256": "061ec3e3062115705b56b51fa9cc330ab50d34b6969387d4e4b1a50c6809acc2",
       "pythonTarget": "x86_64-unknown-linux-gnu",
       "pythonSha256": "6d7521138fd33afddc1ccd08abb007d9a2829e38117c2576f9efdc0ec73ce772",
       "wheels": [
@@ -101,7 +101,7 @@
     },
     "linux-arm64": {
       "nodeArchive": "linux-arm64.tar.gz",
-      "nodeSha256": "33c37be234ba8bee041961047b19160f4d7d0f164e8e246f78bdd10feff148b3",
+      "nodeSha256": "261af2af250dfd7e9f25cf151d1b2713a0adf8f10a9ad116c4947f68627affe8",
       "pythonTarget": "aarch64-unknown-linux-gnu",
       "pythonSha256": "b4567aa5a11f51b540c4dfd9e082ebf23e554f8ac17b85caa6cea23e83693394",
       "wheels": [
@@ -154,6 +154,10 @@
       "sha256": "9a5db42bc5dff014806c58a20b9eae7322a134abb6fce3c92c181bfb275ec5b3"
     },
     {
+      "url": "https://files.pythonhosted.org/packages/3f/4b/77e8ad4ac42c9d93600f40541a50e9feb3a61d2bbee2d76f659346072051/pypdf-6.21.4-py3-none-any.whl",
+      "sha256": "33e4fb41ca352810eb4e9838aa0d82d6888a5f8bf682f43e99cce5faa666255c"
+    },
+    {
       "url": "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl",
       "sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8"
     },
@@ -174,6 +178,7 @@
     "Pillow": "12.3.0",
     "lxml": "6.1.3",
     "XlsxWriter": "3.2.9",
+    "pypdf": "6.21.4",
     "typing_extensions": "4.16.0",
     "et_xmlfile": "2.0.0"
   }

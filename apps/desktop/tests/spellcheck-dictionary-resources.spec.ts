@@ -18,7 +18,7 @@ const configSchema = z.object({
 describe('bundled spellcheck resource validation', () => {
   it('validates every actual bundled dictionary, license and Electron release pin in the build checker', () => {
     expect(execFileSync(process.execPath, [script, '--check'], { encoding: 'utf8' }))
-      .toMatch('Verified 7 offline dictionaries for Electron 44.9.3')
+      .toMatch('Verified 7 offline dictionaries for Electron 44.11.5')
   })
 
   it('rejects an unreviewed ZIP without changing installed resources', async () => {

@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { configureWorkspaceRuntimeCapability } from '../src/workspace-runtime-profile.ts'
+import { configureWorkspaceRuntimeCapability, removeManagedWorkspacePtcBlock } from '../src/workspace-runtime-profile.ts'
 
 const roots: string[] = []
 afterEach(async () => {
@@ -29,15 +29,22 @@ describe('workspace runtime Profile composition', () => {
   it('keeps user YAML while independently enabling and disabling capabilities', async () => {
     const { home, patch } = await fixture()
     expect(configureWorkspaceRuntimeCapability(home, 'office', true, paths)).toBe(true)
-    expect(configureWorkspaceRuntimeCapability(home, 'ptc', true, paths)).toBe(true)
+    await writeFile(patch, `${await readFile(patch, 'utf8')}\n# BEGIN community-desktop:workspace-runtime:ptc
+- insert:
+    - id: community-desktop.workspace-runtime.ptc
+      name: '@deepseek-ai/dsh-experimental-ptc-runtime-python'
+# END community-desktop:workspace-runtime:ptc
+`)
+    expect(removeManagedWorkspacePtcBlock(home)).toBe(true)
+    expect(removeManagedWorkspacePtcBlock(home)).toBe(false)
     expect(configureWorkspaceRuntimeCapability(home, 'office', true, paths)).toBe(false)
     expect(configureWorkspaceRuntimeCapability(home, 'office', false, paths)).toBe(true)
     const text = await readFile(patch, 'utf8')
     expect(text).toContain('# user comment')
     expect(text).toContain('user.plugin')
     expect(text).not.toContain('workspace-runtime:office')
-    expect(text).toContain('workspace-runtime:ptc')
-    expect(text).toContain('@deepseek-ai/dsh-experimental-ptc-runtime-python')
+    expect(text).not.toContain('workspace-runtime:ptc')
+    expect(text).not.toContain('@deepseek-ai/dsh-experimental-ptc-runtime-python')
   })
 
   it('repairs a lone Office marker without removing unrelated YAML', async () => {

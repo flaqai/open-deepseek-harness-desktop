@@ -19,7 +19,7 @@ import clsx from 'clsx'
 import {
   ConnectionIndicator, Tooltip, useModalLayer,
   IconAgentPresetOutlineMedium, IconArchiveOutlineMedium, IconCloseOutlineRegular, IconDataOutlineMedium,
-  IconPersonalizationOutlineMedium, IconSettingsOutlineMedium, IconUserOutlineMedium,
+  IconPersonalizationOutlineMedium, IconRemoteConnectionOutlineMedium, IconSettingsOutlineMedium, IconUserOutlineMedium,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { ConnectionIndicatorState } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { SettingsRootComponentProps, SettingsSectionRow } from './shell-contract.ts'
@@ -44,6 +44,7 @@ function navIcon(id: string) {
   if (id === 'agent-presets') return <IconAgentPresetOutlineMedium size={16} />
   if (id === 'plugins') return <IconPersonalizationOutlineMedium size={16} />
   if (id === 'archived-sessions') return <IconArchiveOutlineMedium size={16} />
+  if (id === 'remote-connection') return <IconRemoteConnectionOutlineMedium size={16} />
   return <IconSettingsOutlineMedium size={16} />
 }
 
@@ -53,6 +54,7 @@ type PanelProps = {
   saveLayout: (layout: SettingsNavigationLayout) => Promise<void>
   rows: readonly SettingsSectionRow[]
   renderSlot: SettingsRootComponentProps['renderSlot']
+  renderFactorySlot: SettingsRootComponentProps['renderFactorySlot']
   activeId: string | undefined
   onSelect: (id: string) => void
   onClose: () => void
@@ -64,7 +66,9 @@ type PanelProps = {
  * header button, a mask click, and document-level Escape (mounted only while
  * open, so the listener lifetime is the panel's).
  */
-function SettingsPanel({ rows, renderSlot, activeId, onSelect, onClose, preferredSubsectionId, layout, t, saveLayout }: PanelProps) {
+function SettingsPanel({
+  rows, renderSlot, renderFactorySlot, activeId, onSelect, onClose, preferredSubsectionId, layout, t, saveLayout,
+}: PanelProps) {
   const [managing, setManaging] = useState(false)
   const [selectedGroupId, setSelectedGroupId] = useState<string>()
   const [groupRequest, setGroupRequest] = useState(0)
@@ -125,7 +129,7 @@ function SettingsPanel({ rows, renderSlot, activeId, onSelect, onClose, preferre
             onChange={navigation.mutate} onResetSize={sizing.reset}
             {...(selectedGroupId === undefined ? {} : { selectedGroupId })}
             {...(selectedGroupAction === undefined ? {} : { selectedGroupAction })} onClose={() => { setManaging(false) }} />
-            : active !== undefined && renderSlot('settings.section', { close: onClose, ...(preferredSubsectionId === undefined ? {} : { preferredSubsectionId }) }, { only: active })}
+            : active !== undefined && renderFactorySlot('settings.section.view', { id: active, close: onClose, ...(preferredSubsectionId === undefined ? {} : { preferredSubsectionId }) })}
         </div>
       </div>
     </div>
@@ -139,7 +143,7 @@ function SettingsPanel({ rows, renderSlot, activeId, onSelect, onClose, preferre
  */
 export function SettingsRoot(props: SettingsRootComponentProps) {
   const {
-    wide, reconnect, useConnectionState, useSections, useOnboardingSteps, useSessions, renderSlot, t,
+    wide, reconnect, useConnectionState, useSections, useOnboardingSteps, useSessions, renderSlot, renderFactorySlot, t,
     useDesktopUpdate, openDesktopUpdate, useStore, actions, useShortcuts, useNavigation, useSectionOrder,
     useSectionLayout, setSectionLayout,
   } = props
@@ -251,14 +255,17 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
     connectionIndicator = 'recovered'
   }
 
+  const openSettings = (sectionId?: string): void => {
+    if (sectionId === undefined) actions.open()
+    else actions.openSection(sectionId)
+  }
+
   return (
     <>
+      <div className={css.noticeRow} hidden={!wide}><div className={css.notice}>{renderSlot('settings.notice', { openSettings })}</div></div>
       <div className={clsx(css.triggerRow, !wide && css.railRow)}>
         {renderSlot('settings.launcher', {
-          wide, settingsOpen: open, openSettings: (sectionId) => {
-            if (sectionId === undefined) actions.open()
-            else actions.openSection(sectionId)
-          },
+          wide, settingsOpen: open, openSettings,
           ...(shortcut?.keys.length ? { settingsShortcut: { keys: shortcut.keys, aria: shortcut.aria } } : {}),
           openOnboarding: (id) => { close(); setRequestedOnboarding(id) },
         }, { fallback: <Tooltip disabled={open} label={t('trigger')} shortcutKeys={shortcut?.keys}>
@@ -292,6 +299,7 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
           {...preferredSubsectionId === undefined ? {} : { preferredSubsectionId }}
           rows={rows}
           renderSlot={renderSlot}
+          renderFactorySlot={renderFactorySlot}
           activeId={activeId}
           onSelect={actions.select}
           onClose={close}

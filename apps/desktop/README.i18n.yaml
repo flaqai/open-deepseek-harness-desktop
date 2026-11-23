@@ -6,11 +6,11 @@
   en: b921af829a0b2959
   zh: ab9dc330aa922b8c
 /open-deepseek-harness-desktop/runtime-and-session-compatibility:
-  en: 13e739f12ad9e023
-  zh: 36b0ba85da1a2941
+  en: c359829decb5b8c6
+  zh: c317151b6f03fb11
 /open-deepseek-harness-desktop/run-from-this-checkout:
-  en: 0bc0bf74cf1ebee6
-  zh: b85306ce9b259d5e
+  en: f3c4b6b8210c225f
+  zh: e6c6cf73bd0140dd
 /open-deepseek-harness-desktop/plugin-changes:
   en: bf38af3745d742da
   zh: c55f4fdd10b512d8
@@ -18,8 +18,8 @@
   en: c7afd19ecebe4a35
   zh: acc5674de0d7fbb3
 /open-deepseek-harness-desktop/independent-data-home-and-copying:
-  en: 2e40d42adc81d44d
-  zh: a29026b7e0f7fbbf
+  en: 0284ef426b897240
+  zh: 132023cbf427eb38
 /open-deepseek-harness-desktop/custom-application-icons:
   en: 26ae4f68ef5435e8
   zh: 9d01c4111121758d
@@ -27,11 +27,11 @@
   en: 6136a9ea29056c78
   zh: 514f92d1710892d0
 /open-deepseek-harness-desktop/desktop-packages:
-  en: 0b333e100c0bd41a
-  zh: 9a25f7a7daf0f53e
-/open-deepseek-harness-desktop/nas-runtime-mode:
-  en: 00f329438a805387
-  zh: f7386546e74a1d53
+  en: c163576435f75dd3
+  zh: b3b7f55eb333cf0c
+/open-deepseek-harness-desktop/upgrading-from-the-nas-preview:
+  en: 61aed2d84fc3194d
+  zh: 08d552042086a9f4
 /open-deepseek-harness-desktop/process-lifecycle:
   en: ca04d007c467730a
   zh: c96bfd3a99d8c0d4

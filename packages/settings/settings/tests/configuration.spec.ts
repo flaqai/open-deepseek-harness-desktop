@@ -1,5 +1,5 @@
 /** Real profile patch behavior and reference lifetime. */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
 import { parse } from 'yaml'
@@ -43,6 +43,19 @@ it('refuses an edit shadowed by a higher home layer', async () => {
   await expect(ctx.settings.update('default-model', { model: 'profile' })).rejects.toThrow('overridden')
   expect(readFileSync(profile.patchPath, 'utf8')).toBe(before)
   expect(ctx.agentDefaultModel.currentSelection().model).toBe('home')
+}, 15_000)
+
+it('reads current overlay files for edits in a startup-only profile', async () => {
+  const { ctx, profile, overlayPath } = await fixture({ hmr: false, overlay: '[]\n' })
+  writeFileSync(overlayPath, JSON.stringify([{ id: 'default-model', config: { provider: 'test', model: 'overlay' } }]))
+  const before = readFileSync(profile.patchPath, 'utf8')
+  await expect(ctx.settings.update('default-model', { model: 'profile' })).rejects.toThrow('overridden')
+  expect(readFileSync(profile.patchPath, 'utf8')).toBe(before)
+  expect(ctx.agentDefaultModel.currentSelection().model).toBe('overlay')
+  rmSync(overlayPath)
+  await expect(ctx.settings.update('default-model', { model: 'profile' })).rejects.toThrow(`failed to read overlay ${overlayPath}`)
+  expect(readFileSync(profile.patchPath, 'utf8')).toBe(before)
+  expect(ctx.agentDefaultModel.currentSelection().model).toBe('overlay')
 }, 15_000)
 
 it('serializes concurrent writes and refuses stale revisions after external changes', async () => {

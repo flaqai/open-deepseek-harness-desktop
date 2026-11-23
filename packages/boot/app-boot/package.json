@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-app-boot",
   "description": "Shared boot glue for the app bins: .env loading, fail-loud Loader guards, snapshot-aware config resolution, and the Loader boot sequence",
-  "version": "0.2.2-rc.5",
+  "version": "0.2.3-alpha.2",
   "publishConfig": {
     "access": "public"
   },
@@ -42,7 +42,7 @@
     "ajv": "^8.20.0",
     "es-module-lexer": "^2.1.0",
     "js-yaml": "^4.3.2",
-    "node-addon-require-builtin": "0.1.9",
+    "node-addon-require-builtin": "^0.1.10",
     "resolve.exports": "^2.0.3",
     "semver": "^7.8.5",
     "yaml": "^2.9.0",
@@ -67,6 +67,7 @@
     "@deepseek-ai/dsh-system-prompt": "workspace:*",
     "@deepseek-ai/schemastery": "workspace:~",
     "@types/js-yaml": "^4.0.9",
-    "@types/semver": "^7.8.0"
+    "@types/semver": "^7.8.0",
+    "@deepseek-ai/cordis": "workspace:~"
   }
 }

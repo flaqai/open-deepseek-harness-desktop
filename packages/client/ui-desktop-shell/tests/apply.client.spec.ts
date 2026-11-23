@@ -12,7 +12,6 @@ import { DesktopUpdateBadge } from '../src/client/DesktopUpdateBadge.tsx'
 import { DesktopSidebarUpdateButton } from '../src/client/DesktopSidebarUpdateButton.tsx'
 import { DesktopBrowserReturnButton } from '../src/client/DesktopBrowserReturnButton.tsx'
 import { DesktopLogDirectoryAction } from '../src/client/DesktopLogDirectoryAction.tsx'
-import { NasRuntimeSection } from '../src/client/NasRuntimeSection.tsx'
 
 let desktopBridge: { shell: Record<string, unknown>; [key: string]: unknown }
 
@@ -199,6 +198,7 @@ describe('ui-desktop-shell apply', () => {
     expect(b.slots.entries('settings.general.item')[0]?.component).toBe(DesktopPreferencesRow)
     expect(b.slots.entries('settings.section').find(entry => entry.options.id === 'about')?.component).toBe(DesktopAboutSection)
     expect(b.slots.entries('settings.section.icon').map(entry => entry.options.id)).toContain('about')
+    expect(b.slots.entries('settings.section').map(entry => entry.options.id)).not.toContain('nas-runtime')
     expect(b.slots.entries('settings.action').map(entry => entry.component)).toEqual([
       DesktopUpdateBadge,
       DesktopLogDirectoryAction,
@@ -211,48 +211,7 @@ describe('ui-desktop-shell apply', () => {
     expect(b.slots.entries('settings.section')).toEqual([])
   })
 
-  it('does not register device-local log actions for a reduced NAS shell bridge', async () => {
-    installBridge()
-    const bridge = desktopBridge
-    bridge.shell.getCapabilities = vi.fn(() => Promise.resolve({
-      runtimeKind: 'nas', platform: 'darwin', packaged: true, launchAtLoginAvailable: true,
-      sourceUpdateAvailable: false, commandLineAvailable: false, developmentRecoveryAvailable: false,
-    }))
-    delete bridge.shell.getDataHome
-    delete bridge.shell.openDataHomeChooser
-    delete bridge.shell.openLog
-    delete bridge.shell.openLogDirectory
-    delete bridge.shell.openSettingsDocument
-    delete bridge.shell.getCommandLine
-    delete bridge.shell.installCommandLine
-    delete bridge.shell.removeCommandLine
-    delete bridge.shell.enterRecoveryMode
-    const b = await bench()
-    new SettingsNavigation(b.ctx)
-    const fiber = b.ctx.plugin({ inject: [...inject], apply })
-    await fiber.await()
-    expect(b.slots.entries('settings.general.item')[0]?.inject?.()).not.toHaveProperty('openLog')
-    expect(b.slots.entries('settings.action').map(entry => entry.component)).toEqual([DesktopUpdateBadge])
-    await fiber.dispose()
-  })
 
-  it('registers the NAS settings page only when the desktop host exposes its narrow bridge', async () => {
-    installBridge()
-    const bridge = desktopBridge
-    bridge.nas = {
-      get: vi.fn(() => Promise.resolve({ selection: { kind: 'local' }, servers: [], secureStorageAvailable: true })),
-      discover: vi.fn(), inspect: vi.fn(), pair: vi.fn(), select: vi.fn(), remove: vi.fn(), test: vi.fn(),
-      devices: vi.fn(), revokeDevice: vi.fn(), onStatus: vi.fn(() => () => {}),
-    }
-    const b = await bench()
-    const fiber = b.ctx.plugin({ inject: [...inject], apply })
-    await fiber.await()
-    const section = b.slots.entries('settings.section').find(entry => entry.options.id === 'nas-runtime')
-    expect(section?.component).toBe(NasRuntimeSection)
-    expect(b.slots.entries('settings.section.icon').map(entry => entry.options.id)).toContain('nas-runtime')
-    await fiber.dispose()
-    expect(b.slots.entries('settings.section')).toEqual([])
-  })
 })
 
 it('owns native editable subscriptions in the Conversation-dependent registrant fiber', async () => {

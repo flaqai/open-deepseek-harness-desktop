@@ -57,15 +57,9 @@ interface PluginInvocation {
   args: string[]
 }
 
-/** Issue one local-only NAS administrator recovery invitation. */
-interface NasAdministratorRecoveryInvocation {
-  mode: 'nas-admin-recovery'
-  credentialsFile?: string
-}
-
 /** The resolved `dsh` invocation. Help, version, and errors exit inside {@link parseDshArgs}. */
 export type DshInvocation = ProfileInvocation | DumpConfigInvocation | DumpConfigSchemaInvocation
-  | PluginInvocation | NasAdministratorRecoveryInvocation
+  | PluginInvocation
 
 /** Launcher flags for profile boot and configuration dumps. */
 interface BootOptions {
@@ -104,7 +98,6 @@ Examples:
   dsh tui --resume <session>                arguments after the launcher flags reach the app
   dsh web --help                            the web app's own flags and help
   dsh plugin --profile tui add <package>    install a plugin into the tui profile
-  dsh nas-admin-recovery                    issue a temporary NAS administrator code on the server
 `
 
 /**
@@ -210,19 +203,8 @@ export function parseDshArgs(argv: readonly string[], version: string, manageDes
       })
   }
 
-  if (first === 'nas-admin-recovery') {
-    program.command('nas-admin-recovery')
-      .description('issue a single-use NAS administrator invitation using the server-local credentials document')
-      .helpOption('-h, --help', 'show this help')
-      .option('--credentials-file <path>', 'explicit credentials document used by the NAS server')
-      .action((options: { credentialsFile?: string }) => {
-        if (options.credentialsFile === '') program.error('error: --credentials-file needs a path')
-        resolved = { mode: 'nas-admin-recovery', ...options.credentialsFile === undefined ? {} : { credentialsFile: options.credentialsFile } }
-      })
-  }
-
   try {
-    const expanded = first !== undefined && !first.startsWith('-') && first !== 'plugin' && first !== 'nas-admin-recovery'
+    const expanded = first !== undefined && !first.startsWith('-') && first !== 'plugin'
       ? ['--profile', ...argv]
       : argv
     program.parse(expanded, { from: 'user' })

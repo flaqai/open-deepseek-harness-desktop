@@ -18,8 +18,7 @@ describe('community desktop locales', () => {
     const dispose = registerDesktopLanguages(ctx)
     for (const definition of DESKTOP_LANGUAGE_DEFINITIONS) {
       locale.setLocale(definition.id)
-      expect(locale.bind('desktop-shell')('nas.title')).toBeTruthy()
-      expect(locale.bind('desktop-shell')('nas.address.placeholder')).toContain('https://')
+      expect(locale.bind('desktop-shell')('about.title')).toBeTruthy()
     }
     dispose()
     expect(locale.getLocale().locales.map(language => language.id)).toEqual(['zh', 'en'])
@@ -30,12 +29,12 @@ describe('community desktop locales', () => {
     const locale = new LocaleRuntime(ctx)
     ctx.provide('locale', locale)
     locale.addLanguage({ id: 'es', label: 'Español', fallback: 'en' })
-    locale.register('desktop-shell', 'es', { 'nas.title': 'Owned by language pack' })
+    locale.register('desktop-shell', 'es', { 'about.title': 'Owned by language pack' })
 
     registerDesktopLanguages(ctx)
 
     locale.setLocale('es')
-    expect(locale.bind('desktop-shell')('nas.title')).toBe('Owned by language pack')
+    expect(locale.bind('desktop-shell')('about.title')).toBe('Owned by language pack')
     expect(locale.getLocale().locales.map(language => language.id)).toContain('ru')
   })
 })

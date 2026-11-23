@@ -1,6 +1,5 @@
 import type { EditableMenuBridge } from './editable-menu.ts'
 /** Renderer-visible values and capabilities from the narrow Electron preload protocol. */
-import type { NasDeviceSummary, NasRole } from '@deepseek-ai/dsh-nas-protocol'
 import type { DesktopIconsBridge } from './icon-protocol.ts'
 
 /** Closing hides the window in the tray or quits the desktop application. */
@@ -75,57 +74,6 @@ export interface DesktopWebBridge {
   onStatus(callback: (status: DesktopWebStatus) => void): () => void
 }
 
-/** Durable choice between the Local Runtime and one saved NAS Runtime. */
-export type DesktopRuntimeSelection = { readonly kind: 'local' } | { readonly kind: 'nas'; readonly serverId: string }
-
-/** Renderer-safe metadata for one saved NAS Runtime. */
-export interface NasRuntimeRecord {
-  readonly id: string
-  readonly name: string
-  readonly baseUrl: string
-  readonly certificateFingerprint?: string
-  readonly deviceId?: string
-  readonly credentialExpiresAt?: string
-  readonly lastConnectedAt?: string
-}
-
-/** Renderer-safe Runtime Selection, saved NAS Runtimes, and active metadata. */
-export interface NasRuntimeStatus {
-  readonly selection: DesktopRuntimeSelection
-  readonly servers: readonly NasRuntimeRecord[]
-  /** Absent until a credential operation checks the OS secure store. */
-  readonly secureStorageAvailable?: boolean
-  readonly active?: NasRuntimeRecord
-}
-export type { NasDeviceSummary } from '@deepseek-ai/dsh-nas-protocol'
-/** Untrusted LAN address suggestion that still requires the Pairing Ceremony. */
-export interface NasDiscoveryCandidate {
-  readonly baseUrl: string
-  readonly name: string
-}
-
-/** Fixed renderer intents for NAS Runtime discovery, pairing, and management. */
-export interface DesktopNasBridge {
-  me(serverId: string): Promise<NasDeviceSummary>
-  invite(serverId: string, role: NasRole): Promise<{ readonly code: string; readonly role: NasRole; readonly expiresAt: string }>
-  setDeviceRole(serverId: string, deviceId: string, role: NasRole): Promise<readonly NasDeviceSummary[]>
-  get(): Promise<NasRuntimeStatus>
-  discover(): Promise<readonly NasDiscoveryCandidate[]>
-  inspect(baseUrl: string): Promise<{ readonly fingerprint: string }>
-  pair(request: {
-    readonly baseUrl: string
-    readonly code: string
-    readonly deviceName: string
-    readonly certificateFingerprint: string
-  }): Promise<NasRuntimeStatus>
-  select(selection: DesktopRuntimeSelection): Promise<{ readonly restarting: true }>
-  remove(serverId: string): Promise<NasRuntimeStatus>
-  test(serverId: string): Promise<{ readonly healthy: true; readonly version: string }>
-  devices(serverId: string): Promise<readonly NasDeviceSummary[]>
-  revokeDevice(serverId: string, deviceId: string): Promise<readonly NasDeviceSummary[]>
-  onStatus(callback: (status: NasRuntimeStatus) => void): () => void
-}
-
 /** Redacted managed process state from Electron. */
 export interface DesktopProcessSnapshot {
   schema: 'open-dsh-desktop/managed-process/v1'
@@ -164,7 +112,7 @@ export interface DesktopPersistentServiceSummary {
 
 /** Platform and build-mode support reported by Electron. */
 export interface DesktopCapabilities {
-  runtimeKind: 'local' | 'nas'
+  runtimeKind: 'local'
   platform: string
   packaged: boolean
   desktopVersion: string
@@ -251,7 +199,7 @@ export type DesktopReleaseDownloadStatus =
   | { phase: 'cancelled'; version: string }
   | { phase: 'error'; version?: string; message: string }
 
-/** Device-local operations that are intentionally absent from the NAS renderer. */
+/** Device-local operations available in the desktop renderer. */
 export interface DesktopLocalShellBridge {
   getDataHome(): Promise<DesktopDataHomeStatus>
   openDataHomeChooser(): Promise<{ restarting: boolean }>
@@ -264,7 +212,7 @@ export interface DesktopLocalShellBridge {
   enterRecoveryMode(): Promise<{ entered: true }>
 }
 
-/** Preference bridge shared by local and NAS renderer projections. */
+/** Preference bridge for the desktop renderer. */
 export interface DesktopShellBridge extends Partial<DesktopLocalShellBridge> {
   getCapabilities(): Promise<DesktopCapabilities>
   getPreferences(): Promise<DesktopPreferences>
@@ -275,7 +223,7 @@ export interface DesktopShellBridge extends Partial<DesktopLocalShellBridge> {
 
 /**
  * Return the complete local projection, or undefined when the renderer is remote.
- * @param shell - renderer bridge that may be the reduced NAS projection.
+ * @param shell - renderer bridge.
  * @returns complete local capabilities only when every required method exists.
  */
 export function readDesktopLocalShell(shell: DesktopShellBridge): DesktopLocalShellBridge | undefined {
@@ -321,8 +269,6 @@ export interface DesktopBridge {
   desktopWeb: DesktopWebBridge
   icons?: DesktopIconsBridge
   processes?: DesktopProcessesBridge
-  /** NAS runtime management, absent on older desktop hosts and ordinary Web. */
-  nas?: DesktopNasBridge
 }
 
 /**
@@ -338,7 +284,6 @@ export function readDesktopBridge(): DesktopBridge | null {
     desktopWeb?: DesktopWebBridge
     icons?: DesktopIconsBridge
     processes?: DesktopProcessesBridge
-    nas?: DesktopNasBridge
     editableMenu?: EditableMenuBridge
     menu?: DesktopBridge['menu']
     communityFeedback?: CommunityFeedbackBridge
@@ -351,7 +296,6 @@ export function readDesktopBridge(): DesktopBridge | null {
       ...(candidate.communityFeedback === undefined ? {} : { communityFeedback: candidate.communityFeedback }),
       ...(candidate.externalBrowser === undefined ? {} : { externalBrowser: candidate.externalBrowser }),
       ...(candidate.downloadNetwork === undefined ? {} : { downloadNetwork: candidate.downloadNetwork }),
-      ...(candidate.nas === undefined ? {} : { nas: candidate.nas }),
       ...(candidate.menu === undefined ? {} : { menu: candidate.menu }),
       ...(candidate.icons === undefined ? {} : { icons: candidate.icons }),
       ...(candidate.processes === undefined ? {} : { processes: candidate.processes }) }

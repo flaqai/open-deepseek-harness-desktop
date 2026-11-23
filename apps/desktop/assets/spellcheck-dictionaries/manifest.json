@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "electronVersion": "44.9.3",
+  "electronVersion": "44.11.5",
   "source": {
-    "url": "https://github.com/electron/electron/releases/download/v44.9.3/hunspell_dictionaries.zip",
+    "url": "https://github.com/electron/electron/releases/download/v44.11.5/hunspell_dictionaries.zip",
     "bytes": 34144908,
-    "sha256": "325dde66ba173a37fc83c8a587779756ac27a8e49ee6172cc3401de651078fe6",
-    "checksumsUrl": "https://github.com/electron/electron/releases/download/v44.9.3/SHASUMS256.txt"
+    "sha256": "f0125fa210a9ba7879702ac08ebb10feaf046fc53e7c74d07456fae537c5bf7f",
+    "checksumsUrl": "https://github.com/electron/electron/releases/download/v44.11.5/SHASUMS256.txt"
   },
   "dictionaries": [
     {

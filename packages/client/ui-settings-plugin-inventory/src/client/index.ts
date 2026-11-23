@@ -1,4 +1,4 @@
-/** Host plugin inventory and controlled installation registered into Web UI. */
+/** Community Desktop recovery, diagnostics and tool settings. */
 
 import { createElement } from 'react'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
@@ -9,11 +9,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
-// Type-only: pulls the shipped preset dictionaries used by presetDisplayText.
 import type {} from '@deepseek-ai/dsh-client-ui-agent-preset/client'
-// Inline-safe shared fold: shipped ids map to dictionary keys in one home.
-import { presetDisplayText } from '@deepseek-ai/dsh-agent-preset-registry/display'
-import { PluginInventorySettingsTab, type PluginInventorySettingsTabInjected } from './PluginInventorySettingsTab.tsx'
 import { PluginDiagnosticsSection, type PluginDiagnosticsSectionInjected } from './PluginDiagnosticsSection.tsx'
 import { PluginDiscovery } from './PluginDiscovery.tsx'
 import type { PluginDiscoveryInjected } from './PluginDiscovery.tsx'
@@ -31,7 +27,7 @@ import { desktopPluginSnapshotsAvailable } from './plugin-snapshot-bridge.ts'
 import { desktopSettingsRecoveryAvailable } from './settings-recovery-bridge.ts'
 import { desktopStartupDiagnosticsAvailable } from './startup-diagnostics-bridge.ts'
 import { preparePersistentPluginUninstall } from './persistent-process-bridge.ts'
-import { en, ja, es, fr, de, ru, pt, ko, zh, type PluginInventoryLocaleKey } from './locales.ts'
+import { en, ja, es, fr, de, ru, pt, ko, zh } from './locales.ts'
 import {
   cancelDesktopDiagnosticLabRun,
   restoreAllDesktopDiagnosticLabRun,
@@ -53,63 +49,43 @@ export {
   type BetterSidebarInstallCardProps,
 } from './BetterSidebarInstallCard.tsx'
 
-export type { PluginInventorySettingsTabInjected, PluginInventorySettingsTabProps } from './PluginInventorySettingsTab.tsx'
 export type { PluginDiagnosticsSectionInjected, PluginDiagnosticsSectionProps } from './PluginDiagnosticsSection.tsx'
 export type { PluginInventoryLocaleKey } from './locales.ts'
 export type { ExternalToolsSectionInjected, ExternalToolsSectionProps } from './ExternalToolsSection.tsx'
-
-declare module '@deepseek-ai/dsh-client-ui-slots' {
-  interface LocaleNamespaceMap {
-    /** Host plugin inventory and controlled-installation copy. */
-    'settings.pluginInventory': PluginInventoryLocaleKey
-  }
-}
 
 /** Dictionary namespace owned by this plugin. */
 export const NS = 'settings.pluginInventory'
 
 /** Services required by the Settings registration and generated Remote face. */
-export const inject = ['slots', 'locale', 'remote', 'remote.pluginInventory', 'settingsNavigation', 'modules']
+export const inject = ['slots', 'locale', 'remote', 'remote.pluginInventory', 'settingsNavigation']
 
-/** Contribute the lazy inventory tab and new-session discovery entry. */
+/** Contribute desktop settings, recovery notices and plugin discovery. */
 export function apply(ctx: ClientContext): void {
   ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt, ko }), 'ui-settings-plugin-inventory: dictionaries')
 
   const t = ctx.locale.bind(NS)
   const importedPluginRestoreAvailable = readImportedPluginRestoreBridge() !== undefined
-  const list: PluginInventorySettingsTabInjected['list'] = async () => {
+  const list: PluginDiagnosticsSectionInjected['list'] = async () => {
     const result = await ctx.remote.pluginInventory.list()
     if (!result.ok) {
       throw new Error(`pluginInventory.list failed: ${result.error.code}: ${result.error.message}`)
     }
     return result.value
   }
-  const getHostInstall: PluginInventorySettingsTabInjected['getInstall'] = async (installId) => {
+  const getHostInstall: PluginDiagnosticsSectionInjected['getInstall'] = async (installId) => {
     const result = await ctx.remote.pluginInventory.getInstall(installId)
     if (!result.ok) throw new Error(`pluginInventory.getInstall failed: ${result.error.code}: ${result.error.message}`)
     return result.value
   }
-  const getInstall: PluginInventorySettingsTabInjected['getInstall'] = installId => (
+  const getInstall: PluginDiagnosticsSectionInjected['getInstall'] = installId => (
     getPluginInstall(installId, getHostInstall)
   )
-  const startUninstall: PluginInventorySettingsTabInjected['startUninstall'] = async (request) => {
+  const startUninstall: PluginDiagnosticsSectionInjected['startUninstall'] = async (request) => {
     await preparePersistentPluginUninstall(request.packageName)
     const result = await ctx.remote.pluginInventory.startUninstall(request)
     if (!result.ok) throw new Error(`pluginInventory.startUninstall failed: ${result.error.code}: ${result.error.message}`)
     return result.value
   }
-  const agentPresetCopy = ctx.locale.bind('settings.agentPreset')
-  const presetName: PluginInventorySettingsTabInjected['presetName'] = preset =>
-    presetDisplayText(preset, agentPresetCopy).name
-  const injected = (): PluginInventorySettingsTabInjected => ({
-    list,
-    getInstall,
-    startUninstall,
-    presetName,
-    resolveText: text => ctx.locale.resolveText(text),
-    hooks: { clientSync: ctx.modules.entries.state },
-    retryClient: () => { void ctx.modules.entries.retry().catch((error: unknown) => { ctx.logger.error(error) }) },
-  })
   const diagnosticLab = desktopDiagnosticLabAvailable()
     ? {
       listScenarios: listDesktopDiagnosticLabScenarios,
@@ -256,14 +232,6 @@ export function apply(ctx: ClientContext): void {
       return 'switched'
     },
   })
-  ctx.slots.inject('settings.plugins.tab', () => ctx.slots.register({
-    name: 'settings.plugins.tab',
-    id: 'all',
-    order: 10,
-    label: () => t('tab'),
-    locale: NS,
-    inject: injected,
-  }, PluginInventorySettingsTab))
   ctx.slots.inject('settings.section.icon', () => ctx.slots.register({
     name: 'settings.section.icon', id: 'external-tools',
   }, ({ size }: PropsRuntime<'settings.section.icon'>) => createElement(IconSlidersTwoOutlineMedium, { size })))

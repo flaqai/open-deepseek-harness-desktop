@@ -1,5 +1,5 @@
 ---
-description: "dsh Web 客户端设置中按作用域分组的只读插件清单标签页：Agent 预设组合在前，全局平面收在折叠分组里，搜索跨两组。"
+description: "社区桌面版的工具配置、插件恢复与兼容性诊断。"
 kind: "package-reference"
 ---
 
@@ -11,7 +11,7 @@ kind: "package-reference"
 
 ## 概述
 
-**插件列表**标签页让 Web 用户查看插件，而不改变其配置。它先列 agent（智能体）预设分组，再列全局清单；预设分组默认展开，全局分组默认收起，搜索期间两组都展开。卡片显示可用的本地化标题与描述，以稳定的条目 id 标识实例，并展示启停状态、出处、运行状态、禁用条件与发现失败；由预设提供的全局条目会列出对应预设。搜索覆盖两个分组，并指出其他预设中的匹配。标签页处理加载、空结果、无匹配、失败与重试状态，且不暴露传输细节；没有预设 roster 时仍会展示全局清单。
+本插件提供「工具与能力」「插件恢复」及「诊断」三个设置入口，并在新会话页提供插件发现。诊断调用 Host 的插件清单和依赖健康接口。桌面端还提供快照、启动降级记录及恢复操作。
 
 ## 目录
 
@@ -31,7 +31,7 @@ kind: "package-reference"
 
 Browser Use 将本地提供的 Playwright 与 Chrome DevTools 标为已预装。选择后仅配置并启用，不运行 npm 安装。连接现有浏览器必须填写调试地址；本机缺少 Chrome／Chromium 时显示明确提示，不下载浏览器。
 
-打开设置中的「插件」分区并选择**插件列表**标签页，即可查看宿主的插件清单。插件激活期间不会读取 Remote——首次选择该标签页时才挂载组件，并通过 `api-remotes` 懒调用 `ctx.remote.pluginInventory.list()`。
+打开**诊断**可检查加载、隔离和依赖健康记录。通过**插件恢复**选择要从导入记录重新安装的插件。普通插件管理由独立的插件页面负责。
 
 独立的「**工具与能力**」分区会先展示 Browser Use、Computer Use 与 Auto review，再展示外部产品连接。上下两组共用同一套双栏网格，窄设置面板中统一收成单栏。Browser Use 提供 Playwright MCP、Chrome DevTools MCP、Stagehand，以及隔离启动或连接现有浏览器的说明；Computer Use 提供 Cua Driver Native、MCP 选择，并明确操作系统权限边界。配置弹窗会把当前选择解析为经过审核的固定版本 Provider，预装项直接配置，其余项通过受控安装器下载，并在卡片中提供终端输出、进度、暂停与停止。可见的隔离 Playwright/DevTools 会识别并复用本机已安装的 Chrome 或 Chromium 可执行程序，通过隔离配置运行，不会另外下载 Chrome for Testing；该配方和两种 Computer Use 都会连同共享能力层一起安装，并写进由事务保护、重启后生效的 Profile 组合。连接现有浏览器和 Stagehand 在补齐端点或模型凭据前只下载，不会错误提示“仅重启即可启用”。Auto review 沿用同一受控安装流程，激活后仍只作用于当前会话。
 
@@ -41,26 +41,6 @@ Browser Use 将本地提供的 Playwright 与 Chrome DevTools 标为已预装。
 
 能力卡片在操作区左侧显示经过核实的无缓存 npm 压缩包下载估算；多后端卡片取后端平均值，各后端选项显示自身估算。范围覆盖支持的系统；缺失数据保持未知，额外下载未测量时显示下限标记和可见提示。已有依赖及缓存可减少实际下载量。Linux 按 glibc 统计。运行 `pnpm exec tsx scripts/generate-capability-download-sizes.ts` 刷新测量，添加 `--check` 可断网校验安装目标。
 
-### 阅读卡片
-
-每张收起的卡片使用插件可用的本地化标题与描述；描述最多显示两行，展开卡片后显示全文。设置页会缩短字面的包名或模块名回退值，移除 npm scope 以及 `cordis:`、`cordis-plugin-` 或 `dsh-`/`dsh-host-`/`dsh-client-` 前缀；locale 标题保持原样。Host 在 `meta` 中提供 locale 与包字段的回退结果，Client 选择当前语言。详情与搜索仍保留完整模块标识。缺失的描述不显示，元信息诊断随卡片展示。这种短名显示仅用于设置页，不影响侧栏的插件页。
-
-表示启停状态的小标签只标记与普通启用不同的状态：已停用、条件启用、由预设提供与启动失败；普通启用的行不带标签。彩色根 fiber 状态圆点标记没有标签表达的存活阶段：`pending` 映射为 idle，`loading` 与 `unloading` 映射为 ongoing；`active` 或 `failed` fiber 不显示圆点。稳定的条目 id 仅在与标题不同时显示，位于卡片左下角的代码标签中，与标题左对齐：组合生成的 id 在此省略开头的 `include:` 标记，省略后与标题相同的 id 不再重复显示。显示代码标签时，其悬停提示与卡片的无障碍名称带完整 id；搜索与展开详情始终保留完整 id。长条目 id 会在代码标签内截断，悬停时仍可查看完整值。展开卡片后会显示完整描述、声明的条目 id、完整模块标识与状态事实：预设行说明它来自哪个预设、组合存活时的运行状态，以及它携带的禁用条件；被预设提供的全局行说明它由 Agent 预设按会话提供、列出启用它的预设。预设名经共享的 `presetDisplayText` 纯函数（`dsh-agent-preset-registry/display`）叠在 [`ui-agent-preset`](../ui-agent-preset/README.zh.md) 的字典上解析：内置预设走当前语言，用户自建预设保留自己的元数据，因此英文界面不会回显预设声明里的中文名。搜索按本地化标题与描述、模块名称及条目 id 过滤两组。
-
-卡片只在可悬停的指针下绘制悬停底色：点按以按下填充回馈，展开的卡片在任何设备上保持展开底色。搜索框在粗指针下使用 16px 字号，iOS Safari 不会因聚焦而放大页面。
-
-### 预设切换器
-
-切换器与通用设置各行使用同一种「选择胶囊 + 菜单」控件。它列出 roster 的每个预设——默认项带后缀、坏预设带标记——并且只改变列表显示什么：它不写任何设置，选中坏预设时在行的位置展示 discovery 报告的原因。选择默认预设或会话预设的入口仍在原处：Agent 预设分区与新会话页。
-
-### 重试失败的读取
-
-读取失败会在标签页内渲染共享 error 标记。加载时在卡片网格中显示骨架卡片，当前页面同步使用共享 ongoing loading。重试会重新执行懒 `list()` 调用，且不会暴露传输细节。
-
-插件列表还显示当前页面的同步失败。重试会重新应用最新客户端图，不改变 Host 启用状态，也不刷新页面。
-
-浏览器贡献为同步状态与重试显式依赖 `modules` 服务。测试与应用启动一致，从兄弟插件提供该服务，避免漏声明依赖时清单页面静默空白。
-
 -----
 
 <a id="understand-the-implementation"></a>
@@ -69,15 +49,7 @@ Browser Use 将本地提供的 Playwright 与 Chrome DevTools 标为已预装。
 <details>
 <summary>实现细节——点击展开</summary>
 
-该标签页是宿主拥有快照的只读投影；插件激活期间不执行任何 Remote 读取，首次选择时才取快照。
-
-### 注册
-
-浏览器插件注册一个 id 为 `all` 的本地化 `settings.plugins.tab` 贡献；「插件」分区拥有导航入口与标签栏。注册使用 `ctx.slots.inject()`，因此能跟随标签 slot 的延迟声明、重新声明、本地化变化与 teardown，而无需 import 分区拥有方。
-
-### 渲染
-
-行 key 按作用域限定（`global:`、`preset:<id>:<index>`），因此同一模块出现在两个作用域时保持各自的展开状态；声明的条目 id 出现在展开详情中；去掉开头的组合 `include:` 标记后若与标题不同，则作为收起卡片的 id 代码标签，没有 id 的行不显示次级标签。预设提供标记在客户端推导：一个全局条目在全局被停用、且至少一个预设行对同一模块标识实际启用时才携带它，因此被所有预设关掉（或仅条件声明）的模块保持单纯的已停用，而不是夸大提供关系。
+设置页通过 `settings.section` 注册，各自的图标通过 `settings.section.icon` 注册。诊断组件挂载后读取 Host 清单。预装、恢复和依赖修复通过桌面事务或 Host 提供的受控入口执行。
 
 </details>
 
@@ -86,12 +58,8 @@ Browser Use 将本地提供的 Playwright 与 Chrome DevTools 标为已预装。
 <a id="further-exploration"></a>
 ## 进一步探索
 
-以下页面覆盖设置分区、Remote 调用与宿主侧投影。
-
-- [ui-settings-plugins](../ui-settings-plugins/README.zh.md)——本标签页注册进的「插件」分区。
-- [ui-settings](../ui-settings/README.zh.md)——声明 `settings.plugins.tab` 的领域底座。
-- [api-remotes](../../api/remotes/README.zh.md)——`pluginInventory.list()` 背后的 Remote BFF 表面。
-- [plugin-inventory](../../host/plugin-inventory/README.zh.md)——本标签页所渲染的宿主侧只读 Loader 投影。
+- [ui-settings](../ui-settings/README.zh.md) 提供设置入口。
+- [plugin-inventory](../../host/plugin-inventory/README.zh.md) 提供 Host 清单和依赖健康信息。
 
 -----
 
@@ -109,10 +77,7 @@ Browser Use 将本地提供的 Playwright 与 Chrome DevTools 标为已预装。
 <a id="known-limitations-and-deferred-work"></a>
 
 
-这些限制定义清单视图的新鲜度与触达范围；它们是当前包约束。
-
-- **每次 Settings 挂载或重试只读取一份快照**：标签页不订阅 Loader 变化，也不会在重连后自动重新读取；切换标签页会保留当前快照，重新打开 Settings 则会取得新快照。
-- **两个平面都只读**：标签页展示全局与预设的启停状态但都不修改；写回自定义预设组合文件的启停控件是刻意留作后续的工作。
+- 桌面快照、导入恢复和启动诊断需要桌面桥接能力。浏览器页面可使用 Host 提供的诊断接口。
 
 <a id="dev-note"></a>
 ### 开发备注

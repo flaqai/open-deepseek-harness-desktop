@@ -18,17 +18,17 @@
   en: 1998834973f7cf17
   zh: 63455a2f75d090ad
 /deepseek-ai-dsh-host-webserver/use-this-package/minimal-configuration:
-  en: 174de0822bb6ac96
-  zh: 95f39888fc94e1e3
+  en: eeb4865ed96338a5
+  zh: 08138a132e633e54
 /deepseek-ai-dsh-host-webserver/use-this-package/serving-https:
   en: 90352948bfdc1d99
   zh: 35d148bf3bfcf76f
 /deepseek-ai-dsh-host-webserver/use-this-package/registering-routes:
-  en: 296ffba200f0dc93
-  zh: 5d78d6b5f48634c9
+  en: cf35827f67a2b78f
+  zh: f2259e857335d48f
 /deepseek-ai-dsh-host-webserver/use-this-package/the-fallback-seat:
-  en: 1b27f74a454abf92
-  zh: 3a7e4705477ed17c
+  en: cce0238a3f7273f1
+  zh: 3ccf37d6e0c26992
 /deepseek-ai-dsh-host-webserver/use-this-package/behavior-under-failure:
   en: dd2529dd54707e39
   zh: 2615f469d66ac681
@@ -36,8 +36,8 @@
   en: 42b15ac6321706aa
   zh: 4ed0861911abaf5d
 /deepseek-ai-dsh-host-webserver/understand-the-implementation/design-concept:
-  en: 728da97b91b797b6
-  zh: 22541daf0223c663
+  en: 66e4cf637f553ddf
+  zh: 47d6d5ea8f7c3ac8
 /deepseek-ai-dsh-host-webserver/understand-the-implementation/matching-and-lifecycle:
   en: 8589aba0cbaa1c76
   zh: babf3b27b0cdb35e
@@ -54,8 +54,8 @@
   en: ca75c51c89c2c9b0
   zh: de54f3467ef3b9be
 /deepseek-ai-dsh-host-webserver/known-limitations-and-deferred-work:
-  en: 9aa6b8cf92d5b506
-  zh: 55ee3f6ad1cace50
+  en: ac86e691a0994600
+  zh: 99d2409389c9aa12
 /deepseek-ai-dsh-host-webserver/known-limitations-and-deferred-work/dev-note:
   en: 245b35764295ba1e
   zh: a15b132b111bfef0

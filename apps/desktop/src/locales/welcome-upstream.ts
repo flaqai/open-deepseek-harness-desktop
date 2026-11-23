@@ -4,6 +4,7 @@ import type { DesktopMessages } from '../locale.ts'
 const ja = {
   application: 'アプリケーション',
   fileMenu: 'ファイル',
+  settingsMenu: '設定…',
   closePage: 'ページまたはウィンドウを閉じる',
   aboutMenu: 'DeepSeek Harness について',
   aboutProduct: 'DeepSeek Harness',
@@ -145,6 +146,7 @@ const ja = {
 const es = {
   application: 'Solicitud',
   fileMenu: 'Archivo',
+  settingsMenu: 'Configuración…',
   closePage: 'Cerrar página o ventana',
   aboutMenu: 'Acerca de DeepSeek Harness',
   aboutProduct: 'DeepSeek Harness',
@@ -286,6 +288,7 @@ const es = {
 const fr = {
   application: 'Application',
   fileMenu: 'Fichier',
+  settingsMenu: 'Paramètres…',
   closePage: 'Fermer la page ou la fenêtre',
   aboutMenu: 'À propos de DeepSeek Harness',
   aboutProduct: 'DeepSeek Harness',
@@ -427,6 +430,7 @@ const fr = {
 const de = {
   application: 'Anwendung',
   fileMenu: 'Datei',
+  settingsMenu: 'Einstellungen…',
   closePage: 'Seite oder Fenster schließen',
   aboutMenu: 'Über DeepSeek Harness',
   aboutProduct: 'DeepSeek Harness',
@@ -568,6 +572,7 @@ const de = {
 const ru = {
   application: 'Приложение',
   fileMenu: 'Файл',
+  settingsMenu: 'Настройки…',
   closePage: 'Закрыть страницу или окно',
   aboutMenu: 'О DeepSeek Harness',
   aboutProduct: 'DeepSeek Harness',
@@ -709,6 +714,7 @@ const ru = {
 const pt = {
   application: 'Aplicativo',
   fileMenu: 'Arquivo',
+  settingsMenu: 'Configurações…',
   closePage: 'Fechar página ou janela',
   aboutMenu: 'Sobre DeepSeek Harness',
   aboutProduct: 'DeepSeek Harness',
@@ -851,6 +857,7 @@ const pt = {
 const ko = {
   'application': '애플리케이션',
   'fileMenu': '파일',
+  'settingsMenu': '설정…',
   'closePage': '페이지 또는 창 닫기',
   'aboutMenu': 'DeepSeek Harness 정보',
   'aboutProduct': 'DeepSeek Harness',

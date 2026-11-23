@@ -64,14 +64,3 @@ describe('liveshare host activation', () => {
     await ctx.fiber.dispose()
   })
 })
-
-
-it('rejects NAS Host activation before registering owner routes', async () => {
-  const paths: string[] = []
-  const ctx = new Context()
-  ctx.provide('connection', { ...connection(paths), nasDeployment: true })
-  try {
-    await expect(ShareHost.apply(ctx, {})).rejects.toThrow('unavailable on NAS deployments')
-    expect(paths).toEqual([])
-  } finally { await ctx.fiber.dispose() }
-})

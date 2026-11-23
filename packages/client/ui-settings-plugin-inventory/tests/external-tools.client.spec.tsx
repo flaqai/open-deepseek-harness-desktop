@@ -11,6 +11,8 @@ import {
   type ExternalToolsSectionInjected,
   type ExternalToolsSectionProps,
 } from '../src/client/ExternalToolsSection.tsx'
+import { contextMenuHook } from '@deepseek-ai/dsh-client-test-runtime'
+import type { GlobalStandardProps } from '@deepseek-ai/dsh-client-ui-slots'
 import { en, type PluginInventoryLocaleKey } from '../src/client/locales.ts'
 
 afterEach(cleanup)
@@ -21,15 +23,25 @@ const t = ((key: PluginInventoryLocaleKey, params?: Record<string, string>): str
     en[key],
   )) as ExternalToolsSectionProps['t']
 
+const unused = (): never => { throw new Error('ExternalToolsSection does not consume framework hooks') }
+const globals: GlobalStandardProps = {
+  useRemoteAccess: () => true,
+  useSessionAccess: () => true,
+  useWorkspaceAccess: () => true,
+  usePanelInfo: unused, useContextMenu: contextMenuHook(), useSessions: unused, useSessionStatus: unused,
+  useSessionRetainInfo: unused, useResource: unused, useWorkspaces: unused,
+}
+
 function props(overrides: Partial<ExternalToolsSectionInjected> = {}): ExternalToolsSectionProps {
   return {
-    t,
+    ...globals,
+    t, close: vi.fn(),
     list: async () => ({
       entries: [],
       dependencyHealth: { lastRepair: null, quarantined: [], issues: [], diagnosticMode: null },
     }),
-    externalTools: async () => ({ codex: false, claudeCode: false }),
-    setExternalTool: async () => ({ codex: false, claudeCode: false }),
+    externalTools: async () => ({ scope: 'complete-presets', codex: false, claudeCode: false }),
+    setExternalTool: async () => ({ scope: 'complete-presets', codex: false, claudeCode: false }),
     installExternalTool: async () => { throw new Error('unexpected install') },
     getInstall: async () => { throw new Error('unexpected install poll') },
     getInstallOutput: async () => { throw new Error('unexpected output poll') },
@@ -39,9 +51,11 @@ function props(overrides: Partial<ExternalToolsSectionInjected> = {}): ExternalT
       currentHome: '/test/dsh-home', target: 'darwin-arm64',
       capabilities: {
         office: { capabilityId: 'office', phase: 'not-installed' },
-        ptc: { capabilityId: 'ptc', phase: 'not-installed' },
       },
     }),
+    chooseWorkspacePython: async () => undefined,
+    useManagedWorkspacePython: async () => { throw new Error('unexpected Python selection') },
+    installWorkspaceOffice: async () => { throw new Error('unexpected Office dependency install') },
     startWorkspaceRuntime: async () => { throw new Error('unexpected workspace-runtime install') },
     getWorkspaceRuntimeJob: async () => { throw new Error('unexpected workspace-runtime poll') },
     readWorkspaceRuntimeOutput: async () => { throw new Error('unexpected workspace-runtime output poll') },
@@ -52,7 +66,7 @@ function props(overrides: Partial<ExternalToolsSectionInjected> = {}): ExternalT
     restart: async () => false,
     activateAutoReview: async () => 'no-session',
     ...overrides,
-  } as ExternalToolsSectionProps
+  }
 }
 
 describe('ExternalToolsSection download progress', () => {
@@ -88,8 +102,7 @@ describe('ExternalToolsSection download progress', () => {
     const externalGrid = screen.getByTestId('external-tools-grid')
     expect(screen.getByRole('heading', { name: en['external.runtime.title'] })).toBeTruthy()
     expect(screen.getByRole('heading', { name: en['external.runtime.office.title'] })).toBeTruthy()
-    expect(screen.getByRole('heading', { name: en['external.runtime.ptc.title'] })).toBeTruthy()
-    expect(screen.getByText(/Quick restart downloads the experimental adapter from npm/u)).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: /Python PTC/u })).toBeNull()
     expect(capabilityGrid.compareDocumentPosition(runtimeGrid) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
     expect(runtimeGrid.compareDocumentPosition(externalGrid) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
     expect(capabilityGrid.compareDocumentPosition(externalGrid) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)

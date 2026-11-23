@@ -10,7 +10,7 @@ import Loader from '@deepseek-ai/cordis-plugin-loader'
 import Include from '@deepseek-ai/cordis-plugin-include'
 import type { ImageAttachmentRef, SaveImageAttachment } from '@deepseek-ai/dsh-attachment'
 import { AttachmentId } from '@deepseek-ai/dsh-attachment'
-import { Peer, type ConnectionFetchRoute } from '@deepseek-ai/dsh-client-connection'
+import type { ConnectionFetchRoute } from '@deepseek-ai/dsh-client-connection'
 import * as SessionStore from '@deepseek-ai/dsh-session'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import * as JsonlPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'
@@ -128,13 +128,12 @@ async function boot(saveImage: (input: SaveImageAttachment) => Promise<ImageAtta
 
   const ctx = context
   const workspace = await ctx.workspaceRegistry.create(workspacePath)
-  const owner = new Peer(ctx, { principal: { kind: 'owner' } })
   const post = (body: Uint8Array): Promise<Response> => {
     const route = routes.get(UPLOAD_PATH)
     if (route === undefined) throw new Error('upload route is not registered')
     return route.fetch(new Request(`http://127.0.0.1${UPLOAD_PATH}?workspaceId=${workspace.id}`, {
       method: 'POST', body: new Uint8Array(body), headers: { 'content-type': 'application/octet-stream' },
-    }), owner)
+    }))
   }
   const importer = [...ctx.loader.entries()].find(entry => entry.options.id === 'deepseek-chat-import')
   return { ctx, routes, workspace, workspacePath, post, importer }

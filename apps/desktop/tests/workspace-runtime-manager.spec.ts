@@ -12,7 +12,6 @@ const roots: string[] = []
 afterEach(async () => { await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true }))) })
 
 async function fixture(options: {
-  nas?: boolean
   platform?: NodeJS.Platform
   arch?: string
   corruptDigest?: boolean
@@ -80,7 +79,7 @@ async function fixture(options: {
   const manager = new OptionalRuntimeManager({
     cacheRoot: join(root, 'user-data', 'optional-runtimes'), stateFile,
     desktopVersion: '0.1.6-alpha.2.1', platform: options.platform ?? 'darwin', arch: options.arch ?? 'arm64',
-    target: 'darwin-arm64', getHome: () => home, isNas: () => options.nas === true,
+    target: 'darwin-arm64', getHome: () => home,
     source: () => 'github', loadManifest: () => Promise.resolve(manifest),
     fetch: (url, init) => {
       fetchCount += 1
@@ -195,47 +194,43 @@ describe('OptionalRuntimeManager', () => {
   })
 
   it('prepares bundled Python without fetching it from a release', async () => {
-    const { manager, fetchCount } = await fixture({ bundledPython: true })
-    const job = await manager.start('ptc')
+    const { manager, fetchCount } = await fixture({ bundledPython: true, bundledOffice: true })
+    const job = await manager.start('office')
     await expect(settle(manager, job.jobId)).resolves.toMatchObject({ phase: 'succeeded', stage: 'ready' })
     expect(fetchCount()).toBe(0)
-    await manager.activate('ptc')
+    await manager.activate('office')
     await manager.commitPending()
-    expect((await manager.get()).capabilities.ptc.phase).toBe('enabled')
+    expect((await manager.get()).capabilities.office.phase).toBe('enabled')
   })
 
   it('keeps unchanged bundled runtimes enabled and flags only changed payloads', async () => {
     const { manager, setPythonDigest, setOfficeDigest } = await fixture({ bundledPython: true })
-    const ptcJob = await manager.start('ptc')
-    await settle(manager, ptcJob.jobId)
-    await manager.activate('ptc')
     const officeJob = await manager.start('office')
     await settle(manager, officeJob.jobId)
     await manager.activate('office')
     await manager.commitPending()
-    expect((await manager.get()).capabilities.ptc.phase).toBe('enabled')
     expect((await manager.get()).capabilities.office.phase).toBe('enabled')
     setPythonDigest('d'.repeat(64))
-    expect((await manager.get()).capabilities.ptc.phase).toBe('needs-update')
+    expect((await manager.get()).capabilities.office.phase).toBe('needs-update')
     setPythonDigest('b'.repeat(64))
     setOfficeDigest('e'.repeat(64))
     expect((await manager.get()).capabilities.office.phase).toBe('needs-update')
   })
 
-  it('downloads one verified shared payload and keeps Office/PTC references independent', async () => {
+  it('downloads one verified shared payload and keeps each Profile’s Office references independent', async () => {
     const { manager, root, digest, setHome } = await fixture()
     const job = await manager.start('office')
     const result = await settle(manager, job.jobId)
     expect(result, result.message).toMatchObject({ phase: 'succeeded', stage: 'ready' })
     await manager.activate('office')
-    expect(await manager.pending()).toEqual({ office: 'enable', ptc: undefined })
+    expect(await manager.pending()).toEqual({ office: 'enable' })
     await manager.commitPending()
     expect((await manager.get()).capabilities.office.phase).toBe('enabled')
 
     setHome('home-two')
-    await manager.activate('ptc')
+    await manager.activate('office')
     await manager.commitPending()
-    expect((await manager.get()).capabilities.ptc.phase).toBe('enabled')
+    expect((await manager.get()).capabilities.office.phase).toBe('enabled')
 
     setHome('home-one')
     await manager.remove('office')
@@ -243,23 +238,13 @@ describe('OptionalRuntimeManager', () => {
     await expect(readFile(join(root, 'user-data', 'optional-runtimes', digest, 'darwin-arm64', 'runtime.json'), 'utf8')).resolves.toContain(digest)
 
     setHome('home-two')
-    await manager.remove('ptc')
+    await manager.remove('office')
     await manager.commitPending()
     await expect(readFile(join(root, 'user-data', 'optional-runtimes', digest, 'darwin-arm64', 'runtime.json'), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
     await manager.dispose()
   })
 
-  it('exposes NAS and unsupported PTC states without starting a download', async () => {
-    const nas = await fixture({ nas: true })
-    expect((await nas.manager.get()).capabilities.office.phase).toBe('nas-unavailable')
-    await expect(nas.manager.start('office')).rejects.toThrow(/NAS mode/u)
-
-    const windows = await fixture({ platform: 'win32', arch: 'x64' })
-    expect((await windows.manager.get()).capabilities.ptc.phase).toBe('unsupported')
-    await expect(windows.manager.start('ptc')).rejects.toThrow(/unsupported/u)
-  })
-
-  it('keeps custom Python separate from Office and PTC capabilities', async () => {
+  it('keeps custom Python separate from the Office capability', async () => {
     const probe: PythonEnvironmentProbe = {
       requestedPath: '/custom/python', executable: '/custom/python', implementation: 'CPython',
       version: '3.12.8', architecture: 'arm64', pipVersion: 'pip 25.2',
@@ -281,10 +266,8 @@ describe('OptionalRuntimeManager', () => {
     await expect(manager.activate('office')).rejects.toThrow(/Office dependencies/u)
     await manager.installCustomOffice(false)
     await manager.activate('office')
-    expect(await manager.pending()).toEqual({ office: 'enable', ptc: undefined })
+    expect(await manager.pending()).toEqual({ office: 'enable' })
     await expect(manager.officeNodeModules()).resolves.toMatch(/office[/\\]node_modules$/u)
-    await manager.activate('ptc')
-    expect(await manager.pending()).toEqual({ office: 'enable', ptc: 'enable' })
   })
 
   it('rejects an archive whose signed digest does not match', async () => {
@@ -313,7 +296,7 @@ describe('OptionalRuntimeManager', () => {
       join(root, 'user-data', 'optional-runtimes', digest, 'darwin-arm64', 'runtime.json'),
       '{"schema":"corrupt"}\n',
     )
-    const second = await manager.start('ptc')
+    const second = await manager.start('office')
     await expect(settle(manager, second.jobId)).resolves.toMatchObject({ phase: 'succeeded' })
     expect(fetchCount()).toBe(3)
     await manager.dispose()

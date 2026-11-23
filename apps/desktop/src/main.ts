@@ -71,7 +71,7 @@ import { collectManagedPluginArchives, auditManagedPluginArchiveReferences } fro
 import { parseClientBootFailure } from './client-boot-failure.ts'
 import { clearDeadModuleFallbackLock, inspectModuleFallbackLock } from './module-fallback-lock.ts'
 import { DesktopProfileMutation } from './desktop-profile-mutation/index.ts'
-import { ensureWorkspacePtcPlugin, hasManagedWorkspacePtcBlock, isWorkspacePtcPluginInstalled, PTC_PLUGIN_NAME } from './workspace-ptc-plugin.ts'
+import { hasManagedWorkspacePtcBlock } from './workspace-ptc-plugin.ts'
 import { DESKTOP_IPC } from './desktop-ipc-protocol.ts'
 import { DesktopBrowserGuests } from './browser-guests.ts'
 import { AGENTS_ANYWHERE_PACKAGE, configureNewAgentsAnywhere, hasLegacyPocket } from './agents-anywhere-profile.ts'
@@ -114,7 +114,7 @@ import {
   workspaceRuntimeTarget,
   type WorkspaceRuntimeCapability,
 } from './workspace-runtime-manifest.ts'
-import { configureWorkspaceRuntimeCapability, type WorkspaceRuntimeProfilePaths } from './workspace-runtime-profile.ts'
+import { configureWorkspaceRuntimeCapability, removeManagedWorkspacePtcBlock, type WorkspaceRuntimeProfilePaths } from './workspace-runtime-profile.ts'
 import { createDesktopLifecycle, type DesktopLifecycle } from './window-lifecycle.ts'
 import { readDesktopLoginShellEnvironment, resolveDesktopLoginShellConfig } from './login-shell-environment.ts'
 import { DesktopQuitConfirmation } from './quit-confirmation.ts'
@@ -229,16 +229,6 @@ import {
   persistentProfileFingerprint,
   type PersistentServiceSummary,
 } from '@deepseek-ai/dsh-subprocess'
-import {
-  NasRuntimeClient,
-  NasRuntimeStore,
-  createNasSecretCodec,
-  discoverNasRuntimes,
-  inspectNasCertificate,
-  type NasRuntimeRecord,
-} from './nas-runtime.ts'
-import { DesktopNasRuntimeAuthority } from './nas-runtime-authority.ts'
-import { registerNasRuntimeIpc } from './nas-runtime-ipc.ts'
 
 const APP_NAME = DESKTOP_PRODUCT_NAME
 const DESKTOP_WEB_SUPPORTED = process.platform === 'darwin' || process.platform === 'win32'
@@ -303,7 +293,6 @@ let mainSurface: DesktopWindowSurface | undefined
 let supervisor: HarnessSupervisor | undefined
 let harnessOrigin: string | undefined
 let harnessAuthenticationUrl: string | undefined
-let nasRuntimeAuthority: DesktopNasRuntimeAuthority | undefined
 let desktopWebAccess: DesktopWebAccess | undefined
 let desktopReturnControl: DesktopReturnControl | undefined
 let lifecycle: DesktopLifecycle | undefined
@@ -563,7 +552,7 @@ function appendDesktopStartupLog(message: string): Promise<void> {
 }
 
 interface DesktopCapabilities {
-  runtimeKind: 'local' | 'nas'
+  runtimeKind: 'local'
   platform: NodeJS.Platform
   packaged: boolean
   desktopVersion: string
@@ -572,11 +561,6 @@ interface DesktopCapabilities {
   sourceUpdateAvailable: boolean
   commandLineAvailable: boolean
   developmentRecoveryAvailable: boolean
-}
-
-function bootNasRuntime(): NasRuntimeRecord | undefined {
-  const bootRuntime = nasRuntimeAuthority?.bootRuntime
-  return bootRuntime?.kind === 'nas' ? bootRuntime.runtime : undefined
 }
 
 function applyDesktopThemeSource(source: DesktopThemeSource): void {
@@ -593,7 +577,7 @@ function applyDesktopThemeSource(source: DesktopThemeSource): void {
 
 function desktopCapabilities(): DesktopCapabilities {
   return {
-    runtimeKind: bootNasRuntime() === undefined ? 'local' : 'nas',
+    runtimeKind: 'local',
     platform: process.platform,
     packaged: app.isPackaged,
     ...VERSION_IDENTITY,
@@ -1106,7 +1090,7 @@ function assertMainRenderer(sender: Electron.WebContents): void {
 function assertFileActionOwner(event: IpcMainInvokeEvent): BrowserWindow {
   assertMainRenderer(event.sender)
   const window = mainSurface?.window
-  if (window === undefined || event.senderFrame !== event.sender.mainFrame || bootNasRuntime() !== undefined) {
+  if (window === undefined || event.senderFrame !== event.sender.mainFrame) {
     throw new Error('desktop: file action requires the trusted local main frame')
   }
   return window
@@ -1396,7 +1380,6 @@ function configureNavigation(renderer: WebContents): void {
     callback()
   })
   renderer.session.setPermissionCheckHandler((contents, permission, requestingOrigin, details) => {
-    if (bootNasRuntime() !== undefined && permission !== 'notifications') return false
     const origin = harnessOrigin
     const trustedContents = contents === renderer
       || (contents === null && details.embeddingOrigin === undefined)
@@ -1409,10 +1392,6 @@ function configureNavigation(renderer: WebContents): void {
     return keys.length > 0 && keys.every(key => permissionGrants.has(originGrantKey(origin, key)))
   })
   renderer.session.setPermissionRequestHandler((contents, permission, callback, details) => {
-    if (bootNasRuntime() !== undefined && permission !== 'notifications') {
-      callback(false)
-      return
-    }
     const requestingUrl = details.requestingUrl
     const isMainFrame = 'isMainFrame' in details && details.isMainFrame
     const origin = harnessOrigin
@@ -1452,7 +1431,6 @@ function createWindow(): BrowserWindow {
     preload: PRELOAD,
     additionalArguments: [
       app.isPackaged ? '--dsh-packaged' : '--dsh-source',
-      ...(bootNasRuntime() === undefined ? [] : ['--dsh-nas-runtime']),
     ],
   }
   const surface = createDesktopWindowSurface({
@@ -1510,12 +1488,8 @@ function createWindow(): BrowserWindow {
     window.on('focus', () => { sessionEnding = false })
     window.on('show', () => { sessionEnding = false })
   }
-  if (bootNasRuntime() === undefined) {
-    browserGuests?.bind(surface.renderer, (guest, name) =>
-      desktopShortcuts?.attachGuest(window, guest, name) ?? (() => {}))
-  } else {
-    surface.renderer.on('will-attach-webview', (event) => { event.preventDefault() })
-  }
+  browserGuests?.bind(surface.renderer, (guest, name) =>
+    desktopShortcuts?.attachGuest(window, guest, name) ?? (() => {}))
   configureNavigation(surface.renderer)
   surface.renderer.session.webRequest.onCompleted({ urls: ['http://127.0.0.1/*', 'https://*/*'] }, (details) => {
     if (details.webContentsId !== surface.renderer.id || details.resourceType !== 'mainFrame'
@@ -1650,82 +1624,14 @@ async function startApplication(): Promise<void> {
     })
   }
   applyStartupDockIcon()
-  const nasRuntimeStore = new NasRuntimeStore(
-    join(app.getPath('userData'), 'nas-runtimes-v1.json'),
-    join(app.getPath('userData'), 'nas-device-credentials-v1.json'),
-    createNasSecretCodec(safeStorage),
-    (error) => { console.error('desktop: could not read NAS runtime settings', error) },
-  )
-  const nasRuntimeClient = new NasRuntimeClient(async (url, init) => net.fetch(url, init))
-  const authority = new DesktopNasRuntimeAuthority({
-    store: nasRuntimeStore,
-    network: {
-      discover: discoverNasRuntimes,
-      inspectCertificate: inspectNasCertificate,
-      health: (baseUrl, token) => nasRuntimeClient.health(baseUrl, token),
-      pair: request => nasRuntimeClient.pair(request),
-      devices: (baseUrl, token) => nasRuntimeClient.devices(baseUrl, token),
-      me: (baseUrl, token) => nasRuntimeClient.me(baseUrl, token),
-      invite: (baseUrl, token, role) => nasRuntimeClient.invite(baseUrl, token, role),
-      setDeviceRole: (baseUrl, token, deviceId, role) => nasRuntimeClient.setDeviceRole(baseUrl, token, deviceId, role),
-      revokeDevice: (baseUrl, token, deviceId) => nasRuntimeClient.revokeDevice(baseUrl, token, deviceId),
-    },
-    connection: {
-      capture: () => {
-        const surface = mainSurface
-        if (surface === undefined) return undefined
-        return {
-          isCurrent: runtime => !surface.window.isDestroyed() && mainSurface === surface
-            && bootNasRuntime()?.id === runtime.id,
-          load: async (baseUrl) => {
-            await surface.loadURL(withDesktopWindowMetadata(baseUrl, process.platform))
-            if (surface.window.isDestroyed() || mainSurface !== surface
-              || bootNasRuntime()?.baseUrl !== baseUrl || harnessOrigin !== baseUrl) return
-            applicationMenu?.refresh()
-          },
-        }
-      },
-      begin: (runtime) => {
-        harnessOrigin = runtime.baseUrl
-        harnessAuthenticationUrl = undefined
-        reportedDesktopReadiness.clear()
-        publishStartupProgress({ stage: 'starting-harness', progress: 72, detail: 'connecting-nas' })
-        showLoading('starting')
-      },
-      ready: () => { publishStartupProgress({ stage: 'ready', progress: 100, detail: 'nas-ready' }) },
-      fail: async (runtime, error) => {
-        applicationMenu?.refresh()
-        await appendDesktopStartupLog(`NAS connection failed: ${error.message}`)
-        showLoading('failed', {
-          message: error.message,
-          diagnosticCode: 'desktop.nas-connection-failed',
-          evidence: runtime.baseUrl,
-          logPath: harnessLogPath,
-        })
-      },
-    },
-    lifecycle: {
-      stopActiveProfileServices: stopPersistentServicesForActiveProfile,
-      restartAfter: (delayMs) => { setTimeout(requestDesktopRestart, delayMs) },
-    },
-    publishStatus: status => mainSurface?.send(DESKTOP_IPC.nasStatus, status),
-  })
-  nasRuntimeAuthority = authority
-  const activeNasRuntime = bootNasRuntime()
-  // A saved NAS selection is a complete runtime choice. Do not force a new device
-  // through local Profile import or mutate its local Harness home before connecting.
-  const dshHome = activeNasRuntime === undefined
-    ? await prepareDesktopDshHome()
-    : DESKTOP_DATA_HOME.dshHome
-  const dataHomeSetup = activeNasRuntime === undefined
-    ? await readDesktopDataHomeSetup(DESKTOP_DATA_HOME.setupFile)
-    : undefined
-  if (activeNasRuntime === undefined) await applyFreshProfileDefaults(dshHome, dataHomeSetup)
+  const dshHome = await prepareDesktopDshHome()
+  const dataHomeSetup = await readDesktopDataHomeSetup(DESKTOP_DATA_HOME.setupFile)
+  await applyFreshProfileDefaults(dshHome, dataHomeSetup)
   // Releases before the portable community import copied the complete Profile and did not write a
   // restore plan. Keep those deployments intact; new copies carry a plan and use normal first-start
   // preparation so packaged presets come from local archives before optional plugin restoration.
   const preserveCopiedPlugins = shouldPreserveLegacyCopiedProfile(dataHomeSetup)
-  activeMenuHome = activeNasRuntime === undefined ? dshHome : undefined
+  activeMenuHome = dshHome
   const persistentServicesPath = join(app.getPath('userData'), 'managed-processes', 'persistent-services-v1.json')
   persistentServiceAuthority = new FilePersistentServiceAuthorizer(
     persistentServicesPath,
@@ -1812,19 +1718,6 @@ async function startApplication(): Promise<void> {
     (error) => { console.error('desktop: could not read preferences; using defaults', error) },
   )
   preferences = preferencesStore.read()
-  app.on('certificate-error', (event, _webContents, url, _error, certificate, callback) => {
-    if (authority.acceptsCertificate(url, certificate.fingerprint)) {
-      event.preventDefault()
-      callback(true)
-      return
-    }
-    callback(false)
-  })
-  session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ['https://*/*', 'wss://*/*'] }, (details, callback) => {
-    callback({
-      requestHeaders: authority.authorizeRequestHeaders(details.url, details.requestHeaders),
-    })
-  })
   chatBackgroundStore = createDesktopChatBackgroundStore(
     join(app.getPath('userData'), 'chat-background.json'),
     (error) => { console.error('desktop: could not read chat background; using browser fallback', error) },
@@ -1966,7 +1859,6 @@ async function startApplication(): Promise<void> {
     platform: process.platform,
     arch: process.arch,
     getHome: () => dshHome,
-    isNas: () => bootNasRuntime() !== undefined,
     source: () => downloadNetworkStore?.read().application.source ?? 'github',
     loadManifest: async () => {
       if (nativeWorkspaceTarget !== undefined) {
@@ -1996,7 +1888,7 @@ async function startApplication(): Promise<void> {
   })
   const assertBrowserRenderer = (event: IpcMainInvokeEvent): void => {
     assertMainRenderer(event.sender)
-    if (bootNasRuntime() !== undefined || event.senderFrame !== event.sender.mainFrame
+    if (event.senderFrame !== event.sender.mainFrame
       || harnessOrigin === undefined || new URL(event.senderFrame.url).origin !== harnessOrigin) {
       throw new Error('desktop browser: rejected renderer')
     }
@@ -2013,7 +1905,6 @@ async function startApplication(): Promise<void> {
   })
   ipcMain.handle(DESKTOP_IPC.directoryPick, async (event): Promise<string | null> => {
     assertMainRenderer(event.sender)
-    if (bootNasRuntime() !== undefined) throw new Error('desktop: local directory picker is unavailable in NAS mode')
     const surface = mainSurface
     if (surface === undefined || surface.window.isDestroyed()) {
       throw new Error('desktop: main window is unavailable')
@@ -2204,7 +2095,6 @@ async function startApplication(): Promise<void> {
     assertMainRenderer(event.sender)
     return updatePreferences(patch)
   })
-  registerNasRuntimeIpc(ipcMain, { authority, assertRenderer: assertMainRenderer })
   ipcMain.handle(DESKTOP_IPC.downloadNetworkGet, (event): DownloadNetworkSettings => {
     assertMainRenderer(event.sender)
     if (downloadNetworkStore === undefined) throw new Error('desktop: download network settings are unavailable')
@@ -2579,7 +2469,7 @@ async function startApplication(): Promise<void> {
       sender: mainSurface?.renderer,
       mainFrame: mainSurface?.renderer.mainFrame,
       loadingUrl: pathToFileURL(LOADING_PAGE).href,
-      local: bootNasRuntime() === undefined,
+      local: true,
     }, () => ({
       text: [latestRecoveryDiagnostic?.diagnosticCode, latestRecoveryFailure, latestRecoveryDiagnostic?.evidence,
         startupProgress.detail].filter(Boolean).join('\n'),
@@ -2666,14 +2556,6 @@ async function startApplication(): Promise<void> {
   })
   ipcMain.handle('dsh:harness:retry', async (event) => {
     assertMainRenderer(event.sender)
-    if (bootNasRuntime() !== undefined) {
-      try {
-        await authority.connectSelected()
-        return { started: true }
-      } catch {
-        return { started: false }
-      }
-    }
     if (profileMutation !== undefined && bundledPluginInstaller !== undefined && activeMenuHome !== undefined) {
       const missing = await profileMutation.readRecovery(activeMenuHome, async home => (
         inspectLegacyBundledPluginSources({ home, entries: bundledPluginInstaller?.repairEntries() ?? [] })
@@ -3257,9 +3139,8 @@ async function startApplication(): Promise<void> {
   })
   const quitConfirmation = new DesktopQuitConfirmation({
     inspect: () => {
-      // Closing this client does not stop a selected NAS Host. Never query its
       // tasks or represent them as work that this local process would interrupt.
-      if (activeNasRuntime !== undefined || supervisor === undefined) return undefined
+      if (supervisor === undefined) return undefined
       if (supervisor.isDiagnosticMode) {
         return Promise.reject(new Error('desktop quit: diagnostic Host cannot inspect the active Profile'))
       }
@@ -3384,13 +3265,6 @@ async function startApplication(): Promise<void> {
     console.error('desktop: system tray unavailable; closing will keep the window accessible', error)
   }
   createWindow()
-
-  if (activeNasRuntime !== undefined) {
-    await appendDesktopStartupLog(`Connecting to selected NAS runtime ${activeNasRuntime.name} at ${activeNasRuntime.baseUrl}.`)
-    try { await authority.connectSelected() } catch { /* recovery controls remain visible */ }
-    app.on('activate', () => { lifecycle?.showWindow() })
-    return
-  }
 
   publishStartupProgress(app.isPackaged
     ? { stage: 'preparing-runtime', progress: 10 }
@@ -3548,7 +3422,7 @@ async function startApplication(): Promise<void> {
       if (launchOptions.harnessBin === undefined) throw new Error('desktop: packaged Harness entry is unavailable')
       const core = JSON.parse(await readFile(join(dirname(dirname(launchOptions.harnessBin)), 'package.json'), 'utf8')) as { version: string }
       if (candidate?.identity.target === `${process.platform}-${process.arch}`
-        && candidate.identity.nodeVersion === '24.22.1' && candidate.identity.pnpmVersion === DESKTOP_PNPM_VERSION
+        && candidate.identity.nodeVersion === '24.22.3' && candidate.identity.pnpmVersion === DESKTOP_PNPM_VERSION
         && candidate.identity.runtimeVersion === core.version
         && candidate.identity.pluginManifestSha256 === createHash('sha256').update(bundledManifestSource).digest('hex')
         && !Object.values(startupBuildRules).includes(false)
@@ -4057,20 +3931,9 @@ async function startApplication(): Promise<void> {
   // client and event dispatcher both prove the resulting Profile can start.
   harnessEnvironment.DSH_PLUGIN_SNAPSHOT_BATCH = '1'
   const runtimePending = await workspaceRuntimeManager.pending(dshHome)
-  const hasRuntimePending = Object.values(runtimePending).some(value => value !== undefined)
-  const ptcWanted = runtimePending.ptc === 'enable'
-    || (runtimePending.ptc !== 'remove' && await hasManagedWorkspacePtcBlock(dshHome))
-  let ptcVersion: string | undefined
-  let ptcNeedsInstall = false
-  if (ptcWanted) {
-    const harnessBin = resolveHarnessInvocation(harnessEnvironment, [], launchOptions).args[1]
-    if (harnessBin === undefined) throw new Error('desktop: Harness entry is unavailable for optional PTC plugin')
-    const manifest = JSON.parse(await readFile(join(dirname(dirname(harnessBin)), 'package.json'), 'utf8')) as { version?: unknown }
-    if (typeof manifest.version !== 'string') throw new Error('desktop: Harness version is unavailable for optional PTC plugin')
-    ptcVersion = manifest.version
-    ptcNeedsInstall = !await isWorkspacePtcPluginInstalled(dshHome, ptcVersion)
-  }
-  const applyRuntimePending = (hasRuntimePending || ptcNeedsInstall) && startupProfileMutationAllowed && !preserveCopiedPlugins
+  const hasRuntimePending = runtimePending.office !== undefined
+  const retiredPtcNeedsCleanup = await hasManagedWorkspacePtcBlock(dshHome)
+  const applyRuntimePending = (hasRuntimePending || retiredPtcNeedsCleanup) && startupProfileMutationAllowed && !preserveCopiedPlugins
   let browserDefaultPending = false
   if (startupProfileMutationAllowed && !preserveCopiedPlugins) {
     try {
@@ -4244,7 +4107,13 @@ async function startApplication(): Promise<void> {
   } finally {
     delete harnessEnvironment.DSH_PLUGIN_SNAPSHOT_BATCH
   }
-  if (applyRuntimePending) {
+  if (applyRuntimePending && retiredPtcNeedsCleanup) {
+    await desktopMutations.applyAtStartup({
+      operation: 'workspace-runtime-ptc-remove',
+      run: () => Promise.resolve(removeManagedWorkspacePtcBlock(desktopMutations.mutationHome)),
+    })
+  }
+  if (applyRuntimePending && hasRuntimePending) {
     const launch = resolveHarnessInvocation(harnessEnvironment, [], launchOptions)
     const harnessBin = launch.args[1]
     if (harnessBin === undefined) throw new Error('desktop: Harness entry is unavailable for workspace-runtime activation')
@@ -4253,18 +4122,6 @@ async function startApplication(): Promise<void> {
       : join(DEFAULT_SOURCE_ROOT, 'node_modules')
     const pnpm = launchOptions.packageManagerBin ?? resolveDevelopmentLaunchOptions(DEFAULT_SOURCE_ROOT).packageManagerBin
     if (pnpm === undefined) throw new Error('desktop: pnpm entry is unavailable for workspace-runtime activation')
-    if (ptcNeedsInstall && ptcVersion !== undefined) {
-      await desktopMutations.applyAtStartup({
-        operation: 'workspace-runtime-ptc-plugin-install',
-        run: async (context) => {
-          await ensureWorkspacePtcPlugin(context.home, ptcVersion, async (packageSpec) => {
-            await context.write({ kind: 'add', packageSpecs: [packageSpec], exact: true,
-              operation: 'workspace-runtime-ptc-plugin-install', timeoutMs: BUNDLED_PLUGIN_INSTALL_TIMEOUT_MS })
-          })
-          await appendDesktopStartupLog(`Optional PTC plugin ${PTC_PLUGIN_NAME}@${ptcVersion} installed after user opt-in.`)
-        },
-      })
-    }
     for (const capability of WORKSPACE_RUNTIME_CAPABILITIES) {
       const action = runtimePending[capability]
       if (action === undefined) continue

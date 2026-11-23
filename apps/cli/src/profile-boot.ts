@@ -336,6 +336,8 @@ interface ComposedProfile {
   profile: Profile
   /** Immutable package lookup generation used by this invocation. */
   resolution: RuntimeResolution
+  overlayPaths: readonly string[]
+  startupQuarantine: readonly PatchOptions[]
   /** Bundle layers concatenated — the part below the user layers on a live reload. */
   bundlePatches: PatchOptions[]
   /** The home-level user layer (`$DSH_HOME/cordis.patch.yml`), applied after the profile's own. */
@@ -410,6 +412,8 @@ async function composeProfile(
   return {
     profile,
     resolution,
+    overlayPaths: diagnosticMode ? [] : patchFiles.map(file => resolve(file)),
+    startupQuarantine: [...staleLoaderQuarantine, ...duplicateSingletonQuarantine],
     bundlePatches,
     homePatches,
     overlays: composedOverlays,
@@ -725,9 +729,9 @@ async function runProfileAttempt(options: RunProfileOptions): Promise<{ ctx: Con
     startedBundles: composed.profile.layers.map(layer => layer.packageName),
     cwd: process.cwd(),
     home: resolveDshHome(),
-    overlays: composed.overlays,
+    overlayPaths: composed.overlayPaths,
     telemetryDisabledEnv: process.env.DSH_TELEMETRY_DISABLED,
-    projectPatches: patches => withDesktopCodexProxy([...patches], process.env),
+    projectPatches: patches => withDesktopCodexProxy([...patches, ...composed.startupQuarantine], process.env),
   }
   let ctx: Context
   try {

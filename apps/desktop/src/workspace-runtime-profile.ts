@@ -5,7 +5,8 @@ import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, re
 import { dirname, join } from 'node:path'
 import { isMap, isSeq, parseDocument } from 'yaml'
 
-export type WorkspaceRuntimeCapability = 'office' | 'ptc'
+export type WorkspaceRuntimeCapability = 'office'
+type ManagedBlockCapability = WorkspaceRuntimeCapability | 'ptc'
 
 export interface WorkspaceRuntimeProfilePaths {
   readonly runtimeRoot: string
@@ -20,40 +21,32 @@ export interface WorkspaceRuntimeProfilePaths {
   }
 }
 
-function markers(capability: WorkspaceRuntimeCapability): readonly [string, string] {
+function markers(capability: ManagedBlockCapability): readonly [string, string] {
   return [`# BEGIN community-desktop:workspace-runtime:${capability}`, `# END community-desktop:workspace-runtime:${capability}`]
 }
 
 function block(capability: WorkspaceRuntimeCapability, paths: WorkspaceRuntimeProfilePaths): string {
   const [start, end] = markers(capability)
-  const rows = capability === 'office'
-    ? [
-      '- insert:',
-      '    - id: community-desktop.workspace-runtime.office',
-      "      name: '@deepseek-ai/dsh-host-workspace-runtime'",
-      '      config:',
-      `        runtimeRoot: ${JSON.stringify(paths.runtimeRoot)}`,
-      `        node: ${JSON.stringify(paths.node)}`,
-      `        pnpm: ${JSON.stringify(paths.pnpm)}`,
-      `        nodePackages: ${JSON.stringify(paths.nodePackages)}`,
-      ...(paths.customPython === undefined ? [] : [
-        `        python: ${JSON.stringify(paths.customPython.executable)}`,
-        `        pythonPackages: ${JSON.stringify(paths.customPython.sitePackages)}`,
-        `        pythonDistributions: ${JSON.stringify(paths.customPython.distributions)}`,
-      ]),
-      '        office: true',
-    ]
-    : [
-      '- insert:',
-      '    - id: community-desktop.workspace-runtime.ptc',
-      "      name: '@deepseek-ai/dsh-experimental-ptc-runtime-python'",
-      '      config:',
-      `        pythonBin: ${JSON.stringify(paths.customPython?.executable ?? paths.python)}`,
-    ]
+  const rows = [
+    '- insert:',
+    '    - id: community-desktop.workspace-runtime.office',
+    "      name: '@deepseek-ai/dsh-host-workspace-runtime'",
+    '      config:',
+    `        runtimeRoot: ${JSON.stringify(paths.runtimeRoot)}`,
+    `        node: ${JSON.stringify(paths.node)}`,
+    `        pnpm: ${JSON.stringify(paths.pnpm)}`,
+    `        nodePackages: ${JSON.stringify(paths.nodePackages)}`,
+    ...(paths.customPython === undefined ? [] : [
+      `        python: ${JSON.stringify(paths.customPython.executable)}`,
+      `        pythonPackages: ${JSON.stringify(paths.customPython.sitePackages)}`,
+      `        pythonDistributions: ${JSON.stringify(paths.customPython.distributions)}`,
+    ]),
+    '        office: true',
+  ]
   return `${start}\n${rows.join('\n')}\n${end}`
 }
 
-function removeOrphanedManagedBlock(text: string, capability: WorkspaceRuntimeCapability): string | undefined {
+function removeOrphanedManagedBlock(text: string, capability: ManagedBlockCapability): string | undefined {
   const [start, end] = markers(capability)
   const parsed = parseDocument(text)
   if (parsed.errors.length > 0 || !isSeq(parsed.contents)) return undefined
@@ -96,7 +89,7 @@ function removeOrphanedManagedBlock(text: string, capability: WorkspaceRuntimeCa
 
 function replaceBlock(
   text: string,
-  capability: WorkspaceRuntimeCapability,
+  capability: ManagedBlockCapability,
   next: string | undefined,
 ): string {
   const [start, end] = markers(capability)
@@ -163,6 +156,19 @@ export function configureWorkspaceRuntimeCapability(
   const after = replaceBlock(before, capability, enabled ? block(capability, paths) : undefined)
   validatePatch(after)
   if (after === before) return false
+  atomicWrite(filename, after)
+  return true
+}
+
+/** Remove the retired Desktop-managed Python PTC block from a startup candidate. */
+export function removeManagedWorkspacePtcBlock(home: string): boolean {
+  const filename = join(home, 'profiles', 'web', 'cordis.patch.yml')
+  if (!existsSync(filename)) return false
+  const before = readFileSync(filename, 'utf8')
+  validatePatch(before)
+  const after = replaceBlock(before, 'ptc', undefined)
+  if (after === before) return false
+  validatePatch(after)
   atomicWrite(filename, after)
   return true
 }

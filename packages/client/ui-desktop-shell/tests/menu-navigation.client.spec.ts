@@ -14,7 +14,7 @@ describe('desktop product navigation', () => {
   it.each([
     ['market', 'market'], ['plugin-restore', 'plugin-restore'], ['diagnostics', 'diagnostics'],
     ['external-tools', 'external-tools'], ['im', 'xmanrui-dsh-im'],
-    ['models', 'models'], ['custom-instructions', 'custom-instructions'], ['nas', 'nas-runtime'],
+    ['models', 'models'], ['custom-instructions', 'custom-instructions'],
   ])('opens %s through settings navigation', async (command, sectionId) => {
     const navigation = bench()
     await navigateDesktopMenu(command, navigation)
@@ -45,8 +45,9 @@ describe('desktop product navigation', () => {
   })
   it('reports absent plugin pages and rejects arbitrary destinations without installing', () => {
     const navigation = bench()
+    expect(() => { void navigateDesktopMenu('nas', navigation) }).toThrow('Plugin unavailable')
     navigation.hasSection.mockReturnValue(false)
-    for (const command of ['market', 'models', 'custom-instructions', 'nas']) {
+    for (const command of ['market', 'models', 'custom-instructions']) {
       expect(() => { void navigateDesktopMenu(command, navigation) }).toThrow('Plugin unavailable')
     }
     expect(() => { void navigateDesktopMenu('https://example.com', navigation) }).toThrow('Plugin unavailable')

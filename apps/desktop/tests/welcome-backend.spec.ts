@@ -4,7 +4,7 @@ import RemoteAccess from '@deepseek-ai/dsh-api-remote-access'
 import Analytics from '@deepseek-ai/dsh-client-product-analytics'
 import { TYPERT as analyticsContribution } from '@deepseek-ai/dsh-client-product-analytics/typert'
 import TypertRegistry, { type TypertContribution } from '@deepseek-ai/dsh-typert-registry'
-import { HostConnectionService } from '@deepseek-ai/dsh-client-connection'
+import { ConnectionAuthentication, HostConnectionService } from '@deepseek-ai/dsh-client-connection'
 import { describe, expect, it, onTestFinished } from 'vitest'
 import { connectDesktopWelcome } from '../src/welcome-backend.ts'
 import { needsWelcome } from '../src/welcome-api.ts'
@@ -14,7 +14,8 @@ describe('native desktop welcome', () => {
     const ctx = new Context()
     onTestFinished(() => ctx.fiber.dispose())
     await ctx.plugin((owner) => {
-      new HostConnectionService(owner, [], {} as ConstructorParameters<typeof HostConnectionService>[2])
+      new ConnectionAuthentication(owner)
+      new HostConnectionService(owner, [])
     }).await()
     await ctx.plugin(TypertRegistry).await()
     await ctx.plugin(RemoteAccess).await()

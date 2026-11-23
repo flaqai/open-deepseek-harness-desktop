@@ -1,12 +1,12 @@
 /** Renderer adapter for the closed Desktop workspace-runtime bridge. */
 
 /** Optional runtime capability managed by the Desktop application. */
-export type WorkspaceRuntimeCapability = 'office' | 'ptc'
+export type WorkspaceRuntimeCapability = 'office'
 
 /** User-visible lifecycle phase for one optional runtime capability. */
 export type WorkspaceRuntimePhase =
   | 'not-installed' | 'downloading' | 'paused' | 'verifying' | 'waiting-restart'
-  | 'enabled' | 'needs-update' | 'cleaning' | 'failed' | 'unsupported' | 'nas-unavailable'
+  | 'enabled' | 'needs-update' | 'cleaning' | 'failed' | 'unsupported'
 
 /** Current activation and transfer status for one runtime capability. */
 export interface WorkspaceRuntimeCapabilityStatus {

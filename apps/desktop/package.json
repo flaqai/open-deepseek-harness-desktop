@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-desktop",
   "description": "Cross-platform Electron host for the DeepSeek Harness Web GUI",
-  "version": "0.2.2-rc.5",
+  "version": "0.2.3-alpha.2",
   "private": true,
   "homepage": "https://github.com/flaqai/open-deepseek-harness-desktop",
   "author": {
@@ -16,13 +16,12 @@
     "@deepseek-ai/dsh-client-shortcuts": "workspace:*",
     "@deepseek-ai/dsh-error": "workspace:*",
     "@deepseek-ai/dsh-http-proxy": "workspace:*",
-    "@deepseek-ai/dsh-nas-protocol": "workspace:*",
     "@deepseek-ai/dsh-subprocess": "workspace:*",
     "semver": "^7.8.5",
     "sigstore": "4.1.1",
     "tar": "^7.5.22",
     "yaml": "^2.9.0",
-    "ws": "^8.21.0",
+    "ws": "^8.21.3",
     "@deepseek-ai/dsh-client-ui-file-actions": "workspace:*",
     "@deepseek-ai/dsh-util-file-drag": "workspace:*",
     "@deepseek-ai/dsh-browser-use": "workspace:*"
@@ -37,8 +36,7 @@
     "package:linux:x64": "pnpm --dir ../.. run prepare:desktop:bundled-plugins && pnpm --dir ../.. run build:community-desktop && pnpm exec tsx scripts/prepare-workspace-runtime.ts linux-x64 && node scripts/prepare-unix-runtime.mjs --target linux-x64 && node node_modules/electron-builder/out/cli/cli.js --config electron-builder.linux.yml --linux deb rpm --x64 --publish never",
     "start": "node scripts/start-electron.mjs",
     "test": "vitest run --config vitest.config.ts",
-    "test:markdown-image-layout": "electron scripts/check-markdown-image-layout.mjs",
-    "purge:latest": "tsx scripts/upload-target.ts --latest --purge-only"
+    "test:markdown-image-layout": "electron scripts/check-markdown-image-layout.mjs"
   },
   "license": "MIT",
   "devDependencies": {
@@ -50,7 +48,7 @@
     "@types/semver": "^7.7.1",
     "@types/node": "^22.20.0",
     "@types/ws": "^8.18.1",
-    "electron": "44.9.3",
+    "electron": "44.11.5",
     "electron-builder": "26.17.0",
     "extract-zip": "2.0.1",
     "pnpm": "11.28.5",

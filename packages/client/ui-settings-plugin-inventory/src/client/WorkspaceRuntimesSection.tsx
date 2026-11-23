@@ -24,7 +24,6 @@ interface Definition {
 
 const DEFINITIONS: readonly Definition[] = [
   { id: 'office', nameKey: 'external.runtime.office.title', descriptionKey: 'external.runtime.office.description' },
-  { id: 'ptc', nameKey: 'external.runtime.ptc.title', descriptionKey: 'external.runtime.ptc.description' },
 ]
 
 function statusKey(phase: WorkspaceRuntimeSnapshot['capabilities']['office']['phase']): PluginInventoryLocaleKey {
@@ -37,8 +36,6 @@ export function WorkspaceRuntimesSection(props: Props): ReactNode {
   const [jobs, setJobs] = useState<Partial<Record<WorkspaceRuntimeCapability, WorkspaceRuntimeJobSnapshot>>>({})
   const [progress, setProgress] = useState<WorkspaceRuntimeCapability>()
   const [output, setOutput] = useState<Record<string, { text: string; offset: number; lossy: boolean; settled: boolean }>>({})
-  const [riskOpen, setRiskOpen] = useState(false)
-  const [riskAccepted, setRiskAccepted] = useState(false)
   const [packagePlanOpen, setPackagePlanOpen] = useState(false)
   const [error, setError] = useState<string>()
   const terminal = useRef<HTMLDivElement>(null)
@@ -151,7 +148,7 @@ export function WorkspaceRuntimesSection(props: Props): ReactNode {
             </p>}
           </div>
           <div className={css.cardAction}>
-            <Button variant="outline" disabled={snapshot?.capabilities.office.phase === 'nas-unavailable'} onClick={() => { void choosePython() }}>
+            <Button variant="outline" onClick={() => { void choosePython() }}>
               {props.t('external.runtime.python.choose')}
             </Button>
             {snapshot?.python?.source === 'custom' ? <Button variant="toolbar" onClick={() => {
@@ -164,10 +161,9 @@ export function WorkspaceRuntimesSection(props: Props): ReactNode {
           const job = jobs[definition.id]
           const downloaded = job?.phase === 'succeeded'
             || (snapshot?.sharedPayload !== undefined && status?.phase !== 'needs-update')
-            || (snapshot?.python?.source === 'custom' && definition.id === 'ptc')
           const waiting = status?.phase === 'waiting-restart'
           const enabled = status?.phase === 'enabled'
-          const unavailable = status?.phase === 'unsupported' || status?.phase === 'nas-unavailable'
+          const unavailable = status?.phase === 'unsupported'
           return (
             <li key={definition.id} className={css.card} data-connected={enabled ? 'true' : undefined}>
               <div className={css.cardTop}>
@@ -176,28 +172,25 @@ export function WorkspaceRuntimesSection(props: Props): ReactNode {
                 </span>
                 <span className={css.status} data-state={enabled ? 'connected' : 'idle'}>
                   {status === undefined ? props.t('external.loading')
-                    : definition.id === 'office' && status.phase === 'not-installed'
+                    : status.phase === 'not-installed'
                       ? props.t('external.runtime.office.inactive') : props.t(statusKey(status.phase))}
                 </span>
               </div>
               <div className={css.cardBody}>
                 <div className={css.toolTitle}><h3>{props.t(definition.nameKey)}</h3></div>
                 <p>{props.t(definition.descriptionKey)}</p>
-                {status?.phase === 'nas-unavailable' ? <p className={css.runtimeNotice}>{props.t('external.runtime.nasNotice')}</p> : null}
-                {definition.id === 'ptc' ? <p className={css.runtimeNotice}>{props.t('external.runtime.ptc.risk')}</p> : null}
               </div>
               <div className={css.cardAction}>
                 {job !== undefined ? <Button variant="toolbar" onClick={() => { setProgress(definition.id) }}>{props.t('external.action.viewProgress')}</Button> : null}
                 {waiting ? <Button variant="primary" onClick={() => { void restart() }}>{props.t('external.runtime.action.quickRestart')}</Button>
                   : enabled ? <Button variant="outline" onClick={() => { void remove(definition.id) }}>
-                    {props.t(definition.id === 'office' ? 'external.runtime.office.disable' : 'external.runtime.action.remove')}
+                    {props.t('external.runtime.office.disable')}
                   </Button>
                     : downloaded && !unavailable ? <Button variant="primary" onClick={() => {
-                      if (definition.id === 'ptc') setRiskOpen(true)
-                      else void activate(definition.id)
+                      void activate(definition.id)
                     }}>{props.t('external.runtime.action.activate')}</Button>
                       : <Button variant="primary" disabled={unavailable || job?.phase === 'running'} onClick={() => {
-                        if (definition.id === 'office' && snapshot?.python?.source === 'custom') {
+                        if (snapshot?.python?.source === 'custom') {
                           if ((snapshot.python.plan?.changes.length ?? 0) === 0) void start('office')
                           else if (snapshot.python.plan?.requiresConfirmation === true) setPackagePlanOpen(true)
                           else void installOffice(false)
@@ -246,18 +239,6 @@ export function WorkspaceRuntimesSection(props: Props): ReactNode {
             </> : selected.phase === 'paused' ? <Button variant="primary" onClick={() => { void start(selected.capabilityId) }}>{props.t('external.action.resume')}</Button> : null}
           </div>
         </div>}
-      </Modal>
-      <Modal open={riskOpen} onClose={() => { setRiskOpen(false) }} closeLabel={props.t('external.capability.dialog.close')} title={props.t('external.runtime.ptc.confirmTitle')}>
-        <div className={css.capabilityForm}>
-          <p className={css.capabilityNotice}>{props.t('external.runtime.ptc.risk')}</p>
-          <label className={css.riskAcknowledgement}>
-            <input type="checkbox" checked={riskAccepted} onChange={(event) => { setRiskAccepted(event.currentTarget.checked) }} />
-            <span>{props.t('external.runtime.ptc.acknowledge')}</span>
-          </label>
-          <div className={css.dialogActions}>
-            <Button variant="primary" disabled={!riskAccepted} onClick={() => { setRiskOpen(false); void activate('ptc') }}>{props.t('external.runtime.action.activate')}</Button>
-          </div>
-        </div>
       </Modal>
       <Modal open={packagePlanOpen} onClose={() => { setPackagePlanOpen(false) }} closeLabel={props.t('external.capability.dialog.close')} title={props.t('external.runtime.office.confirmTitle')}>
         <div className={css.capabilityForm}>

@@ -20,7 +20,7 @@ import runtimeLock from '../scripts/primary-runtime-lock.json' with { type: 'jso
 
 export type WorkspaceRuntimePhase =
   | 'not-installed' | 'downloading' | 'paused' | 'verifying' | 'waiting-restart'
-  | 'enabled' | 'needs-update' | 'cleaning' | 'failed' | 'unsupported' | 'nas-unavailable'
+  | 'enabled' | 'needs-update' | 'cleaning' | 'failed' | 'unsupported'
 
 export interface WorkspaceRuntimeCapabilityStatus {
   readonly capabilityId: WorkspaceRuntimeCapability
@@ -70,6 +70,7 @@ interface RuntimeReference {
 interface HomeRecord {
   python?: PythonEnvironmentProbe
   office?: RuntimeReference
+  /** Read-only legacy reference retaining cached Python for rollback. */
   ptc?: RuntimeReference
 }
 
@@ -106,7 +107,6 @@ export interface OptionalRuntimeManagerOptions {
   readonly platform: NodeJS.Platform
   readonly arch: string
   readonly getHome: () => string
-  readonly isNas: () => boolean
   readonly source: () => 'github' | 'cnb'
   readonly loadManifest: () => Promise<WorkspaceRuntimeManifest>
   readonly fetch: (input: string, init?: RequestInit) => Promise<Response>
@@ -174,7 +174,7 @@ function persistedState(value: unknown): PersistedState {
   for (const [home, value] of Object.entries(homesSource)) {
     if (normalizedHome(home) !== home) throw new TypeError('desktop: invalid workspace-runtime state')
     const source = object(value)
-    if (Object.keys(source).some(key => key !== 'python' && !WORKSPACE_RUNTIME_CAPABILITIES.includes(key as WorkspaceRuntimeCapability))) {
+    if (Object.keys(source).some(key => key !== 'python' && key !== 'ptc' && !WORKSPACE_RUNTIME_CAPABILITIES.includes(key as WorkspaceRuntimeCapability))) {
       throw new TypeError('desktop: invalid workspace-runtime state')
     }
     const pythonRecord = source.python === undefined ? undefined : object(source.python)
@@ -265,9 +265,8 @@ export class OptionalRuntimeManager {
 
   #target(): WorkspaceRuntimeTarget | undefined { return this.#options.target }
 
-  #supported(capability: WorkspaceRuntimeCapability): boolean {
-    if (this.#target() === undefined) return false
-    return capability !== 'ptc' || this.#options.platform === 'darwin' || this.#options.platform === 'linux'
+  #supported(): boolean {
+    return this.#target() !== undefined
   }
 
   async get(): Promise<WorkspaceRuntimeSnapshot> {
@@ -278,13 +277,11 @@ export class OptionalRuntimeManager {
     const currentArtifact = target !== undefined && this.#options.requireBundledPython === true
       ? (await this.#options.loadManifest()).artifacts[target]
       : undefined
-    const currentJob = (capability: WorkspaceRuntimeCapability): Job | undefined => [...this.#jobs.values()].reverse()
-      .find(job => job.snapshot.capabilityId === capability
-        && !['succeeded', 'cancelled'].includes(job.snapshot.phase))
+    const currentJob = (): Job | undefined => [...this.#jobs.values()].reverse()
+      .find(job => !['succeeded', 'cancelled'].includes(job.snapshot.phase))
     const capability = (capabilityId: WorkspaceRuntimeCapability): WorkspaceRuntimeCapabilityStatus => {
-      if (this.#options.isNas()) return { capabilityId, phase: 'nas-unavailable' }
-      if (!this.#supported(capabilityId)) return { capabilityId, phase: 'unsupported' }
-      const job = currentJob(capabilityId)
+      if (!this.#supported()) return { capabilityId, phase: 'unsupported' }
+      const job = currentJob()
       if (job !== undefined) return {
         capabilityId,
         phase: job.snapshot.phase === 'failed' ? 'failed'
@@ -303,7 +300,7 @@ export class OptionalRuntimeManager {
       if (reference.state === 'pending-remove') {
         return { capabilityId, phase: 'waiting-restart' }
       }
-      if (capabilityId === 'office' && this.#options.bundledOfficeNodeModules === undefined
+      if (this.#options.bundledOfficeNodeModules === undefined
         && reference.officePayloadDigest === undefined) {
         return { capabilityId, phase: 'needs-update' }
       }
@@ -312,7 +309,7 @@ export class OptionalRuntimeManager {
         && reference.payloadDigest !== currentArtifact.payloadDigest) {
         return { capabilityId, phase: 'needs-update' }
       }
-      if (capabilityId === 'office' && this.#options.bundledOfficeNodeModules === undefined && currentArtifact !== undefined
+      if (this.#options.bundledOfficeNodeModules === undefined && currentArtifact !== undefined
         && reference.officePayloadDigest !== currentArtifact.office.payloadDigest) {
         return { capabilityId, phase: 'needs-update' }
       }
@@ -333,12 +330,11 @@ export class OptionalRuntimeManager {
       python: python === undefined
         ? { source: 'managed' }
         : { source: 'custom', probe: python, plan: this.#python.plan(python, runtimeLock.pythonPackages) },
-      capabilities: { office: capability('office'), ptc: capability('ptc') },
+      capabilities: { office: capability('office') },
     }
   }
 
   async selectCustomPython(path: string): Promise<WorkspaceRuntimeSnapshot> {
-    if (this.#options.isNas()) throw new Error('desktop: Python selection is managed by the NAS runtime')
     const probe = await this.#python.probe(path)
     const state = await this.#readState()
     const record = state.homes[normalizedHome(this.#options.getHome())] ??= {}
@@ -358,7 +354,6 @@ export class OptionalRuntimeManager {
   }
 
   async selectManagedPython(): Promise<WorkspaceRuntimeSnapshot> {
-    if (this.#options.isNas()) throw new Error('desktop: Python selection is managed by the NAS runtime')
     const state = await this.#readState()
     const record = state.homes[normalizedHome(this.#options.getHome())] ??= {}
     delete record.python
@@ -382,16 +377,11 @@ export class OptionalRuntimeManager {
   start(capabilityId: WorkspaceRuntimeCapability): Promise<WorkspaceRuntimeJobSnapshot> {
     try {
       this.#assertCapability(capabilityId)
-      if (this.#options.isNas()) throw new Error('desktop: workspace runtimes are unavailable in NAS mode')
-      if (!this.#supported(capabilityId)) throw new Error('desktop: workspace runtime capability is unsupported on this platform')
-      const existing = [...this.#jobs.values()].find(job => job.snapshot.capabilityId === capabilityId
-        && (job.snapshot.phase === 'running' || job.snapshot.phase === 'paused'))
+      if (!this.#supported()) throw new Error('desktop: workspace runtime capability is unsupported on this platform')
+      const existing = [...this.#jobs.values()].find(job => job.snapshot.phase === 'running' || job.snapshot.phase === 'paused')
       if (existing !== undefined) {
         if (existing.snapshot.phase === 'paused') this.#resume(existing)
         return Promise.resolve(cloneSnapshot(existing))
-      }
-      if ([...this.#jobs.values()].some(job => job.snapshot.phase === 'running' || job.snapshot.phase === 'paused')) {
-        throw new Error('desktop: another workspace-runtime download is active')
       }
       const job: Job = {
         snapshot: {
@@ -449,21 +439,10 @@ export class OptionalRuntimeManager {
 
   async activate(capabilityId: WorkspaceRuntimeCapability): Promise<WorkspaceRuntimeSnapshot> {
     this.#assertCapability(capabilityId)
-    if (this.#options.isNas()) throw new Error('desktop: workspace runtimes are unavailable in NAS mode')
-    if (!this.#supported(capabilityId)) throw new Error('desktop: workspace runtime capability is unsupported on this platform')
+    if (!this.#supported()) throw new Error('desktop: workspace runtime capability is unsupported on this platform')
     const home = normalizedHome(this.#options.getHome())
     const state = await this.#readState()
     const record = state.homes[home] ??= {}
-    if (record.python !== undefined && capabilityId === 'ptc') {
-      const probe = await this.#python.probe(record.python.executable)
-      record.python = probe
-      record[capabilityId] = {
-        payloadDigest: createHash('sha256').update(probe.executable).digest('hex'),
-        desktopVersion: this.#options.desktopVersion, state: 'pending-enable', source: 'custom', python: probe.executable,
-      }
-      await this.#writeState()
-      return this.get()
-    }
     const manifest = await this.#options.loadManifest()
     this.#assertManifest(manifest)
     const target = this.#target() as WorkspaceRuntimeTarget
@@ -473,15 +452,13 @@ export class OptionalRuntimeManager {
       if (!await exists(join(payloadRoot, 'runtime.json'))) throw new Error('desktop: workspace runtime must be downloaded before activation')
       await this.#validatePythonPayload(payloadRoot, artifact)
     }
-    if (capabilityId === 'office') {
-      if (this.#options.bundledOfficeNodeModules !== undefined) await this.#verifyBundledOffice(artifact.office)
-      else {
-        const officeRoot = this.#payloadRoot(artifact.office, target)
-        if (!await exists(join(officeRoot, 'office-runtime.json'))) {
-          throw new Error('desktop: official Office engine must be downloaded before activation')
-        }
-        await this.#validateOfficePayload(officeRoot, artifact.office, target)
+    if (this.#options.bundledOfficeNodeModules !== undefined) await this.#verifyBundledOffice(artifact.office)
+    else {
+      const officeRoot = this.#payloadRoot(artifact.office, target)
+      if (!await exists(join(officeRoot, 'office-runtime.json'))) {
+        throw new Error('desktop: official Office engine must be downloaded before activation')
       }
+      await this.#validateOfficePayload(officeRoot, artifact.office, target)
     }
     if (state.pendingCleanup.includes(artifact.payloadDigest)) {
       await this.#collectUnused()
@@ -508,7 +485,7 @@ export class OptionalRuntimeManager {
       payloadDigest: record.python === undefined
         ? artifact.payloadDigest
         : createHash('sha256').update(record.python.executable).digest('hex'),
-      ...(capabilityId === 'office' && this.#options.bundledOfficeNodeModules === undefined
+      ...(this.#options.bundledOfficeNodeModules === undefined
         ? { officePayloadDigest: artifact.office.payloadDigest } : {}),
       desktopVersion: manifest.desktopVersion,
       state: 'pending-enable',
@@ -521,7 +498,6 @@ export class OptionalRuntimeManager {
 
   async remove(capabilityId: WorkspaceRuntimeCapability): Promise<WorkspaceRuntimeSnapshot> {
     this.#assertCapability(capabilityId)
-    if (this.#options.isNas()) throw new Error('desktop: workspace runtimes are unavailable in NAS mode')
     const home = normalizedHome(this.#options.getHome())
     const state = await this.#readState()
     const record = state.homes[home] ??= {}
@@ -537,7 +513,7 @@ export class OptionalRuntimeManager {
       const state = record[capability]?.state
       return state === 'pending-enable' ? 'enable' : state === 'pending-remove' ? 'remove' : undefined
     }
-    return { office: pending('office'), ptc: pending('ptc') }
+    return { office: pending('office') }
   }
 
   async reference(
@@ -621,8 +597,7 @@ export class OptionalRuntimeManager {
           if (reference.officePayloadDigest !== undefined && !state.pendingCleanup.includes(reference.officePayloadDigest)) {
             state.pendingCleanup.push(reference.officePayloadDigest)
           }
-          if (capability === 'office') delete record.office
-          else delete record.ptc
+          delete record.office
         }
         else {
           if (!state.pendingCleanup.includes(reference.payloadDigest)) state.pendingCleanup.push(reference.payloadDigest)
@@ -667,18 +642,16 @@ export class OptionalRuntimeManager {
     const target = this.#target() as WorkspaceRuntimeTarget
     const artifact = manifest.artifacts[target]
     const record = (await this.#readState()).homes[normalizedHome(this.#options.getHome())]
-    if (record?.python === undefined || job.snapshot.capabilityId === 'ptc') {
+    if (record?.python === undefined) {
       await this.#ensureArtifact(job, artifact, target, 'Python workspace runtime', signal,
         root => this.#validatePythonPayload(root, artifact))
     }
-    if (job.snapshot.capabilityId === 'office') {
-      if (this.#options.bundledOfficeNodeModules !== undefined) {
-        await this.#verifyBundledOffice(artifact.office)
-        this.#append(job, 'Verified the platform Office engine bundled with Desktop.\n')
-      } else {
-        await this.#ensureArtifact(job, artifact.office, target, 'official Office engine', signal,
-          root => this.#validateOfficePayload(root, artifact.office, target))
-      }
+    if (this.#options.bundledOfficeNodeModules !== undefined) {
+      await this.#verifyBundledOffice(artifact.office)
+      this.#append(job, 'Verified the platform Office engine bundled with Desktop.\n')
+    } else {
+      await this.#ensureArtifact(job, artifact.office, target, 'official Office engine', signal,
+        root => this.#validateOfficePayload(root, artifact.office, target))
     }
     job.snapshot = { ...job.snapshot, phase: 'succeeded', stage: 'ready', percent: 100 }
     this.#append(job, 'Workspace runtime components are verified. Choose activate, then quick restart.\n')

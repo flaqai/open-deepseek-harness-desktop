@@ -93,9 +93,7 @@ export class DesktopShellController {
       this.bridge.releases.getStatus(),
       this.bridge.releases.getDownloadStatus(),
     ]).then(async ([capabilities, preferences, release, releaseDownload]) => {
-      const [commandLine, dataHome, desktopWeb] = capabilities.runtimeKind === 'nas'
-        ? [null, null, { phase: 'error' as const, message: 'Open the paired NAS HTTPS address in a browser.' }]
-        : await this.#readLocalStartupState()
+      const [commandLine, dataHome, desktopWeb] = await this.#readLocalStartupState()
       this.#publish({ capabilities, preferences, release,
         ...(downloadRevision === this.#downloadRevision ? { releaseDownload } : {}), commandLine, dataHome, desktopWeb })
     }).catch((error: unknown) => {

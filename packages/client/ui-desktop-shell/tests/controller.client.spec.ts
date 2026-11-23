@@ -108,30 +108,6 @@ function bench(initialRelease: DesktopReleaseStatus = { phase: 'idle', currentVe
 }
 
 describe('DesktopShellController', () => {
-  it('does not request local Profile, CLI, or browser-handoff state in NAS mode', async () => {
-    const b = bench()
-    b.getCapabilities.mockResolvedValue({
-      runtimeKind: 'nas', platform: 'darwin', packaged: true, desktopVersion: '0.1.7-rc.2', harnessVersion: '0.2.0-rc.2', launchAtLoginAvailable: true,
-      sourceUpdateAvailable: false, commandLineAvailable: false, developmentRecoveryAvailable: false,
-    })
-    delete b.bridge.shell.getDataHome
-    delete b.bridge.shell.openDataHomeChooser
-    delete b.bridge.shell.openLog
-    delete b.bridge.shell.openLogDirectory
-    delete b.bridge.shell.openSettingsDocument
-    delete b.bridge.shell.getCommandLine
-    delete b.bridge.shell.installCommandLine
-    delete b.bridge.shell.removeCommandLine
-    delete b.bridge.shell.enterRecoveryMode
-    b.controller.start()
-    await vi.waitFor(() => { expect(b.controller.getSnapshot().capabilities?.runtimeKind).toBe('nas') })
-    expect(b.getDataHome).not.toHaveBeenCalled()
-    expect(b.getCommandLine).not.toHaveBeenCalled()
-    expect(b.getDesktopWebStatus).not.toHaveBeenCalled()
-    expect(b.controller.getSnapshot().dataHome).toBeNull()
-    b.controller.dispose()
-  })
-
   it('publishes one shared simulated-update state in development mode', async () => {
     const b = bench({ phase: 'unsupported' })
     b.controller.start()

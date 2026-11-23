@@ -1,7 +1,9 @@
 /**
  * Authenticated GET/HEAD /api/file reads bounded file responses through
- * the composed filesystem provider. Non-owner requests also require the
- * principal's canonical-file policy; MIME types never establish authority.
+ * the composed filesystem provider. Paths and MIME types do not restrict access;
+ * the connection service authenticates requests before this handler. A request
+ * without the current `v` version is redirected, uncached, to the versioned URL,
+ * whose response is cacheable indefinitely.
  * @module @deepseek-ai/dsh-api-session-controller/media-references
  */
 
@@ -9,7 +11,6 @@ import { isAbsolute } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-connection'
 import type {} from '@deepseek-ai/dsh-attachment'
-import type {} from '@deepseek-ai/dsh-api-remote-access'
 import { FsError, type FileSystem } from '@deepseek-ai/dsh-fs'
 import mime from 'mime-types'
 
@@ -22,11 +23,7 @@ const NO_STORE = { ...BASE_HEADERS, 'Cache-Control': 'private, no-store' }
 // A versioned URL names one file version, so its response never changes.
 const VERSIONED = { ...BASE_HEADERS, 'Cache-Control': 'private, max-age=31536000, immutable' }
 
-async function serveFile(
-  request: Request, fs: FileSystem, maxBytes: number,
-  authorize: (path: string, signal: AbortSignal) => Promise<boolean>,
-  cacheable: boolean,
-): Promise<Response> {
+async function serveFile(request: Request, fs: FileSystem, maxBytes: number): Promise<Response> {
   const fail = (status: number, text: string): Response =>
     new Response(request.method === 'HEAD' ? null : text, { status, headers: NO_STORE })
   const params = new URL(request.url).searchParams
@@ -35,7 +32,6 @@ async function serveFile(
   if (path.includes('\0') || !isAbsolute(path)) return fail(400, 'absolute path required')
   try {
     const target = await fs.resolve(path, { signal: request.signal })
-    if (!await authorize(fs.processPath(target), request.signal)) return fail(403, 'file access is not permitted')
     const info = await fs.stat(target, request.signal)
     if (info === undefined) return fail(404, 'not found')
     if (info.type !== 'file') return fail(403, 'not a regular file')
@@ -46,7 +42,7 @@ async function serveFile(
       return new Response(null, { status: 302, headers: { ...NO_STORE, Location: location } })
     }
     const headers: Record<string, string> = {
-      ...(cacheable ? VERSIONED : NO_STORE),
+      ...VERSIONED,
       'Content-Type': mime.lookup(target.displayPath) || 'application/octet-stream',
     }
     if (request.method === 'HEAD') {
@@ -82,10 +78,7 @@ export const SessionMediaReferences = {
       path: '/api/file',
       methods: ['GET', 'HEAD'],
       requestBody: 'buffered',
-      fetch: (request, peer) => serveFile(request, ctx.fs, maxBytes, async (path, signal) => {
-        if (peer.principal.kind === 'owner') return true
-        return await ctx.get('remoteAccess')?.allowsFile(path, signal, peer.principal) === true
-      }, peer.principal.kind === 'owner'),
+      fetch: request => serveFile(request, ctx.fs, maxBytes),
     }), 'session-controller: /api/file')
   },
 }

@@ -35,7 +35,7 @@ it('boots every bundled preload before DOM globals are available with only Elect
         return { contextBridge: { exposeInMainWorld }, ipcRenderer: { invoke, on: vi.fn(), removeListener: vi.fn() } }
       })
       runInNewContext(await readFile(join(outDir, `${name}.cjs`), 'utf8'), {
-        require, window: { addEventListener }, location: { protocol: 'dsh-app:', hostname: 'app' },
+        require, window: { addEventListener }, location: { protocol: 'http:', hostname: '127.0.0.1' },
         process: { platform: 'darwin', argv: [] },
       }, { timeout: 1000 })
       expect(require).toHaveBeenCalledWith('electron')
@@ -53,7 +53,7 @@ it('boots every bundled preload before DOM globals are available with only Elect
           shell: { openLogDirectory(): Promise<{ error: string }> }
         }
         expect(Object.keys(exposed)).toEqual([
-          'editableMenu', 'communityFeedback', 'externalBrowser', 'menu', 'shell', 'releases', 'nas', 'desktopWeb', 'workspaceRuntimes', 'icons', 'downloadNetwork',
+          'editableMenu', 'communityFeedback', 'externalBrowser', 'menu', 'shell', 'releases', 'desktopWeb', 'workspaceRuntimes', 'icons', 'downloadNetwork',
           'bundledPlugins', 'externalTools', 'importedPlugins', 'diagnosticLab', 'pluginSnapshots', 'startupDiagnostics', 'processes',
           'chatBackground',
         ])
@@ -63,46 +63,7 @@ it('boots every bundled preload before DOM globals are available with only Elect
         await expect(exposed.shell.openLogDirectory()).resolves.toEqual({ error: '' })
         expect(invoke).toHaveBeenCalledWith('dsh:desktop:log-directory:open')
 
-        const remoteExposeInMainWorld = vi.fn()
-        const remoteRequire = vi.fn((id: string) => {
-          if (id !== 'electron') throw new Error(`Sandbox cannot require ${id}`)
-          return {
-            contextBridge: { exposeInMainWorld: remoteExposeInMainWorld },
-            ipcRenderer: { invoke, on: vi.fn(), removeListener: vi.fn() },
-          }
-        })
-        runInNewContext(await readFile(join(outDir, `${name}.cjs`), 'utf8'), {
-          require: remoteRequire,
-          window: { addEventListener: vi.fn() },
-          location: { protocol: 'https:', hostname: 'nas.example.test' },
-          process: { platform: 'darwin', argv: ['--dsh-nas-runtime'] },
-        }, { timeout: 1000 })
-        const remoteShortcuts = remoteExposeInMainWorld.mock.calls.find(([name]) => name === 'dshDesktop')?.[1] as Record<string, unknown>
-        expect(Object.keys(remoteShortcuts)).toEqual(['protocolVersion', 'keyboard', 'shortcuts'])
-        const remoteExposed = remoteExposeInMainWorld.mock.calls.find(([name]) => name === 'deepSeekHarnessDesktop')?.[1] as {
-          shell: Record<string, unknown>
-        } & Record<string, unknown>
-        expect(Object.keys(remoteExposed)).toEqual([
-          'editableMenu', 'communityFeedback', 'externalBrowser', 'menu', 'shell', 'releases', 'nas', 'desktopWeb', 'workspaceRuntimes',
-        ])
-        expect(Object.keys(remoteExposed.shell)).toEqual([
-          'getCapabilities', 'getPreferences', 'updatePreferences', 'onPreferences', 'restart', 'reportReadiness',
-        ])
-        expect(remoteExposed.shell).not.toHaveProperty('openLog')
-        expect(remoteExposed.shell).not.toHaveProperty('openLogDirectory')
-        expect(remoteExposed.shell).not.toHaveProperty('openSettingsDocument')
-        expect(remoteExposed.shell).not.toHaveProperty('getCommandLine')
-        expect(remoteExposed.shell).not.toHaveProperty('enterRecoveryMode')
-        expect(remoteExposed).not.toHaveProperty('icons')
-        expect(remoteExposed).not.toHaveProperty('downloadNetwork')
-        const remoteWorkspaceRuntimes = remoteExposed.workspaceRuntimes as {
-          get(): Promise<{ capabilities: { office: { phase: string }; ptc: { phase: string } } }>
-          start(capability: string): Promise<never>
-        }
-        await expect(remoteWorkspaceRuntimes.get()).resolves.toMatchObject({
-          capabilities: { office: { phase: 'nas-unavailable' }, ptc: { phase: 'nas-unavailable' } },
-        })
-        await expect(remoteWorkspaceRuntimes.start('office')).rejects.toThrow(/local runtime/u)
+        expect(exposed).not.toHaveProperty('nas')
       }
     }
   } finally {
