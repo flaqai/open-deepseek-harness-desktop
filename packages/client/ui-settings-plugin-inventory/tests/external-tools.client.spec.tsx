@@ -11,8 +11,8 @@ import {
   type ExternalToolsSectionInjected,
   type ExternalToolsSectionProps,
 } from '../src/client/ExternalToolsSection.tsx'
-import { contextMenuHook } from '@deepseek-ai/dsh-client-test-runtime'
-import type { GlobalStandardProps } from '@deepseek-ai/dsh-client-ui-slots'
+import { contextMenuHook, responsiveHooks, themeHooks } from '@deepseek-ai/dsh-client-test-runtime'
+import type { GlobalStandardProps } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { en, type PluginInventoryLocaleKey } from '../src/client/locales.ts'
 
 afterEach(cleanup)
@@ -25,6 +25,7 @@ const t = ((key: PluginInventoryLocaleKey, params?: Record<string, string>): str
 
 const unused = (): never => { throw new Error('ExternalToolsSection does not consume framework hooks') }
 const globals: GlobalStandardProps = {
+  ...responsiveHooks(), ...themeHooks(),
   useRemoteAccess: () => true,
   useSessionAccess: () => true,
   useWorkspaceAccess: () => true,

@@ -10,7 +10,7 @@ import type { TrackProductEvent } from '@deepseek-ai/dsh-client-product-analytic
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { ObservableSnapshot, SnapshotStore } from '@deepseek-ai/dsh-client-store'
-import type { InjectFace, PropsRuntime, PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots'
+import type { InjectFace, PropsRuntime, PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ModelsSettingsState, ModelsSettingsStore } from './store.ts'
 import { onboardingReadiness } from './store.ts'
 import type { ModelsOperations } from './operations.ts'
@@ -60,12 +60,13 @@ function assertNever(_value: never): never {
  * @returns the onboarding modal or null when onboarding needs no intervention.
  */
 export function DeepSeekOnboardingDialog(props: DeepSeekOnboardingDialogProps): ReactNode {
-  const { complete, controller, useModels, useAutomatic, operations, schema, t, renderSlot, explicit = false } = props
+  const { complete, controller, useModels, useAutomatic, useRemoteAccess, operations, schema, t, renderSlot, explicit = false } = props
   const [apiKey, setApiKey] = useState(explicit)
   const automaticOnMount = useAutomatic(value => value)
   const [automatic] = useState(automaticOnMount)
   const state = useModels(snapshot => snapshot)
-  const canConfigure = state.status !== 'ready' || state.writable
+  const hasSettingsAuthority = useRemoteAccess('settings/mutate')
+  const canConfigure = hasSettingsAuthority && (state.status !== 'ready' || state.writable)
   const readiness = onboardingReadiness(state)
 
   useEffect(() => {

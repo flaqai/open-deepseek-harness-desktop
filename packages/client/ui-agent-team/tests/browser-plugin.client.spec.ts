@@ -10,7 +10,7 @@ import type { AgentTeamOnboardingInjected } from '../src/client/AgentTeamOnboard
 import { TeamBoard, TeamProgress } from '../src/client/TeamBoard.tsx'
 import { TeamCommandRow } from '../src/client/TeamCommandRow.tsx'
 import { TeamDisableConfirmation, type TeamDisableConfirmationInjected } from '../src/client/TeamDisableConfirmation.tsx'
-import { resolveSlotLabel } from '@deepseek-ai/dsh-client-ui-slots'
+import { resolveSlotLabel } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { apply, inject } from '../src/client/index.ts'
 import { apply as nodeApply } from '../src/index.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'

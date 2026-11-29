@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
-import { JsonBlock } from '@deepseek-ai/dsh-client-ui-primitives'
+import { JsonBlock } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { ConversationLocationDataStore, ConversationTurnDataMap } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { ChatNodeHookContext, ChatNodeOwnerProps, ChatFlowSlotProps, UsePresentation } from '../contract/slots.ts'
@@ -10,6 +10,7 @@ import { isAtOrOutside } from '../contract/group-tree.ts'
 import { turnProcessAlwaysOpen } from '../contract/turn-process.ts'
 import { turnProcessOpen } from '../stores.ts'
 import { hiddenOrCollapsing } from './flow-motion.ts'
+import { stepRunsGrouped } from './step-process.ts'
 import css from './ChatView.module.css'
 
 interface ChatNodeSeatProps extends ChatNodeOwnerProps {
@@ -49,7 +50,7 @@ function turnOf(node: ChatNode | undefined): number | undefined {
  */
 export const ChatNodeSeat = memo(function ChatNodeSeat({
   nodeKey, groupPart, useChatNode, useChatNodeProcess, usePresentation,
-  cwd, openFile, revealFile, inspectCall, forkAt,
+  cwd, openFile, revealFile, inspectCall, inspectRequest, forkAt,
   loadImage, useStore, actions, renderSlot, t, useChatNodeBottom, deferCollapse, useGroupAction,
 }: ChatNodeSeatProps) {
   const bottom = useChatNodeBottom(nodeKey)
@@ -129,6 +130,11 @@ export const ChatNodeSeat = memo(function ChatNodeSeat({
       disclosureReset.set(disclosureReset.getSnapshot() + 1)
     }
   }, [processMember, processHidden, wrapperRef, disclosureReset])
+  const turnOpen = routedNode?.location.kind === 'turn' || routedNode?.location.kind === 'step'
+    ? routedNode.location.turn.status === 'open'
+    : false
+  const stepRunsGroupedHere = usePresentation(policy =>
+    stepRunsGrouped(policy.stepGrouping, turnOpen, bottom === true && deferCollapse))
   const owner = useMemo<ChatNodeOwnerProps | null>(() => node === undefined
     ? null
     : {
@@ -137,12 +143,14 @@ export const ChatNodeSeat = memo(function ChatNodeSeat({
       openFile,
       revealFile,
       inspectCall,
+      inspectRequest,
       forkAt,
       loadImage,
       turnProcess,
+      stepRunsGrouped: stepRunsGroupedHere,
     }, [
-    node, groupPart, cwd, openFile, revealFile, inspectCall, forkAt,
-    loadImage, turnProcess,
+    node, groupPart, cwd, openFile, revealFile, inspectCall, inspectRequest, forkAt,
+    loadImage, turnProcess, stepRunsGroupedHere,
   ])
   if (routedNode === undefined || owner === null) return null
   // Runtime dispatch owns the correlation: every Node's discriminant is the

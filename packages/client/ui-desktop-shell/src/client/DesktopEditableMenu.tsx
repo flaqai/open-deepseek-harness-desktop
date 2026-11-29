@@ -1,6 +1,6 @@
 /** Application-styled editing menu driven by native local metadata. */
-import { Menu, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { HostObservable, InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import { Menu, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { HostObservable, InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { EditableMenuRequest } from './editable-menu.ts'
 import type { EditableMenuSnapshot } from './editable-menu-projection.ts'
 import type { EditableMenuKey } from './editable-menu-locales.ts'

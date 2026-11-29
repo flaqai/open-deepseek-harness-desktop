@@ -1,5 +1,5 @@
 import { bindSnapshotSelector } from '@deepseek-ai/dsh-client-test-runtime'
-import type { EditableHistory } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { EditableHistory } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { DesktopEditableMenuProjection } from '../src/client/editable-menu-projection.ts'
 import type { EditableMenuBridge } from '../src/client/editable-menu.ts'
 // @vitest-environment jsdom

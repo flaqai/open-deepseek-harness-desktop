@@ -1,7 +1,7 @@
 /** Bundled Python runtime cards embedded between experimental capabilities and external tools. */
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Button, IconCodeOutline16, Modal, TerminalBlock } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconCodeOutline16, Modal, TerminalBlock } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { PluginInventoryLocaleKey } from './locales.ts'
 import type {
   WorkspaceRuntimeCapability,

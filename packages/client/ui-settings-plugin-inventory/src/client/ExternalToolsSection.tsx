@@ -11,8 +11,8 @@ import type {
   PluginInstallProgress,
   PluginInstallSnapshot,
 } from '@deepseek-ai/dsh-host-plugin-inventory/types'
-import { Button, IconRefreshOutline16, Modal, TerminalBlock } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import { Button, IconRefreshOutline16, Modal, TerminalBlock } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { PluginInventoryLocaleKey } from './locales.ts'
 import css from './ExternalToolsSection.module.css'
 import type {

@@ -2,7 +2,7 @@ import { contextMenuHook } from '@deepseek-ai/dsh-client-test-runtime'
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { bindSnapshotSelector, makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
+import { bindSnapshotSelector, makeTranslate, responsiveHooks, themeHooks } from '@deepseek-ai/dsh-client-test-runtime'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
@@ -40,6 +40,7 @@ const unused = (): never => { throw new Error('unused selection-actions fixture 
 
 function props(appendAvailable = true, restartDesktop?: () => Promise<void>): SelectionActionsProps {
   return {
+    ...responsiveHooks(), ...themeHooks(),
     sessionId, trigger: 'selection', readText: () => 'selected words', dismiss: vi.fn(), clearSelection: vi.fn(),
     useSession: unused, useProjection: unused, useConversation: unused, useInput: unused, useChat: unused, useTrajectory: unused,
     inputActions: {

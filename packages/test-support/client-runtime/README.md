@@ -46,7 +46,11 @@ await runtime.dispose()
 
 The runtime installs `allowAllAccessPlugin` before ui-session: its `remoteAccess` service answers true for every resource, so every access Hook allows every action. For assembled permission tests, pass `create({ access: { source, global } })`: `source(kind, id, action)` supplies resource answers and `global(action)` supplies global answers, both as live observables. Hand-built component props spread `...allowAllAccess` to receive the same Hooks; a spec of a refused path overrides one Hook.
 
-The optional render options select a keyed entry with `entryKey` or a list item with `only`; `view.update(owner)` retains that selection. `runtime.panelInfo` supplies the default `usePanelInfo` source with no global panel selected. Release it with `releasePanelInfoSource()` before mounting the production Layout owner. `dispose()` releases both default Workspace and panel-info root sources; early release is idempotent and does not remove replacement owners.
+The optional render options select a keyed entry with `entryKey` or a list item with `only`; `view.update(owner)` retains that selection. `runtime.panelInfo` supplies the default `usePanelInfo` source with no global panel selected. Release it with `releasePanelInfoSource()` before mounting the production Layout owner. `dispose()` releases the default Workspace, panel-info, and responsive root sources; early release is idempotent and does not remove replacement owners.
+
+`StaticUiResponsive` publishes the media-query and device props; the test renderer supplies the document props independently. Hand-built component props can spread `...responsiveHooks(options)` to receive the same defaults: `useMobile()` and `useMediaQuery(query)` return false, `useDocumentViewport()` returns a 1024 × 768 CSS-pixel viewport, and `useDocumentPortal()` renders children inline without document listeners. Override them with `mobile`, `matches(query)`, `viewport`, and `portal`, respectively.
+
+For actual portal placement, document keyboard events and viewport changes, mount the production UI renderer. To test live media queries in the Slot tier, first `await runtime.releaseResponsiveSource()` and mount the production `ui-responsive` service. Stub `window.matchMedia` in jsdom when testing a media query.
 
 The Session fixture resolves subagent addresses from explicitly supplied addresses or loaded parent projections without retaining a Session generation. External catalog entries have no local browsing address.
 
@@ -69,6 +73,11 @@ remote.goals.create.mockResolvedValue({
 })
 expect(view.getByRole('alert')).toHaveTextContent('goal/not-found')
 ```
+
+<a id="module-resolution"></a>
+### Module resolution
+
+The runtime and the suites it serves import DSH Client packages from source, so their Vitest configuration resolves `@deepseek-ai/dsh-client-*` names and their `/client` subpaths to package sources, as the repository's tsconfig paths do. Code names `ui-slots`, `ui-primitives`, and `ui-dockkit` through their `/client` subpaths, which the tsconfig paths map to `src/client/index.ts`: their package root maps to `src`, where Vite finds the Host-only `index.js` with its empty `apply`, and their built `/client` entry is a module-loader registration script that plain Node cannot run. The runtime and a spec therefore share one module instance, including the `SlotMap` that `declare module '@deepseek-ai/dsh-client-ui-slots/client'` augments.
 
 ### Whole-client tier
 
@@ -130,6 +139,7 @@ The bench copies no production logic: it mounts the production `SlotRegistry`, p
 | [`src/fixtures.ts`](src/fixtures.ts) | Plain fixture builders: conversation snapshots, workspace list state |
 | [`src/snapshot.ts`](src/snapshot.ts) | DOM snapshot serializer (class-hash folding, `<svg>` fingerprint) |
 | [`src/access.ts`](src/access.ts) | `allowAllAccess` props, `StaticRemoteAccess`, `staticAccessPlugin`, and `allowAllAccessPlugin`, the fixed-answer stand-ins for the remote-access Client row |
+| [`src/responsive.ts`](src/responsive.ts) | `responsiveHooks` and `StaticUiResponsive`, the fixed-answer stand-ins for the `ui-responsive` Client row |
 | [`src/remote.ts`](src/remote.ts) | `TestRemote` double for host RPC, `RemoteError` value re-export |
 | [`src/translate.ts`](src/translate.ts) + [`src/locale-env.ts`](src/locale-env.ts) | Translation and pinned-browser-language test helpers |
 | [`src/config-form.ts`](src/config-form.ts) | `stubConfigForm` with test-driven publications and write spies |

@@ -1,7 +1,7 @@
 /** Global Diagnostics Lab progress card that survives Harness renderer reloads. */
 
 import { useEffect, useState, type ReactNode } from 'react'
-import { Button, IconCheckOutline16 } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconCheckOutline16 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { DiagnosticLabInjected } from './DiagnosticLabPanel.tsx'
 import type { PluginInventoryLocaleKey } from './locales.ts'
 import type { DiagnosticLabRunSnapshot, DiagnosticLabScenarioId } from './bundled-install-bridge.ts'

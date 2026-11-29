@@ -1,8 +1,8 @@
 /** Community identity, release controls and feedback in one Desktop settings page. */
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type SubmitEvent } from 'react'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { randomUUID } from '@deepseek-ai/dsh-util-crypto'
-import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { CommunityFeedbackBridge, CommunityFeedbackInput } from './bridge.ts'
 import { DEVELOPMENT_RELEASE_VERSION, type DesktopShellController } from './controller.ts'
 import type { DownloadNetworkProjection } from './download-network-projection.ts'
@@ -163,7 +163,7 @@ function FeedbackForm({ feedback, openIssues, t }: {
     ...(replyEmail === '' ? {} : { replyEmail }) })
   const valid = title.trim().length >= 3 && title.length <= 120 && body.trim().length >= 10 && body.length <= 4_000
     && (replyEmail === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(replyEmail))
-  const submit = (event: FormEvent<HTMLFormElement>): void => {
+  const submit = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault()
     if (!enabled || !valid || feedback === undefined || phase === 'sending' || phase === 'received') return
     setPhase('sending')

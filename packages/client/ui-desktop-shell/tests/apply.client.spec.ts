@@ -1,4 +1,4 @@
-import { EditableHistoryRegistry } from '@deepseek-ai/dsh-client-ui-primitives'
+import { EditableHistoryRegistry } from '@deepseek-ai/dsh-client-ui-primitives/client'
 // @vitest-environment jsdom
 import { Context } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it, vi } from 'vitest'

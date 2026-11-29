@@ -1,7 +1,7 @@
 /** Desktop-owned source and proxy settings for application and plugin downloads. */
 
 import { useSyncExternalStore } from 'react'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { DownloadNetworkSettings as Settings, DownloadNetworkTarget, DownloadNetworkTestStatus,
   DownloadProxySettings } from './bridge.ts'
 import type { DownloadNetworkProjection } from './download-network-projection.ts'

@@ -41,7 +41,7 @@ describe('external tool compatibility bridge', () => {
   it('uses the exact embedded browser fallback without a desktop bridge', async () => {
     await expect(resolveExternalToolInstallRequest('claude-code')).resolves.toEqual({
       profile: 'web',
-      packageSpec: '@deepseek-ai/dsh-subagent-claude-code@0.2.3-alpha.2',
+      packageSpec: '@deepseek-ai/dsh-subagent-claude-code@0.2.3-alpha.3',
     })
   })
 
@@ -58,19 +58,19 @@ describe('external tool compatibility bridge', () => {
     expect(resolve).not.toHaveBeenCalled()
   })
 
-  it('resolves Auto review to the reviewed rc.5 bundle', async () => {
+  it('resolves Auto review to the reviewed alpha.3 bundle', async () => {
     await expect(resolveExternalToolInstallRequest('auto-review')).resolves.toEqual({
       profile: 'web',
-      packageSpec: '@deepseek-ai/dsh-experimental-auto-review@0.2.3-alpha.2',
+      packageSpec: '@deepseek-ai/dsh-experimental-auto-review@0.2.3-alpha.3',
     })
   })
 
   it.each([
-    ['browser-use-playwright', '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp@0.2.3-alpha.2'],
-    ['browser-use-devtools', '@deepseek-ai/dsh-experimental-browser-use-chrome-devtools-mcp@0.2.3-alpha.2'],
-    ['browser-use-stagehand', '@deepseek-ai/dsh-experimental-browser-use-stagehand-native@0.2.3-alpha.2'],
-    ['computer-use-native', '@deepseek-ai/dsh-experimental-computer-use-cua-driver-native@0.2.3-alpha.2'],
-    ['computer-use-mcp', '@deepseek-ai/dsh-experimental-computer-use-cua-driver-mcp@0.2.3-alpha.2'],
+    ['browser-use-playwright', '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp@0.2.3-alpha.3'],
+    ['browser-use-devtools', '@deepseek-ai/dsh-experimental-browser-use-chrome-devtools-mcp@0.2.3-alpha.3'],
+    ['browser-use-stagehand', '@deepseek-ai/dsh-experimental-browser-use-stagehand-native@0.2.3-alpha.3'],
+    ['computer-use-native', '@deepseek-ai/dsh-experimental-computer-use-cua-driver-native@0.2.3-alpha.3'],
+    ['computer-use-mcp', '@deepseek-ai/dsh-experimental-computer-use-cua-driver-mcp@0.2.3-alpha.3'],
   ] as const)('resolves %s to its reviewed provider version', async (toolId, packageSpec) => {
     await expect(resolveExternalToolInstallRequest(toolId)).resolves.toEqual({
       profile: 'web',
@@ -84,7 +84,7 @@ describe('external tool compatibility bridge', () => {
       'browser-use-playwright-visible',
     )).resolves.toEqual({
       profile: 'web',
-      packageSpec: '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp@0.2.3-alpha.2',
+      packageSpec: '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp@0.2.3-alpha.3',
       experimentalCapability: 'browser-use-playwright-visible',
     })
   })

@@ -2,7 +2,7 @@
 /** CSS owns viewport placement; the menu owns anchor and interaction lifetimes. */
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { TabMenu } from '../src/components/TabMenu.tsx'
+import { TabMenu } from '../src/client/components/TabMenu.tsx'
 import { TEST_LABELS } from './fixtures.client.ts'
 
 afterEach(() => { cleanup(); vi.restoreAllMocks() })

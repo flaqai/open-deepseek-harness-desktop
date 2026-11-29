@@ -1,0 +1,28 @@
+# Bilingual-pair consistency record for 2026-11-29-alpha3-message-source-merge.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/persistence-changes/2026-11-29-alpha3-message-source-merge.md
+/:
+  en: 971d8c97de761ed6
+  zh: 6a99f51d3365a748
+/2026-11-29-alpha3-message-source-merge:
+  en: dd1750770bf199c3
+  zh: 7fdc66ced2d02fa1
+/2026-11-29-alpha3-message-source-merge/summary:
+  en: c974955304b6dc59
+  zh: 2033bdaf4b9bcdb9
+/2026-11-29-alpha3-message-source-merge/table-of-contents:
+  en: 6cf314a069ceb451
+  zh: 9adff678e9ecab3b
+/2026-11-29-alpha3-message-source-merge/declaration:
+  en: 6907136f28e48c90
+  zh: 02f8298485f3d8e7
+/2026-11-29-alpha3-message-source-merge/compatibility:
+  en: 1f55de072cdbaf15
+  zh: 6f9765d29ef410b8
+/2026-11-29-alpha3-message-source-merge/verification:
+  en: 4679cd229fafe7cd
+  zh: 428a63a290eb0f56
+/2026-11-29-alpha3-message-source-merge/dev-note:
+  en: b75c8458928b72b9
+  zh: 003ba4e17b4b5269

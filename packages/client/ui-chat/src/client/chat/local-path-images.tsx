@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { fileMediaUrl, isAbsoluteWorkspacePath, pathPartsOf, resolveWorkspacePath } from '@deepseek-ai/dsh-util-workspace-path'
 import type { ChatNodeOwnerProps, ChatViewSlotProps } from '../contract/slots.ts'
-import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { AssistantBlock } from '../contract/snapshot.ts'
 import css from './AssistantMarkdown.module.css'
 

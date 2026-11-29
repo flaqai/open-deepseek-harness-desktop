@@ -3,7 +3,7 @@ import type { ReactNode, RefObject } from 'react'
 import type { FileAttachmentRef, ImageAttachmentRef } from '@deepseek-ai/dsh-attachment'
 import type { SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { FileUploadReceiptId } from '@deepseek-ai/dsh-client-file-upload/client'
-import type { ImageLightboxLabels } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { FileDragActions, ImageLightboxLabels } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type {
   MaybeSnapshotSelectorHook, ObservableSnapshot, SnapshotSelectorHook,
@@ -11,8 +11,8 @@ import type {
 import type {
   ChildrenDecl, FactoryComponentPropsOf, FactoryLocalComponentPropsOf,
   InjectFace, PropsLocale, PropsRenderFactories, PropsRenderSlots, PropsRuntime, PropsStore,
-} from '@deepseek-ai/dsh-client-ui-slots'
-import type { MenuItem } from '@deepseek-ai/dsh-client-ui-primitives'
+} from '@deepseek-ai/dsh-client-ui-slots/client'
+import type { MenuItem } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SessionPendingInteraction } from '@deepseek-ai/dsh-client-ui-session/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { SessionId, SessionSeq } from '@deepseek-ai/dsh-session/types'
@@ -23,7 +23,7 @@ import type { ComposerKeyboard, DraftSnapshot, EditSelection } from './draft-edi
 import type { createConversationStore } from '../stores.ts'
 import type { BusyEnterBehavior } from './composer-submission.ts'
 import type { ConversationSnapshot } from './snapshot.ts'
-import type { ViewTab } from './views.ts'
+import type { ConversationFocus, ConversationViewRequest, ViewTab } from './views.ts'
 import type { UserTextDocumentInput, UserTextEvaluator, UserTextId, UserTextNode } from './user-text.ts'
 
 declare module '@deepseek-ai/dsh-client-ui-context-menu/client' {
@@ -204,7 +204,7 @@ export type UseConversation = SnapshotSelectorHook<ConversationSnapshot>
 /** Selector hook over the registered Conversation View roster. */
 export type UseConversationViews = SnapshotSelectorHook<readonly ViewTab[]>
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface SlotFactoryMap {
     /** Parse one original text and render its business nodes through the owned keyed Slot. */
     'conversation.user.text': {
@@ -219,7 +219,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
     'conversation.images.content': {
       scope: 'root'
       props: MessageImagesContentInput
-      inject: { readonly fileDrag: import('@deepseek-ai/dsh-client-ui-primitives').FileDragActions }
+      inject: { readonly fileDrag: FileDragActions }
       locale: 'conversation'
     }
   }
@@ -505,10 +505,12 @@ export interface InputZone {
 export interface ConvViewOwnerProps {
   /** Open a tool call's inspector when an inspection target is available. */
   inspectCall: ((callId: string) => void) | undefined
+  /** Open one model request's inspector record when an inspection target is available. */
+  inspectRequest: ((turn: number, step: number) => void) | undefined
   /** Focus request addressed to the selected View. */
-  viewRequest: import('./views.ts').ConversationViewRequest | null
-  /** Select a View and address one opaque focus identity to it. */
-  openView: (view: string, focus: string) => void
+  viewRequest: ConversationViewRequest | null
+  /** Select a View and address one Session entity focus to it; ignored unless that View accepts the focus kind. */
+  openView: (view: string, focus: ConversationFocus) => void
   /** Acknowledge the current one-shot focus request. */
   completeViewRequest: () => void
 }
@@ -552,11 +554,12 @@ export interface ConversationSessionInjected {
   readonly hooks: {
     readonly conversationViews: ObservableSnapshot<readonly ViewTab[]>
     readonly inspectCall: ObservableSnapshot<ConvViewOwnerProps['inspectCall']>
+    readonly inspectRequest: ObservableSnapshot<ConvViewOwnerProps['inspectRequest']>
   }
   /** Bind input draft persistence to the Session-owned store instance. */
   bindDraftPersistence: (write: (draft: DraftSnapshot) => void) => () => void
-  /** Select and activate one View while addressing an opaque focus request to it. */
-  openView: (view: string, focus: string) => void
+  /** Select and activate one View while addressing one Session entity focus to it; ignored unless that View accepts the focus kind. */
+  openView: (view: string, focus: ConversationFocus) => void
 }
 
 /** One customizable View tab listed in the More menu. */
@@ -759,8 +762,6 @@ export interface HeroFrameOwnerProps {
 export interface HeroBrandMarkOwnerProps {
   /** Requested square edge in pixels. */
   size: number
-  /** Host class preserving the surrounding mark geometry. */
-  className?: string | undefined
 }
 
 /** Full props of the resident optional-Session Conversation shell. */
@@ -835,7 +836,7 @@ export type ComposerAttachmentsProps =
 /** Owner share common to blank-session Workspace pickers. */
 export interface EmptyWorkspaceOwnerProps {
   open: boolean
-  anchorRef?: RefObject<HTMLElement>
+  anchorRef?: RefObject<HTMLElement | null>
   /** Currently selected Workspace, when available. */
   selectedId?: WorkspaceId | undefined
   onPick: (workspaceId: WorkspaceId) => void

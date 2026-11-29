@@ -6,7 +6,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
-import { bindSnapshotSelector, makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
+import { bindSnapshotSelector, makeTranslate, responsiveHooks, themeHooks } from '@deepseek-ai/dsh-client-test-runtime'
 import { zh as commonZh } from '@deepseek-ai/dsh-client-locale/src/locales/zh.ts'
 import {
   AgentTeamComposerHint, AgentTeamUseAction, recentNonblankSession,
@@ -28,6 +28,7 @@ const CHILD = 'child' as SessionId
 const t = makeTranslate(zh, commonZh)
 const unused = (): never => { throw new Error('unused onboarding fixture prop') }
 const globalProps = {
+  ...responsiveHooks(), ...themeHooks(),
   useRemoteAccess: () => true, useSessionAccess: () => true, useWorkspaceAccess: () => true, useAccess: () => true,
   useContextMenu: contextMenuHook(), useSessions: unused,
   usePanelInfo: unused,

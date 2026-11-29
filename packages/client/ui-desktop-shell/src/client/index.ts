@@ -4,8 +4,8 @@ import * as editableMenuLocales from './editable-menu-locales.ts'
 /** Desktop shell settings and the scoped browser-to-Electron return action. */
 
 import { createElement } from 'react'
-import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import { IconInfoOutlineMedium, type EditableHistoryRegistry } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
+import { IconInfoOutlineMedium, type EditableHistoryRegistry } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { Context } from '@deepseek-ai/cordis'
 import type { ConnectionHandle } from '@deepseek-ai/dsh-client-connection/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
@@ -30,7 +30,7 @@ import { en, zh, ja, es, fr, de, ru, pt, ko, type DesktopShellKey } from './loca
 export type { DesktopShellKey } from './locales.ts'
 export { DesktopShellController } from './controller.ts'
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     'desktop-editable-menu': editableMenuLocales.EditableMenuKey
     'desktop-shell': DesktopShellKey

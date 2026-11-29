@@ -1,8 +1,8 @@
 /** Community Desktop recovery, diagnostics and tool settings. */
 
 import { createElement } from 'react'
-import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import { IconSlidersTwoOutlineMedium, IconRefreshOutlineMedium, IconInspectOutlineMedium } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
+import { IconSlidersTwoOutlineMedium, IconRefreshOutlineMedium, IconInspectOutlineMedium } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'

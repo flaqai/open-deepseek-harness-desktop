@@ -1,5 +1,5 @@
 /** Registrant-owned native editable menu subscription and command projection. */
-import type { EditableHistory } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { EditableHistory } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { EditableCommand, EditableMenuBridge, EditableMenuRequest } from './editable-menu.ts'
 
 /** Presentation facts read through the renderer-made private hook. */

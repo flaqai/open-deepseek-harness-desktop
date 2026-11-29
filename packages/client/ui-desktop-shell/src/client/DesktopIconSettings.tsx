@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
-import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
+import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { iconPresentation, type DesktopIconsBridge, type DesktopIconStatus, type IconCrop, type IconSelection, type IconTarget, type IconPresentation } from './icon-protocol.ts'
 import { centerIconCrop, clampIconCrop, zoomIconCrop } from './icon-crop.ts'
 import css from './DesktopIconSettings.module.css'

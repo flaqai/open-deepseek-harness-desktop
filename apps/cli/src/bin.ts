@@ -30,6 +30,9 @@ export async function runCli(options: RunCliOptions = {}): Promise<void> {
   const invocation = parseDshArgs(process.argv.slice(2), version, manageDesktopProfile)
 
   switch (invocation.mode) {
+    case 'exit':
+      process.exitCode = invocation.exitCode
+      return
     case 'profile': {
       if (!claimDesktopWebLaunch(invocation.profile, resolveDshHome(), process.env)) {
         console.error('dsh: Web replacement delegated to Desktop supervisor; no second service started')

@@ -1,4 +1,4 @@
-import { EditableHistoryRegistry } from '@deepseek-ai/dsh-client-ui-primitives'
+import { EditableHistoryRegistry } from '@deepseek-ai/dsh-client-ui-primitives/client'
 // @vitest-environment jsdom
 /** InputHub restores drafts before views and follows Session-owned lexicon subscriptions. */
 import { randomUUID } from 'node:crypto'

@@ -7,7 +7,7 @@ import { SlotTestRuntime } from '@deepseek-ai/dsh-client-test-runtime'
 import { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
 import { en as commonEn } from '@deepseek-ai/dsh-client-locale/src/locales/en.ts'
 import { zh as commonZh } from '@deepseek-ai/dsh-client-locale/src/locales/zh.ts'
-import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { act, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { apply, inject } from '../src/client/index.ts'
@@ -39,7 +39,7 @@ async function bench(collapsed = false, drawer = false) {
   })
   function Frame({ renderSlot }: PropsRenderSlots<'sidebar'>) {
     return <>
-      <aside>{renderSlot('sidebar', { collapsed, width: collapsed ? 56 : 300, drawer })}</aside>
+      <aside>{renderSlot('sidebar', { collapsed, width: collapsed ? 56 : 300, drawer, animating: false })}</aside>
       <main><p>Existing conversation</p><textarea aria-label="Composer" defaultValue="Unsent draft" /></main>
     </>
   }

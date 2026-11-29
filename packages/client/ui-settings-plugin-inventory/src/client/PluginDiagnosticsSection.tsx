@@ -16,8 +16,8 @@ import {
   IconWarningOutline16,
   Modal,
   RiskConfirmation,
-} from '@deepseek-ai/dsh-client-ui-primitives'
-import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { PluginInventoryLocaleKey } from './locales.ts'
 import { DiagnosticLabPanel, type DiagnosticLabInjected } from './DiagnosticLabPanel.tsx'
 import { PluginSnapshotPanel } from './PluginSnapshotPanel.tsx'

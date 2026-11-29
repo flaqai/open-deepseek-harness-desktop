@@ -1,9 +1,9 @@
 /** Cached, category-aware Plugin Market discovery for the new-session home screen. */
 import { useCallback, useEffect, useRef, useState, type ReactNode, type UIEvent } from 'react'
 import type { PluginInventorySnapshot } from '@deepseek-ai/dsh-api-remotes/client'
-import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { PluginInstallId, PluginInstallRequest, PluginInstallSnapshot } from '@deepseek-ai/dsh-host-plugin-inventory/types'
-import { Button, IconCordisPluginOutline14, IconRefreshOutline16, Modal, RiskConfirmation } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconCordisPluginOutline14, IconRefreshOutline16, Modal, RiskConfirmation } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import {
   buildPluginDiscoveryCatalog,

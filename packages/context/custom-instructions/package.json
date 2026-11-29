@@ -60,7 +60,7 @@
     "@deepseek-ai/dsh-system-prompt": "workspace:*",
     "@deepseek-ai/dsh-util-values": "workspace:*",
     "@deepseek-ai/dsh-workspace": "workspace:*",
-    "react": "^18.2.0"
+    "react": "^19.3.1"
   },
   "dependencies": {
     "@deepseek-ai/schemastery": "workspace:~"

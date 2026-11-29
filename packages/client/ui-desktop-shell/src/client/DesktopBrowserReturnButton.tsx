@@ -1,7 +1,7 @@
 /** Browser-side action that reveals the Electron client which opened the page. */
 
 import { useState } from 'react'
-import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import css from './DesktopSidebarUpdateButton.module.css'
 

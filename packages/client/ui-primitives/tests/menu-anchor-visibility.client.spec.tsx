@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { Menu } from '../src/Menu.tsx'
+import { Menu } from '../src/client/Menu.tsx'
 
 let frames: Map<number, FrameRequestCallback>
 beforeEach(() => {

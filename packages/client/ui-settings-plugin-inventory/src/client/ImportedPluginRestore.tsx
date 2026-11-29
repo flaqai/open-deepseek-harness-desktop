@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { PluginInventoryLocaleKey } from './locales.ts'
 import {
   readImportedPluginRestoreBridge,
@@ -127,7 +127,7 @@ export function ImportedPluginRestore({
   const [portableBusy, setPortableBusy] = useState(false)
   const [portableError, setPortableError] = useState<string>()
   const [sourceSimulation, setSourceSimulation] = useState<ImportedPluginSourceSimulation>()
-  const sourceSimulationRef = useRef<ImportedPluginSourceSimulation>()
+  const sourceSimulationRef = useRef<ImportedPluginSourceSimulation | undefined>(undefined)
   const previousAvailability = useRef(new Map<string, ImportedPluginRestoreEntry['availability']>())
 
   const applySnapshot = useCallback((next: ImportedPluginRestoreSnapshot | undefined) => {

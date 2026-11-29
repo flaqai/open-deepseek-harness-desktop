@@ -58,7 +58,7 @@
     "@deepseek-ai/dsh-workspace": "workspace:*",
     "@testing-library/react": "^16.1.0",
     "@deepseek-ai/cordis": "workspace:~",
-    "react": "^18.2.0",
+    "react": "^19.3.1",
     "@deepseek-ai/dsh-client-ui-chat": "workspace:*",
     "@deepseek-ai/dsh-client-store": "workspace:*",
     "@deepseek-ai/dsh-client-ui-sidebar-right": "workspace:*",

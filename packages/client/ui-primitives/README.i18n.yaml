@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/client/ui-primitives/README.md
 /:
-  en: 6da33cc935e210c4
-  zh: 752948e68a6e2c32
+  en: 76040e81cd119d6a
+  zh: 33b5bacd05ab64e3
 /deepseek-ai-dsh-client-ui-primitives:
   en: e39769cae26393b8
   zh: 8743c8cf561fec35
@@ -15,17 +15,17 @@
   en: d152484eb41ac6b4
   zh: 09388d293f9be9cb
 /deepseek-ai-dsh-client-ui-primitives/use-this-package:
-  en: f4b8f00c40213dc1
-  zh: 7d12e0b41beabda4
+  en: f8c98dfc44d83f20
+  zh: d2bc9a303100819f
 /deepseek-ai-dsh-client-ui-primitives/use-this-package/component-catalog:
-  en: be67bf012f06996a
-  zh: aba5f6cd898d0243
+  en: dc99c796f62a43ee
+  zh: 2ad93bdc07282f65
 /deepseek-ai-dsh-client-ui-primitives/use-this-package/controls-and-icons:
   en: ba57395620c1aab5
   zh: 551f454132fb4669
 /deepseek-ai-dsh-client-ui-primitives/use-this-package/rendering-agent-output:
-  en: 7fed4894a6d0d568
-  zh: c22881bfcef2d4b6
+  en: 0ce18b9886d9eb91
+  zh: 4da9c4e0324f80a1
 /deepseek-ai-dsh-client-ui-primitives/use-this-package/localizing-copy:
   en: feafe4919db13609
   zh: 5216b661f4f84220
@@ -33,11 +33,11 @@
   en: 4ab4f7303ca43f95
   zh: cb752481330a0bc6
 /deepseek-ai-dsh-client-ui-primitives/understand-the-implementation/source-map:
-  en: f8f26191f06fe91d
-  zh: b5435a051f64564b
+  en: 415043338fe88461
+  zh: 6d7c2a3c53a4575d
 /deepseek-ai-dsh-client-ui-primitives/understand-the-implementation/input-modality:
-  en: ef675a5fab72d056
-  zh: 94cd8e36b8199183
+  en: f41e32ac8f012455
+  zh: 247202abeb4df63b
 /deepseek-ai-dsh-client-ui-primitives/understand-the-implementation/streaming-markdown:
   en: 8bbfa14c27f3bfd7
   zh: 88f7548ac3a114e1
@@ -45,8 +45,8 @@
   en: 45f4cd1ef96bb6d2
   zh: f264d25b780ad1dc
 /deepseek-ai-dsh-client-ui-primitives/further-exploration:
-  en: daa908e173136285
-  zh: 5f8492ce8a4c4e48
+  en: a2983647e0d66ac1
+  zh: 2a117c313cb9f2c7
 /deepseek-ai-dsh-client-ui-primitives/model-experience:
   en: 3120df665299c634
   zh: 1d9f365d091d0d2a

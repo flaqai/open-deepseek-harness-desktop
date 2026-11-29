@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Button, RiskConfirmation } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, RiskConfirmation } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { PluginInventoryLocaleKey } from './locales.ts'
 import type {
   PluginSnapshotRestoreSnapshot,

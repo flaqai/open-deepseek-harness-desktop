@@ -1,4 +1,4 @@
-import type { EditableHistoryRegistry } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { EditableHistoryRegistry } from '@deepseek-ai/dsh-client-ui-primitives/client'
 /**
  * Session-bound input registry and default-send routing for Conversation.
  * Each retained Session binding owns one shell, its input listeners, and its

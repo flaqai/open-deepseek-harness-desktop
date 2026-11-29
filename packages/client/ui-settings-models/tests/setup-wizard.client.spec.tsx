@@ -4,7 +4,7 @@ import { contextMenuHook } from '@deepseek-ai/dsh-client-test-runtime'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
-import { bindSnapshotSelector } from '@deepseek-ai/dsh-client-test-runtime'
+import { bindSnapshotSelector, responsiveHooks, themeHooks } from '@deepseek-ai/dsh-client-test-runtime'
 import type { SettingsOnboardingSectionRequest } from '@deepseek-ai/dsh-client-ui-settings/client'
 import { SetupWizard } from '../src/client/SetupWizard.tsx'
 import type { SetupWizardProps } from '../src/client/SetupWizard.tsx'
@@ -34,6 +34,7 @@ function mount({ modelReady = false, acknowledge = true, canConfigure = true }: 
         provider: 'ready-provider', displayName: 'Ready', settingsNs: '',
         settingsPath: [], active: true,
       },
+      adapterNs: 'ready-provider',
       configured: true,
       removable: false,
       apiKeyEnv: undefined,
@@ -65,6 +66,7 @@ function mount({ modelReady = false, acknowledge = true, canConfigure = true }: 
   })
   const unusedHook = (() => { throw new Error('unused standard hook') }) as never
   const props: SetupWizardProps = {
+    ...responsiveHooks(), ...themeHooks(),
     stepId: 'setup-wizard',
     complete,
     openSection,

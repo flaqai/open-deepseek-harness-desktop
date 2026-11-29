@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Button, IconWarningOutline16, RiskConfirmation } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconWarningOutline16, RiskConfirmation } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { PluginInventoryLocaleKey } from './locales.ts'
 import type {
   DiagnosticLabRunSnapshot,

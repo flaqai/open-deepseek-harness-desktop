@@ -1,7 +1,7 @@
 /** Sidebar-foot call to action for an available desktop update. */
 
 import { useCallback, useSyncExternalStore } from 'react'
-import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import { DEVELOPMENT_RELEASE_VERSION, type DesktopShellController } from './controller.ts'
 import { releaseDownloadLabel, selectedReleaseDownload } from './release-download-presentation.ts'

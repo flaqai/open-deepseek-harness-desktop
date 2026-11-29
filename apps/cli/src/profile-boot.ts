@@ -33,6 +33,7 @@ import {
   loadOverlayPatches,
   loadProfile,
   reportSkippedBundles,
+  reportBundlePluginWarnings,
   PluginPackages,
   classifyProfileDiagnostic,
   createProfileDiagnosticReport,
@@ -385,6 +386,7 @@ async function composeProfile(
   if (resolvedProfile !== undefined) writeFileSync(join(profile.dir, PROFILE_ROOT_FILENAME), PROFILE_ROOT_CONFIG)
   const resolutionOptions = { installAnchor: resolvedProfile?.installAnchor ?? INSTALL_ANCHOR, profile }
   const resolution = await createRuntimeResolution(resolutionOptions)
+  reportBundlePluginWarnings(NAME, resolution)
   const homePatches = diagnosticMode ? [] : loadOptionalPatches(NAME, homePatchPath()) ?? []
   const diagnosticSettings = diagnosticMode ? prepareDiagnosticSettingsDocument() : undefined
   const diagnosticRuntime = diagnosticMode ? prepareDiagnosticRuntimeDirectories() : undefined

@@ -1,5 +1,5 @@
 /** Compact, non-modal update progress at the bottom trailing corner of the desktop frame. */
-import type { HostObservable, InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { HostObservable, InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { DesktopShellSnapshot } from './controller.ts'
 import { releaseDownloadLabel, selectedReleaseDownload } from './release-download-presentation.ts'
 import css from './DesktopDownloadProgress.module.css'

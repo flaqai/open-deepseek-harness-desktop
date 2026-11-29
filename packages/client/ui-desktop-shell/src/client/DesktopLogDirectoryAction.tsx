@@ -1,8 +1,8 @@
 /** Settings-header action for opening the fixed desktop log directory. */
 
 import { useState } from 'react'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import css from './DesktopLogDirectoryAction.module.css'
 
 export interface DesktopLogDirectoryActionInjected {

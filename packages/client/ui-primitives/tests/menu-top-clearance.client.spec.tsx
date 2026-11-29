@@ -2,7 +2,7 @@
 /** Portal menus keep the desktop frame's top clearance without leaving a gap below an anchor inside it. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render } from '@testing-library/react'
-import { Menu } from '../src/Menu.tsx'
+import { Menu } from '../src/client/Menu.tsx'
 
 const root = document.documentElement
 let prior = ''

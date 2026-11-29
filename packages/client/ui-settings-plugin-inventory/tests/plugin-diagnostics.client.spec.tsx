@@ -1,10 +1,10 @@
-import { contextMenuHook } from '@deepseek-ai/dsh-client-test-runtime'
+import { contextMenuHook, responsiveHooks, themeHooks } from '@deepseek-ai/dsh-client-test-runtime'
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { PluginInventorySnapshot } from '@deepseek-ai/dsh-api-remotes/client'
 import type { PluginInstallId, PluginInstallSnapshot } from '@deepseek-ai/dsh-host-plugin-inventory/types'
-import type { GlobalStandardProps } from '@deepseek-ai/dsh-client-ui-slots'
+import type { GlobalStandardProps } from '@deepseek-ai/dsh-client-ui-slots/client'
 import {
   PluginDiagnosticsSection,
   type PluginDiagnosticsSectionProps,
@@ -16,6 +16,7 @@ afterEach(cleanup)
 const t = ((key: PluginInventoryLocaleKey): string => en[key]) as PluginDiagnosticsSectionProps['t']
 const unused = (): never => { throw new Error('PluginDiagnosticsSection does not consume framework hooks') }
 const globals: GlobalStandardProps = {
+  ...responsiveHooks(), ...themeHooks(),
   useRemoteAccess: () => true,
   useSessionAccess: () => true,
   useWorkspaceAccess: () => true,

@@ -14,14 +14,13 @@
  * mounted-but-deciding step paints nothing here.
  */
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import clsx from 'clsx'
 import {
   ConnectionIndicator, Tooltip, useModalLayer,
   IconAgentPresetOutlineMedium, IconArchiveOutlineMedium, IconCloseOutlineRegular, IconDataOutlineMedium,
   IconPersonalizationOutlineMedium, IconRemoteConnectionOutlineMedium, IconSettingsOutlineMedium, IconUserOutlineMedium,
-} from '@deepseek-ai/dsh-client-ui-primitives'
-import type { ConnectionIndicatorState } from '@deepseek-ai/dsh-client-ui-primitives'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { ConnectionIndicatorState } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SettingsRootComponentProps, SettingsSectionRow } from './shell-contract.ts'
 import { resolveSettingsLayout } from './section-layout.ts'
 import { usePanelSize } from './use-panel-size.ts'
@@ -62,9 +61,10 @@ type PanelProps = {
 }
 
 /**
- * Body-portaled modal layer: full-viewport mask + centered panel. Close paths: the
- * header button, a mask click, and document-level Escape (mounted only while
- * open, so the listener lifetime is the panel's).
+ * Modal layer the root places in the application document's body: full-viewport
+ * mask + centered panel. Close paths: the header button, a mask click, and
+ * document-level Escape (mounted only while open, so the listener lifetime is
+ * the panel's).
  */
 function SettingsPanel({
   rows, renderSlot, renderFactorySlot, activeId, onSelect, onClose, preferredSubsectionId, layout, t, saveLayout,
@@ -86,8 +86,7 @@ function SettingsPanel({
   // Portalled beside #root like the Modal primitive: a covering surface mounted
   // inside the root would precede the columns' chrome in document order, so a
   // chrome row that declares window drag after it would override its subtraction.
-  // Beside the root, base.css's `body > :not(#root)` rule subtracts it instead.
-  return createPortal((
+  return (
     <div className={css.overlay} role="presentation">
       <div className={css.mask} aria-hidden="true" onClick={onClose} />
       <div ref={panel} tabIndex={-1} data-shortcut-modal="settings" style={sizing.style} className={css.panel} role="dialog" aria-modal="true" aria-labelledby={titleId}>
@@ -133,7 +132,7 @@ function SettingsPanel({
         </div>
       </div>
     </div>
-  ), document.body)
+  )
 }
 
 /**
@@ -145,8 +144,9 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
   const {
     wide, reconnect, useConnectionState, useSections, useOnboardingSteps, useSessions, renderSlot, renderFactorySlot, t,
     useDesktopUpdate, openDesktopUpdate, useStore, actions, useShortcuts, useNavigation, useSectionOrder,
-    useSectionLayout, setSectionLayout,
+    useSectionLayout, setSectionLayout, useDocumentPortal,
   } = props
+  const Portal = useDocumentPortal()
   const { open, activeId } = useStore(state => state)
   const shortcut = useShortcuts(rows => rows.find(row => row.id === 'settings.open'))
   const { close, openSection } = actions
@@ -294,16 +294,18 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
           t={t} view={desktopUpdate} onOpen={openDesktopUpdate} />
       </div>
       {open && (
-        <SettingsPanel
-          layout={layout} t={t} saveLayout={setSectionLayout}
-          {...preferredSubsectionId === undefined ? {} : { preferredSubsectionId }}
-          rows={rows}
-          renderSlot={renderSlot}
-          renderFactorySlot={renderFactorySlot}
-          activeId={activeId}
-          onSelect={actions.select}
-          onClose={close}
-        />
+        <Portal>
+          <SettingsPanel
+            layout={layout} t={t} saveLayout={setSectionLayout}
+            {...preferredSubsectionId === undefined ? {} : { preferredSubsectionId }}
+            rows={rows}
+            renderSlot={renderSlot}
+            renderFactorySlot={renderFactorySlot}
+            activeId={activeId}
+            onSelect={actions.select}
+            onClose={close}
+          />
+        </Portal>
       )}
       {/* Dialog chrome and `#root` inert ownership live inside each step's
           visible branch. A step still deciding (private facts loading)

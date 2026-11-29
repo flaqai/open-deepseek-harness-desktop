@@ -2,8 +2,8 @@
 
 import { useEffect, useState, type ReactNode } from 'react'
 import type { PluginInstallId, PluginInstallRequest } from '@deepseek-ai/dsh-host-plugin-inventory/types'
-import { Button, IconCheckOutline16 } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import { Button, IconCheckOutline16 } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { DesktopBundledPluginInstallSnapshot } from './bundled-install-bridge.ts'
 import css from './BetterSidebarInstallCard.module.css'
 

@@ -1,5 +1,5 @@
 /** Register the Composer's private Lexical history with the shared editable-root registry. */
-import type { EditableHistoryRegistry } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { EditableHistoryRegistry } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { REDO_COMMAND, UNDO_COMMAND, type LexicalEditor } from 'lexical'
 import type { HistoryState } from '@lexical/history'
 

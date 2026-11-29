@@ -4,8 +4,8 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { SelectionActionsFeedback } from './SelectionActionsFeedback.tsx'
-import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots'
-import { writeClipboard } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots/client'
+import { writeClipboard } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
@@ -19,7 +19,7 @@ import { de, en, es, fr, ja, ko, NS, pt, ru, zh, type SelectionActionsKey } from
 
 export type { SelectionActionsKey } from './locales.ts'
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     /** Contextual selected-text action copy. */
     selectionActions: SelectionActionsKey

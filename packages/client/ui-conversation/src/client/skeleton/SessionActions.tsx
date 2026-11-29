@@ -3,10 +3,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { ConversationNode, PartialAssistant } from '../contract/records.ts'
 import type { ConversationSnapshot } from '../contract/snapshot.ts'
-import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import {
   Button, IconCheckOutline16, IconCopyOutline16, IconTrashOutline16, Modal, Tooltip, writeClipboard,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
 import css from './SessionActions.module.css'
 
 /** Session removal supplied to the official Session-log menu contribution. */

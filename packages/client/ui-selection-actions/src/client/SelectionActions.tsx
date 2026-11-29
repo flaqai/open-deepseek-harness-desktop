@@ -6,10 +6,10 @@ import {
 import {
   IconCopyOutline16, IconNewChatOutline16, IconPlusOutline16, IconRefreshOutline16,
   IconCompareSplitOutlineRegular, Tooltip, Menu, MenuSurface,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
-import type { HostObservable, InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { HostObservable, InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { NS } from './locales.ts'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import css from './SelectionActions.module.css'

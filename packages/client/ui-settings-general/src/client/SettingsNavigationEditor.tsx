@@ -1,6 +1,6 @@
 /** Group management; ordering belongs to the navigation rail. */
 import { useEffect, useRef, useState } from 'react'
-import { Button, Switch } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SettingsNavigationLayout } from '../types.ts'
 import type { SettingsSectionRow, SettingsRootComponentProps } from './shell-contract.ts'
 import { addLayoutGroup, removeLayoutGroup, renameLayoutGroup, setLayoutSectionHidden } from './section-layout.ts'

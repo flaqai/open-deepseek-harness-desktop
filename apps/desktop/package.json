@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-desktop",
   "description": "Cross-platform Electron host for the DeepSeek Harness Web GUI",
-  "version": "0.2.3-alpha.2",
+  "version": "0.2.3-alpha.3",
   "private": true,
   "homepage": "https://github.com/flaqai/open-deepseek-harness-desktop",
   "author": {
@@ -51,9 +51,10 @@
     "electron": "44.11.5",
     "electron-builder": "26.17.0",
     "extract-zip": "2.0.1",
+    "node-api-headers": "1.9.0",
     "pnpm": "11.28.5",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "typescript": "^6.0.3",
     "vitest": "^4.1.8",
     "vite": "^6.0.0",
