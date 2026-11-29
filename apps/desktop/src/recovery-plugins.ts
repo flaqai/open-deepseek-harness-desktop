@@ -2,11 +2,20 @@
 
 import { lstat, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { writeFileAtomic } from '@deepseek-ai/dsh-atomic-write'
+import { PROFILE_TEMPLATES, PROTECTED_PLUGINS } from '@deepseek-ai/dsh-official-bundles'
 import semver from 'semver'
+import type { LegacyBundledPluginSourceIssue } from './legacy-bundled-plugin-sources.ts'
 import type { ProfileRecoveryDiagnostic } from './profile-recovery-diagnostic.ts'
 import type { PluginSnapshotSummary } from './plugin-snapshot-manager.ts'
 
 const PACKAGE_NAME = /^(?:@[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*|[a-z0-9][a-z0-9._-]*)$/iu
+const CORE_BUNDLES = new Set(Object.values(PROFILE_TEMPLATES).flatMap(template => template.bundles))
+
+function protectedPlugin(name: string): boolean {
+  return CORE_BUNDLES.has(name) || PROTECTED_PLUGINS.has(name)
+}
+
 const MAX_MANIFEST_BYTES = 1024 * 1024
 
 /** Recovery-safe installation-source category without a local filesystem path. */
@@ -24,6 +33,7 @@ export interface RecoveryPluginSummary {
   readonly repairVersion?: string
   readonly diagnosticCode?: string
   readonly rollbackVersion?: string
+  readonly enabled: boolean
 }
 
 /**
@@ -132,6 +142,7 @@ export async function readRecoveryPluginInventory(
     readonly profilePaused?: boolean
     readonly failure?: ProfileRecoveryDiagnostic
     readonly repairVersions?: Readonly<Record<string, string>>
+    readonly missingSources?: ReadonlySet<string>
   } = {},
 ): Promise<RecoveryPluginInventory> {
   const profileDir = join(dshHome, 'profiles', 'web')
@@ -139,7 +150,7 @@ export async function readRecoveryPluginInventory(
   if (value === null || typeof value !== 'object') throw new Error('desktop: invalid Web Profile manifest')
   const manifest = value as ProfileManifest
   const dependencies = Object.entries(manifest.dependencies ?? {})
-    .filter((entry): entry is [string, string] => PACKAGE_NAME.test(entry[0]) && typeof entry[1] === 'string')
+    .filter((entry): entry is [string, string] => !protectedPlugin(entry[0]) && PACKAGE_NAME.test(entry[0]) && typeof entry[1] === 'string')
   const dependencyNames = new Set(dependencies.map(([packageName]) => packageName))
   const bundleOrder = (manifest.dsh?.profile?.bundles ?? [])
     .filter((item): item is string => typeof item === 'string')
@@ -152,15 +163,17 @@ export async function readRecoveryPluginInventory(
     if (spec.startsWith('file:')) {
       try { sourceArchive = decodeURIComponent(spec.slice(5)).replaceAll('\\', '/').split('/').at(-1) } catch { /* Invalid locators remain unverified. */ }
     }
-    const missingSource = context.failure?.category === 'missing-local-archive' && missingArchive !== undefined
+    const missingSource = context.missingSources?.has(packageName) === true
+      || (context.failure?.category === 'missing-local-archive' && missingArchive !== undefined
       && (context.failure.rootPackage === undefined || context.failure.rootPackage === packageName)
-      && sourceArchive === missingArchive
+      && sourceArchive === missingArchive)
     const blockedOperation = context.failure?.blockedPackage === packageName
     const diagnosticCode = missingSource ? 'desktop.plugin-archive-missing' : blockedOperation ? 'desktop.plugin-operation-blocked' : undefined
     const repairVersion = missingSource ? context.repairVersions?.[packageName] : undefined
     const { version, installation } = await installedPackage(profileDir, packageName)
     return {
       packageName,
+      enabled: order.has(packageName),
       ...(version === undefined ? {} : { version }),
       source: classifySource(spec, dshHome),
       status: diagnosticCode !== undefined ? 'attention' as const : context.profilePaused === true ? 'paused' as const : 'unverified' as const,
@@ -185,4 +198,46 @@ export async function readRecoveryPluginInventory(
 /** Validate the only renderer-supplied value accepted by plugin removal. */
 export function isRecoveryPluginPackageName(value: unknown): value is string {
   return typeof value === 'string' && PACKAGE_NAME.test(value)
+}
+
+/** Deselect one external Web bundle without invoking the package manager or modifying its configuration. */
+export async function disableRecoveryPlugin(home: string, packageName: string): Promise<void> {
+  const path = join(home, 'profiles', 'web', 'package.json')
+  const manifest = await readJson(path) as ProfileManifest
+  const profile = manifest.dsh?.profile
+  const bundles = profile?.bundles
+  if (!isRecoveryPluginPackageName(packageName) || protectedPlugin(packageName)
+    || !Object.hasOwn(manifest.dependencies ?? {}, packageName)
+    || !Array.isArray(bundles) || !bundles.includes(packageName)) {
+    throw new Error('desktop: only selected external plugin bundles can be disabled')
+  }
+  const updated = {
+    ...manifest,
+    dsh: { ...manifest.dsh, profile: { ...profile, bundles: bundles.filter(name => name !== packageName) } },
+  }
+  await writeFileAtomic(path, `${JSON.stringify(updated, null, 2)}\n`, { mode: 0o600 })
+}
+
+/** Only inactive, identifiable optional Web bundles can bypass the startup archive gate. */
+export async function blockingRecoveryArchive(
+  home: string,
+  issues: readonly LegacyBundledPluginSourceIssue[],
+): Promise<LegacyBundledPluginSourceIssue | undefined> {
+  if (issues.length === 0) return undefined
+  const profileDir = join(home, 'profiles', 'web')
+  const manifest = await readJson(join(profileDir, 'package.json')) as ProfileManifest
+  const bundles = manifest.dsh?.profile?.bundles
+  for (const issue of issues) {
+    const name = issue.packageName
+    if (issue.profile !== 'web' || issue.installedVersion === undefined || protectedPlugin(name)
+      || !Array.isArray(bundles) || bundles.includes(name)) return issue
+    const installed = await readJson(join(profileDir, 'node_modules', ...name.split('/'), 'package.json')) as {
+      dsh?: { bundle?: { patch?: unknown } }
+    }
+    const patch = installed.dsh?.bundle?.patch
+    if (typeof patch !== 'string' && !(Array.isArray(patch) && patch.length > 0 && patch.every(value => typeof value === 'string'))) {
+      return issue
+    }
+  }
+  return undefined
 }

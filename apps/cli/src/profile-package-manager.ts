@@ -15,7 +15,7 @@ import {
   writeSync,
 } from 'node:fs'
 import { rebindProfilePnpmStore } from './profile-pnpm-store.ts'
-import type { ProfilePackageManagerResult, ProfilePnpmInvocation } from '@deepseek-ai/dsh-app-boot'
+import { hasUnavailableProfileArchives, readProfileManifest, type ProfilePackageManagerResult, type ProfilePnpmInvocation } from '@deepseek-ai/dsh-app-boot'
 import { packageNetworkDiagnostic } from './package-network-diagnostic.ts'
 import { profilePackageManagerLeaseEnvironment } from './profile-package-manager-lease.ts'
 
@@ -330,6 +330,10 @@ export function runProfilePackageManager(
   args: readonly string[],
   options: ProfilePackageManagerOptions = {},
 ): ProfilePackageManagerResult {
+  if (process.env.DSH_DESKTOP_APPLICATION_VERSION !== undefined && existsSync(join(profileDir, 'package.json'))
+    && hasUnavailableProfileArchives(profileDir, readProfileManifest(NAME, profileDir))) {
+    return { exitCode: 1, diagnostic: 'Restore missing local plugin archives before changing dependencies.' }
+  }
   const packageEnvironment = profilePackageDownloadEnvironment({ ...process.env, ...options.packageManager?.env })
   delete packageEnvironment.DSH_DESKTOP_INSTALL_PROGRESS_FILE
   const tracked = profilePackageManagerLeaseEnvironment(profileDir, packageEnvironment)

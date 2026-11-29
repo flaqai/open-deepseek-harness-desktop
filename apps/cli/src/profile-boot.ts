@@ -39,6 +39,7 @@ import {
   readProfileDiagnosticReport,
   readProfilePatches,
   readProfileManifest,
+  hasUnavailableProfileArchives,
   inspectProfileBundleEntryOwnership,
   inspectUnresolvableProfileBundleEntries,
   quarantineProfilePluginAfterLoadFailure,
@@ -642,7 +643,11 @@ export function userAgentProfile(name: string): string {
 async function runProfileAttempt(options: RunProfileOptions): Promise<{ ctx: Context; shutdown: ProcessShutdown }> {
   const diagnosticMode = options.diagnosticMode === true
   const profileDir = resolveProfileDir(options.profile)
-  if (!diagnosticMode && options.resolvedProfile === undefined && existsSync(join(profileDir, 'package.json'))) {
+  const hasManifest = existsSync(join(profileDir, 'package.json'))
+  const deferPackageRepair = !diagnosticMode && options.profile === 'web' && options.resolvedProfile === undefined
+    && options.environment.getFrom('DSH_DESKTOP_APPLICATION_VERSION', ['process']) !== undefined && hasManifest
+    && hasUnavailableProfileArchives(profileDir, readProfileManifest(NAME, profileDir))
+  if (!diagnosticMode && options.resolvedProfile === undefined && hasManifest && !deferPackageRepair) {
     const dependencyHealth = repairProfileDependencies({
       binName: NAME,
       profile: options.profile,

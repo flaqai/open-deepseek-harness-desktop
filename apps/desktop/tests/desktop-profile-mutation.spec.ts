@@ -322,6 +322,24 @@ describe('Desktop Profile mutation interface', () => {
     ]))
   })
 
+  it('accumulates multiple recovery selections in one candidate until the user retries', async () => {
+    const fixture = createFixture()
+    const homes: string[] = []
+    for (const name of ['sidebar', 'market']) {
+      await fixture.mutations.stageRecovery({
+        operation: `recovery-disable:${name}`,
+        run: async (context) => { homes.push(context.home) },
+      }, true)
+    }
+
+    expect(homes).toHaveLength(2)
+    expect(new Set(homes).size).toBe(1)
+    expect(homes[0]).not.toBe(fixture.home)
+    expect(fixture.calls.filter(call => call.includes(':transaction prepare '))).toHaveLength(1)
+    expect(fixture.calls.some(call => call.includes(':rollback '))).toBe(false)
+    expect(fixture.calls.some(call => call.includes(':install '))).toBe(false)
+  })
+
   it('uses the active Profile directly when recovery runs without a resident Harness', async () => {
     const fixture = createFixture({
       harness: {

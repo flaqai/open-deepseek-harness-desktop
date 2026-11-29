@@ -1,6 +1,7 @@
 /** Installed profile dependencies and their bundle activation after package-manager operations. */
 
-import { join } from 'node:path'
+import { lstatSync } from 'node:fs'
+import { join, resolve, win32 } from 'node:path'
 import { assertBundlePlatform } from './bundle-platform.ts'
 import { readProfileManifest, resolveBundleDir, writeProfileManifest, type ProfileManifest } from './profile.ts'
 
@@ -130,4 +131,23 @@ export function reconcileProfilePlugins(options: ProfilePluginLocation & {
     addedPlainDependencies: after.dependencies.filter(dependency => !dependency.bundle && !beforeNames.has(dependency.name))
       .map(dependency => dependency.name),
   }
+}
+
+
+/**
+ * Test whether this Profile's local archive dependencies can participate in a package operation.
+ * @param profileDir - Profile package directory.
+ * @param manifest - Current Profile manifest.
+ * @returns Whether any direct archive is missing or is not a regular file.
+ */
+export function hasUnavailableProfileArchives(
+  profileDir: string, manifest: ProfileManifest & { devDependencies?: Record<string, string> },
+): boolean {
+  const dependencies = { ...manifest.devDependencies, ...manifest.dependencies }
+  return Object.values(dependencies).some((spec) => {
+    if (typeof spec !== 'string' || !spec.startsWith('file:') || !spec.toLowerCase().endsWith('.tgz')) return false
+    const locator = spec.slice(5)
+    const absolute = win32.isAbsolute(locator) && !locator.startsWith('/') ? win32.normalize(locator) : resolve(profileDir, locator)
+    try { return !lstatSync(absolute).isFile() } catch { return true }
+  })
 }

@@ -1110,6 +1110,26 @@ it('refuses to install over an installed package, by name, version or local dire
   expect(readProfileManifest('test', dir).dependencies).toEqual({ extra: '1.0.0' })
 })
 
+it('blocks Desktop dependency writes before changing a selection when a local archive is missing', async () => {
+  const { manager, dir } = await fixture()
+  vi.stubEnv('DSH_DESKTOP_APPLICATION_VERSION', '0.2.3-alpha.2')
+  const pnpm = vi.spyOn(operations, 'runProfilePnpm')
+  onTestFinished(() => { pnpm.mockRestore(); vi.unstubAllEnvs() })
+  const path = join(dir, 'package.json')
+  const manifest = readProfileManifest('test', dir)
+  const before = JSON.stringify({ ...manifest, dependencies: { extra: 'file:missing.tgz' } })
+  writeFileSync(path, before)
+  for (const operation of [() => manager.removeBundle('extra'), () => manager.installBundle('another-plugin')]) {
+    expect(await operation()).toMatchObject({
+      application: 'failed',
+      changed: false,
+      error: { diagnostic: 'Restore missing local plugin archives before changing dependencies.' },
+    })
+  }
+  expect(pnpm).not.toHaveBeenCalled()
+  expect(readFileSync(path, 'utf8')).toBe(before)
+})
+
 it('keeps a valid installed bundle when its subsequent activation fails', async () => {
   const { manager, dir, bundle } = await fixture()
   const install = vi.spyOn(operations, 'runProfilePnpm').mockImplementation(async () => {

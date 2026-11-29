@@ -24,7 +24,7 @@ import {
   evaluatePluginCompatibility, readProfileCompatibility, readProfileVersionExemptions,
   setProfileVersionExemption, validatePluginVersionExemption, PROFILE_COMPATIBILITY_FILENAME,
   getDshRuntimeVersion, ResolutionRestartRequired,
-  assertBundlePlatform, UnsupportedBundlePlatformError,
+  assertBundlePlatform, UnsupportedBundlePlatformError, hasUnavailableProfileArchives,
 } from '@deepseek-ai/dsh-app-boot'
 import { OPTIONAL_BUNDLES, OFFICIAL_ON_DEMAND_CATALOG, PROTECTED_PLUGINS } from '@deepseek-ai/dsh-official-bundles'
 import type {} from '@deepseek-ai/dsh-hmr'
@@ -990,6 +990,7 @@ export class PluginManager extends TypertRemoteService {
       if (requestId !== undefined) this.ownerContext.emit('plugin-manager/install-state', { requestId, phase, ...attempt === undefined ? {} : { attempt } })
     }
     const result = this.change(async (result) => {
+      this.assertPackageSourcesAvailable()
       if (spec.trim() === '' || spec.startsWith('-')) throw new ManagementFailure('invalid-spec')
       if (stopped()) throw new InstallCancelledError()
       const before = readProfileManifest('dsh', this.profile.dir).dependencies ?? {}
@@ -1162,6 +1163,7 @@ export class PluginManager extends TypertRemoteService {
   @Remote
   removeBundle(name: string): Promise<ChangeResult> {
     return this.change(async (result) => {
+      this.assertPackageSourcesAvailable()
       const installed = await this.configure(async () => {
         const bundle = (await this.listBundles()).find(item => item.name === name)
         if (bundle === undefined || !bundle.removable) throw new ManagementFailure('not-removable')
@@ -1225,6 +1227,13 @@ export class PluginManager extends TypertRemoteService {
     const overrides = [...new Set(patches.flatMap(item =>
       item.insert === undefined && typeof item.id === 'string' && !declared.has(item.id) ? [item.id] : []))]
     return { rows, overrides }
+  }
+
+  private assertPackageSourcesAvailable(): void {
+    if (process.env.DSH_DESKTOP_APPLICATION_VERSION !== undefined
+      && hasUnavailableProfileArchives(this.profile.dir, readProfileManifest('dsh', this.profile.dir))) {
+      throw new Error('Restore missing local plugin archives before changing dependencies.')
+    }
   }
 
   /** Run one pnpm command in the profile, streaming its output as install-log chunks; `expected` is the package an `add` must install. */

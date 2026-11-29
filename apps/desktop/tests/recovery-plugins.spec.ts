@@ -1,8 +1,8 @@
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
-import { isRecoveryPluginPackageName, readRecoveryPluginInventory } from '../src/recovery-plugins.ts'
+import { describe, expect, it, onTestFinished } from 'vitest'
+import { blockingRecoveryArchive, disableRecoveryPlugin, isRecoveryPluginPackageName, readRecoveryPluginInventory } from '../src/recovery-plugins.ts'
 
 describe('Desktop recovery plugin inventory', () => {
   it('lists direct external plugins without exposing paths and protects template bundles', async () => {
@@ -29,12 +29,12 @@ describe('Desktop recovery plugin inventory', () => {
 
     await expect(readRecoveryPluginInventory(home)).resolves.toEqual({
       plugins: [
-        { packageName: 'first-bundle-plugin', source: 'registry', status: 'unverified', installation: 'missing', activation: 'unverified' },
+        { packageName: 'first-bundle-plugin', enabled: true, source: 'registry', status: 'unverified', installation: 'missing', activation: 'unverified' },
         {
-          packageName: 'example-plugin', version: '1.2.3', source: 'bundled',
+          packageName: 'example-plugin', enabled: true, version: '1.2.3', source: 'bundled',
           status: 'unverified', installation: 'installed', activation: 'unverified', recordedDiagnosticCode: 'profile.module-resolution',
         },
-        { packageName: '@scope/registry-plugin', source: 'registry', status: 'unverified', installation: 'missing', activation: 'unverified' },
+        { packageName: '@scope/registry-plugin', enabled: false, source: 'registry', status: 'unverified', installation: 'missing', activation: 'unverified' },
       ],
       protectedCount: 2,
     })
@@ -67,4 +67,42 @@ describe('Desktop recovery plugin inventory', () => {
     expect(isRecoveryPluginPackageName('../plugin')).toBe(false)
     expect(isRecoveryPluginPackageName('plugin --force')).toBe(false)
   })
+})
+
+it('unblocks startup for deselected optional bundles without changing dependencies, lockfile, or settings', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'dsh-recovery-disable-'))
+  onTestFinished(async () => { await rm(home, { recursive: true, force: true }) })
+  const directory = join(home, 'profiles', 'web')
+  const plugins = ['old-sidebar', 'old-market']
+  const names = ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', ...plugins]
+  const dependencies = Object.fromEntries(names.map(name => [name, 'file:missing.tgz']))
+  for (const name of plugins) {
+    const installed = join(directory, 'node_modules', name)
+    await mkdir(installed, { recursive: true })
+    await writeFile(join(installed, 'package.json'), JSON.stringify({ name, version: '1.0.0', dsh: { bundle: { patch: 'patch.yml' } } }))
+  }
+  const manifestPath = join(directory, 'package.json')
+  await writeFile(manifestPath, JSON.stringify({ dependencies, dsh: { profile: { bundles: names } } }))
+  await writeFile(join(directory, 'pnpm-lock.yaml'), 'unchanged lock')
+  await writeFile(join(directory, 'cordis.patch.yml'), 'unchanged configuration')
+  const issues = plugins.map(packageName => ({
+    profile: 'web', packageName, archivePath: 'missing.tgz', dependencySpec: 'file:missing.tgz', installedVersion: '1.0.0',
+  }))
+
+  await expect(blockingRecoveryArchive(home, issues)).resolves.toEqual(issues[0])
+  await disableRecoveryPlugin(home, plugins[0]!)
+  await expect(blockingRecoveryArchive(home, issues)).resolves.toEqual(issues[1])
+  await disableRecoveryPlugin(home, plugins[1]!)
+  await expect(blockingRecoveryArchive(home, issues)).resolves.toBeUndefined()
+  const core = { ...issues[0]!, packageName: '@deepseek-ai/dsh-base' }
+  await expect(disableRecoveryPlugin(home, core.packageName)).rejects.toThrow('external plugin')
+  await expect(blockingRecoveryArchive(home, [core])).resolves.toEqual(core)
+  expect(JSON.parse(await readFile(manifestPath, 'utf8'))).toEqual({
+    dependencies, dsh: { profile: { bundles: names.slice(0, 2) } },
+  })
+  expect(await readFile(join(directory, 'pnpm-lock.yaml'), 'utf8')).toBe('unchanged lock')
+  expect(await readFile(join(directory, 'cordis.patch.yml'), 'utf8')).toBe('unchanged configuration')
+  const inventory = await readRecoveryPluginInventory(home)
+  expect(inventory.plugins.map(({ packageName, enabled }) => [packageName, enabled])).toEqual(plugins.map(name => [name, false]).sort())
+  expect(inventory.protectedCount).toBe(2)
 })

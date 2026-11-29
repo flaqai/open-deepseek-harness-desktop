@@ -165,6 +165,8 @@ import {
 } from './desktop-data-home-authority.ts'
 import { mapBundledPluginProgress, type DesktopStartupProgress } from './startup-progress.ts'
 import {
+  blockingRecoveryArchive,
+  disableRecoveryPlugin,
   isRecoveryPluginPackageName,
   readRecoveryPluginInventory,
   recoveryPluginRollbackTarget,
@@ -329,7 +331,7 @@ async function stopPersistentServicesForActiveProfile(): Promise<void> {
     persistentServiceRuntime.clear(service.key)
   }
 }
-async function stopAndRevokePersistentServicesForPlugin(pluginName: string): Promise<void> {
+async function stopPersistentServicesForPlugin(pluginName: string, revoke = true): Promise<void> {
   if (persistentServiceAuthority === undefined || persistentServiceRuntime === undefined) return
   const services = persistentServiceAuthority.list().filter(service => service.pluginName === pluginName)
   for (const service of services) {
@@ -339,7 +341,7 @@ async function stopAndRevokePersistentServicesForPlugin(pluginName: string): Pro
       await processObserver.stopRecovered(service.key, `${service.pluginName}: ${service.serviceId}`, identities)
       persistentServiceRuntime.clear(service.key)
     }
-    persistentServiceAuthority.revoke(service.key)
+    if (revoke) persistentServiceAuthority.revoke(service.key)
   }
 }
 async function preservePersistentServicesForActiveProfile(): Promise<void> {
@@ -1106,12 +1108,15 @@ function publishStartupProgress(next: DesktopStartupProgress): void {
 }
 
 async function readDesktopRecoveryInventory(home: string) {
+  const entries = bundledPluginInstaller?.repairEntries() ?? []
+  const missing = await inspectLegacyBundledPluginSources({ home, entries }).catch(() => [])
   return readRecoveryPluginInventory(home, {
     profilePaused: profileMutation?.recoveryRequired === true || supervisor?.isDiagnosticMode === true
       || startupProgress.state === 'degraded' || recoveryHarnessSuspended,
     ...(latestRecoveryDiagnostic?.transactionFailure === undefined
       ? {} : { failure: latestRecoveryDiagnostic.transactionFailure }),
-    repairVersions: Object.fromEntries((bundledPluginInstaller?.repairEntries() ?? [])
+    missingSources: new Set(missing.filter(issue => issue.profile === 'web').map(issue => issue.packageName)),
+    repairVersions: Object.fromEntries(entries
       .map(entry => [entry.packageName, entry.version])),
   })
 }
@@ -1958,7 +1963,7 @@ async function startApplication(): Promise<void> {
   ipcMain.handle(DESKTOP_IPC.persistentServicesPreparePluginUninstall, async (event, packageName: unknown) => {
     assertMainRenderer(event.sender)
     if (!isRecoveryPluginPackageName(packageName)) throw new TypeError('desktop: invalid plugin identity')
-    await stopAndRevokePersistentServicesForPlugin(packageName)
+    await stopPersistentServicesForPlugin(packageName)
     return { prepared: true as const }
   })
   ipcMain.handle(DESKTOP_IPC.dataHomeGet, (event) => {
@@ -2396,7 +2401,7 @@ async function startApplication(): Promise<void> {
       operation: `recovery-plugin-source:${packageName}`,
       run: async (context) => {
         const repaired = await installer.repairSourcesInCandidate(context.home, targets)
-        for (const replacement of repaired) await stopAndRevokePersistentServicesForPlugin(replacement.entry.packageName)
+        for (const replacement of repaired) await stopPersistentServicesForPlugin(replacement.entry.packageName)
         await context.write({ kind: 'add', packageSpecs: repaired.map(item => item.archivePath), exact: true,
           operation: `recovery-plugin-source:${packageName}`, timeoutMs: BUNDLED_PLUGIN_INSTALL_TIMEOUT_MS })
         const installed = await readRecoveryPluginInventory(context.home)
@@ -2427,7 +2432,7 @@ async function startApplication(): Promise<void> {
         const plugin = inventory.plugins.find(item => item.packageName === packageName)
         const target = plugin === undefined ? undefined : recoveryPluginRollbackTarget(plugin, await snapshots.list())
         if (target === undefined || target.version !== expectedVersion) throw new Error('desktop: previous plugin version changed or is unavailable; refresh the plugin list')
-        await stopAndRevokePersistentServicesForPlugin(packageName)
+        await stopPersistentServicesForPlugin(packageName)
         await context.write({ kind: 'add', packageSpecs: [target.packageSpec], exact: true,
           operation: `recovery-plugin-rollback:${packageName}`, timeoutMs: BUNDLED_PLUGIN_INSTALL_TIMEOUT_MS })
         const installed = await readRecoveryPluginInventory(context.home)
@@ -2439,29 +2444,25 @@ async function startApplication(): Promise<void> {
     })
     return { changed: true as const }
   })
-  ipcMain.handle('dsh:desktop:recovery-plugins:remove', async (event, packageName: unknown) => {
+  ipcMain.handle('dsh:desktop:recovery-plugins:disable', async (event, packageName: unknown) => {
     assertMainRenderer(event.sender)
     if (!isRecoveryPluginPackageName(packageName)) throw new TypeError('desktop: invalid recovery plugin identity')
-    if (activeMenuHome === undefined || profileMutation === undefined) {
-      throw new Error('desktop: recovery plugin removal is not ready')
+    const mutation = profileMutation
+    if (activeMenuHome === undefined || mutation === undefined || supervisor === undefined) {
+      throw new Error('desktop: recovery plugin disablement is not ready')
     }
-    const inventory = await profileMutation.readRecovery(activeMenuHome, readDesktopRecoveryInventory)
-    if (!inventory.plugins.some(plugin => plugin.packageName === packageName)) {
-      throw new Error('desktop: recovery plugin is not a direct removable dependency')
+    const inventory = await mutation.readRecovery(activeMenuHome, readRecoveryPluginInventory)
+    if (!inventory.plugins.some(plugin => plugin.packageName === packageName && plugin.enabled)) {
+      throw new Error('desktop: recovery plugin is not a selected external bundle')
     }
-    await profileMutation.stageRecovery({
-      operation: `recovery-plugin-remove:${packageName}`,
+    await mutation.stageRecovery({
+      operation: `recovery-plugin-disable:${packageName}`,
       run: async (context) => {
-        await stopAndRevokePersistentServicesForPlugin(packageName)
-        await appendDesktopStartupLog(`Recovery mode is removing external plugin ${packageName}.`)
-        await context.write({
-          kind: 'remove', packageName, operation: `recovery-plugin-remove:${packageName}`,
-          timeoutMs: BUNDLED_PLUGIN_INSTALL_TIMEOUT_MS,
-        })
-        await appendDesktopStartupLog(`Recovery mode removed external plugin ${packageName}.`)
+        await stopPersistentServicesForPlugin(packageName, false)
+        await disableRecoveryPlugin(context.home, packageName)
       },
-    })
-    return profileMutation.readRecovery(activeMenuHome, readDesktopRecoveryInventory)
+    }, true)
+    return mutation.readRecovery(activeMenuHome, readDesktopRecoveryInventory)
   })
   ipcMain.handle('dsh:desktop:recovery:copy-diagnostic', (event) => {
     assertMainRenderer(event.sender)
@@ -2472,7 +2473,8 @@ async function startApplication(): Promise<void> {
       local: true,
     }, () => ({
       text: [latestRecoveryDiagnostic?.diagnosticCode, latestRecoveryFailure, latestRecoveryDiagnostic?.evidence,
-        startupProgress.detail].filter(Boolean).join('\n'),
+        latestRecoveryDiagnostic?.transactionFailure?.rootPackage,
+        latestRecoveryDiagnostic?.transactionFailure?.missingArchive, startupProgress.detail].filter(Boolean).join('\n'),
       ...(activeMenuHome === undefined ? {} : { home: activeMenuHome }),
     }), text => clipboard.writeText(text))
   })
@@ -2556,13 +2558,17 @@ async function startApplication(): Promise<void> {
   })
   ipcMain.handle('dsh:harness:retry', async (event) => {
     assertMainRenderer(event.sender)
+    let hasInactiveArchiveIssues = false
     if (profileMutation !== undefined && bundledPluginInstaller !== undefined && activeMenuHome !== undefined) {
-      const missing = await profileMutation.readRecovery(activeMenuHome, async home => (
-        inspectLegacyBundledPluginSources({ home, entries: bundledPluginInstaller?.repairEntries() ?? [] })
-      ))
-      if (missing[0] !== undefined) throw new MissingLocalPluginArchiveError(missing[0])
+      const entries = bundledPluginInstaller.repairEntries()
+      hasInactiveArchiveIssues = await profileMutation.readRecovery(activeMenuHome, async (home) => {
+        const missing = await inspectLegacyBundledPluginSources({ home, entries })
+        const blocking = await blockingRecoveryArchive(home, missing)
+        if (blocking !== undefined) throw new MissingLocalPluginArchiveError(blocking)
+        return missing.length > 0
+      })
     }
-    await profileMutation?.prepareRetry()
+    await profileMutation?.prepareRetry(hasInactiveArchiveIssues)
     if (recoveryRestartRequired) {
       setTimeout(() => { requestDesktopRestart() }, 150)
       return { started: true }
@@ -3638,7 +3644,8 @@ async function startApplication(): Promise<void> {
   if (!profileMutationBlocked) {
     try {
       missingPluginSources = await inspectLegacyBundledPluginSources({ home: dshHome, entries: manifest.plugins })
-      if (missingPluginSources[0] !== undefined) sourcePreflightFailure = new MissingLocalPluginArchiveError(missingPluginSources[0])
+      const blocking = await blockingRecoveryArchive(dshHome, missingPluginSources)
+      if (blocking !== undefined) sourcePreflightFailure = new MissingLocalPluginArchiveError(blocking)
     } catch (error) { sourcePreflightFailure = error }
   }
   if (sourcePreflightFailure !== undefined) {
@@ -3649,8 +3656,14 @@ async function startApplication(): Promise<void> {
     }
     await appendDesktopStartupLog('Startup dependency changes paused because local plugin installation sources could not be verified.')
   }
+  if (sourcePreflightFailure === undefined && missingPluginSources.length > 0) {
+    const names = missingPluginSources.map(issue => issue.packageName).join(', ')
+    const warning = `Plugin dependency writes paused until missing local archives are restored: ${names}`
+    startupWarnings.push(warning)
+    await appendDesktopStartupLog(warning)
+  }
   let startupProfileMutationAllowed = !profileMutationBlocked && !desktopMutations.recoveryRequired
-    && sourcePreflightFailure === undefined
+    && sourcePreflightFailure === undefined && missingPluginSources.length === 0
   if (startupProfileMutationAllowed) {
     if (await legacyConfigExternalWriterActive(dshHome)) {
       recoveryRestartRequired = true

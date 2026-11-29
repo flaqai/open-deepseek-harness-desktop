@@ -44,16 +44,16 @@ describe('desktop loading page', () => {
     expect(main).toContain('void mainSurface.loadURL(withDesktopWindowMetadata(harnessOrigin, process.platform))')
   })
 
-  it('restricts recovery plugin removal to direct package identities in the main process', async () => {
+  it('restricts recovery plugin disablement to direct package identities in the main process', async () => {
     const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8')
 
     expect(main).toContain("ipcMain.handle('dsh:desktop:recovery-plugins:list'")
-    expect(main).toContain("ipcMain.handle('dsh:desktop:recovery-plugins:remove'")
+    expect(main).toContain("ipcMain.handle('dsh:desktop:recovery-plugins:disable'")
     expect(main).toContain('isRecoveryPluginPackageName(packageName)')
-    expect(main).toContain('inventory.plugins.some(plugin => plugin.packageName === packageName)')
-    expect(main).toContain('profileMutation.stageRecovery')
-    expect(main).toContain("kind: 'remove', packageName")
-    expect(main).toContain('await stopAndRevokePersistentServicesForPlugin(packageName)')
+    expect(main).toContain('inventory.plugins.some(plugin => plugin.packageName === packageName && plugin.enabled)')
+    expect(main).toContain('mutation.stageRecovery')
+    expect(main).toContain('await disableRecoveryPlugin(context.home, packageName)')
+    expect(main).toContain('await stopPersistentServicesForPlugin(packageName, false)')
   })
 
   it('shows the active bounded operation and its automatic degradation policy', async () => {
@@ -101,9 +101,9 @@ describe('desktop loading page', () => {
     expect(loadingPage).toContain("if (!failed) {\n    ipcRenderer.on('dsh:startup-progress'")
     expect(loadingPage).toContain('progressTask.textContent = shutdown ? copy.cleanupBlocked : copy.paused')
     expect(loadingPage).toContain("ipcRenderer.invoke('dsh:desktop:recovery-plugins:list')")
-    expect(loadingPage).toContain("ipcRenderer.invoke('dsh:desktop:recovery-plugins:remove', plugin.packageName)")
+    expect(loadingPage).toContain("ipcRenderer.invoke('dsh:desktop:recovery-plugins:disable', plugin.packageName)")
     expect(loadingPage).toContain("plugin.status === 'attention'")
-    expect(loadingPage).toContain('未被本次诊断标记为异常')
+    expect(loadingPage).toContain('插件文件和配置会保留')
     expect(loadingPage).toContain("ipcRenderer.invoke('dsh:desktop:recovery:export')")
     expect(html).toContain('id="reset-process-recovery"')
     expect(html).toContain('id="module-fallback-lock-recovery"')

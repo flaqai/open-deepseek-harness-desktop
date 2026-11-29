@@ -280,10 +280,10 @@ export class DesktopProfileMutation {
   }
 
   /** Prepare explicit retry without bypassing retained errors or discarding a staged user repair. */
-  async prepareRetry(): Promise<void> {
+  async prepareRetry(hasInactiveArchiveIssues = false): Promise<void> {
     this.#assertAvailable()
     if (this.#recoveryOwnsCandidate) {
-      await this.settleRecovery('activate')
+      await this.settleRecovery('activate', hasInactiveArchiveIssues)
       return
     }
     if (this.#transactions.awaitingReadiness && !this.#rollbackFailed) return
@@ -303,7 +303,7 @@ export class DesktopProfileMutation {
     }
   }
 
-  async stageRecovery<T>(work: DesktopProfileMutationWork<T>): Promise<T> {
+  async stageRecovery<T>(work: DesktopProfileMutationWork<T>, append = false): Promise<T> {
     this.#assertAvailable()
     if (this.#recoveryBusy || this.#managedActive || (this.#candidateId !== undefined && !this.#recoveryOwnsCandidate)) {
       throw new DesktopProfileMutationBusyError()
@@ -311,7 +311,7 @@ export class DesktopProfileMutation {
     this.#recoveryBusy = true
     try {
       await this.#options.harness.suspendForRecovery()
-      await this.#settleRetainedRecovery()
+      if (!append || !this.#recoveryOwnsCandidate) await this.#settleRetainedRecovery()
       if (!this.#options.harness.available()) return await work.run(this.#context())
       this.#recoveryOwnsCandidate = true
       return await this.#withSafety(work.operation, () => work.run(this.#context()))
@@ -326,7 +326,7 @@ export class DesktopProfileMutation {
     return read(home)
   }
 
-  async settleRecovery(decision: 'activate' | 'discard'): Promise<void> {
+  async settleRecovery(decision: 'activate' | 'discard', hasInactiveArchiveIssues = false): Promise<void> {
     this.#assertAvailable()
     if (!this.#recoveryOwnsCandidate) return
     if (this.#recoveryBusy) throw new DesktopProfileMutationBusyError()
@@ -334,7 +334,7 @@ export class DesktopProfileMutation {
       if (decision === 'discard') await this.#discardCandidate()
       else {
         await activateOrDiscardRecoveryCandidate({
-          activate: () => this.#activateCandidate(false),
+          activate: () => this.#activateCandidate(false, [], hasInactiveArchiveIssues),
           discard: () => this.#discardCandidate(),
           onRollback: async () => { await this.#options.log('Recovery plugin candidate failed validation and was rolled back before retry.') },
         })
@@ -498,7 +498,7 @@ export class DesktopProfileMutation {
     this.#clearCandidateEnvironment()
   }
 
-  async #activateCandidate(resume: boolean, expectedPackages: readonly string[] = []): Promise<void> {
+  async #activateCandidate(resume: boolean, expectedPackages: readonly string[] = [], hasInactiveArchiveIssues = false): Promise<void> {
     const id = this.#candidateId
     if (id === undefined) return
     await this.#options.commands.run(
@@ -506,6 +506,7 @@ export class DesktopProfileMutation {
       ['doctor'],
       'plugin-candidate-check',
       this.#options.timeouts.profileCheckMs,
+      hasInactiveArchiveIssues ? [0, 2] : undefined,
     )
     await this.#options.commands.run(
       this.#candidateEnvironment(id),

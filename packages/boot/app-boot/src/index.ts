@@ -37,7 +37,7 @@ export { createConfigProjector, LOADER_EXPRESSION_SCHEMA, type ConfigProjection 
 export { isNativeConfigSchema } from './config-schema/native.ts'
 
 export {
-  readProfilePlugins, reconcileProfilePlugins, writeProfileBundles,
+  readProfilePlugins, reconcileProfilePlugins, writeProfileBundles, hasUnavailableProfileArchives,
   type ProfilePluginLocation, type ProfilePluginDependency, type ProfilePluginInventory, type ProfilePluginReconciliation,
 } from './profile-plugins.ts'
 

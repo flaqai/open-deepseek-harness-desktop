@@ -12,6 +12,7 @@ export interface LegacyBundledPluginSourceOptions {
   readonly entries: readonly BundledPluginManifestEntry[]
 }
 export interface LegacyBundledPluginSourceIssue {
+  readonly profile: string
   readonly packageName: string
   readonly dependencySpec: string
   readonly installedVersion?: string
@@ -99,7 +100,7 @@ export async function inspectLegacyBundledPluginSources(
         installedVersion = identity.version
       }
       const entry = options.entries.find(item => item.packageName === packageName && item.profile === profileName)
-      results.push({ packageName, dependencySpec: spec, archivePath: path,
+      results.push({ profile: profileName, packageName, dependencySpec: spec, archivePath: path,
         ...(entry === undefined ? {} : { targetVersion: entry.version }),
         ...(installedVersion === undefined ? {} : { installedVersion }) })
     }

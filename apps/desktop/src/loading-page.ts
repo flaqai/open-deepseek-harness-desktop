@@ -50,56 +50,56 @@ const recoveryFailures: Readonly<Record<string, LocalizedFailure>> = {
     en: ['Session storage migration failed', 'Legacy session storage could not be migrated safely. The source data is preserved; export diagnostics before changing session storage.'],
   },
   'profile.module-resolution': {
-    zh: ['插件或 Bundle 文件缺失', '某个插件依赖无法从当前 Profile 解析。可在插件管理中卸载对应外部插件，或回退到可用的插件快照。'],
-    en: ['Plugin or Bundle file is missing', 'A plugin dependency cannot be resolved from this Profile. Remove the affected external plugin or restore a known-good plugin snapshot.'],
+    zh: ['插件或 Bundle 文件缺失', '某个插件依赖无法从当前 Profile 解析。可在插件管理中禁用对应外部插件，或回退到可用的插件快照。'],
+    en: ['Plugin or Bundle file is missing', 'A plugin dependency cannot be resolved from this Profile. Disable the affected external plugin or restore a known-good plugin snapshot.'],
   },
   'profile.module-fallback-lock-busy': {
     zh: ['共享依赖写锁未释放', 'Profile 的共享依赖目录仍有写锁。下方会显示持锁 PID；只有系统确认该进程已死亡后，才允许清理这一处锁并重试。'],
     en: ['Shared dependency writer lock was not released', 'The Profile shared-dependency directory is still locked. The owning PID is shown below; this one lock can be removed only after the operating system confirms that process is dead.'],
   },
   'loader.dependency-unavailable': {
-    zh: ['插件依赖不可用', '插件声明的运行依赖没有加载成功。请优先卸载相关插件或恢复插件快照。'],
-    en: ['Plugin dependency unavailable', 'A runtime dependency required by a plugin did not load. Remove the affected plugin or restore a plugin snapshot first.'],
+    zh: ['插件依赖不可用', '插件声明的运行依赖没有加载成功。请优先禁用相关插件或恢复插件快照。'],
+    en: ['Plugin dependency unavailable', 'A runtime dependency required by a plugin did not load. Disable the affected plugin or restore a plugin snapshot first.'],
   },
   'loader.duplicate-entry': {
-    zh: ['插件功能与现有功能重名', '两个 Bundle 注册了相同的 Loader 入口。通常需要卸载较旧的第三方增强插件，再重新启动。'],
-    en: ['Plugin feature duplicates an existing feature', 'Two Bundles registered the same Loader entry. Usually the older third-party enhancement should be removed before restarting.'],
+    zh: ['插件功能与现有功能重名', '两个 Bundle 注册了相同的 Loader 入口。通常需要禁用较旧的第三方增强插件，再重新启动。'],
+    en: ['Plugin feature duplicates an existing feature', 'Two Bundles registered the same Loader entry. Usually the older third-party enhancement should be disabled before restarting.'],
   },
   'loader.duplicate-registration': {
-    zh: ['插件重复注册服务', '多个插件注册了同一个服务、路由或配置项。请卸载最近安装或被标记异常的插件。'],
-    en: ['Plugin registration conflict', 'Multiple plugins registered the same service, route, or setting. Remove the recently installed or flagged plugin.'],
+    zh: ['插件重复注册服务', '多个插件注册了同一个服务、路由或配置项。请禁用最近安装或被标记异常的插件。'],
+    en: ['Plugin registration conflict', 'Multiple plugins registered the same service, route, or setting. Disable the recently installed or flagged plugin.'],
   },
   'loader.unresolved-injection': {
     zh: ['插件所需服务未就绪', '插件一直在等待不存在或未启动的服务。请检查对应插件版本及其依赖。'],
     en: ['Required plugin service did not become ready', 'A plugin is waiting for a service that is missing or did not start. Check the affected plugin version and dependencies.'],
   },
   'loader.lifecycle-failed': {
-    zh: ['插件启动失败', '插件在导入或激活阶段抛出错误。可卸载被标记的插件，或恢复到上一个可用快照。'],
-    en: ['Plugin failed to start', 'A plugin failed while importing or activating. Remove the flagged plugin or restore the last known-good snapshot.'],
+    zh: ['插件启动失败', '插件在导入或激活阶段抛出错误。可禁用被标记的插件，或恢复到上一个可用快照。'],
+    en: ['Plugin failed to start', 'A plugin failed while importing or activating. Disable the flagged plugin or restore the last known-good snapshot.'],
   },
   'loader.rollback-failed': {
     zh: ['插件回滚未完成', '插件启动失败后的清理也未能完成。请不要反复重试，先导出诊断并恢复插件快照。'],
     en: ['Plugin rollback did not complete', 'Cleanup after a plugin startup failure also failed. Do not repeatedly retry; export diagnostics and restore a plugin snapshot.'],
   },
   'profile.immutable-agent-input-mutation': {
-    zh: ['插件修改了只读消息', '外部插件尝试修改新版 Harness 的只读 Agent 输入。请卸载不兼容插件并等待其适配当前版本。'],
-    en: ['Plugin modified read-only agent input', 'An external plugin tried to mutate read-only Agent input in the current Harness. Remove the incompatible plugin until it is updated.'],
+    zh: ['插件修改了只读消息', '外部插件尝试修改新版 Harness 的只读 Agent 输入。请禁用不兼容插件并等待其适配当前版本。'],
+    en: ['Plugin modified read-only agent input', 'An external plugin tried to mutate read-only Agent input in the current Harness. Disable the incompatible plugin until it is updated.'],
   },
   'profile.session-api-incompatible': {
-    zh: ['插件使用了旧版会话接口', '外部插件仍依赖已经变更的 Session API。请卸载或升级对应插件。'],
-    en: ['Plugin uses an obsolete Session API', 'An external plugin still depends on a changed Session API. Remove or update the affected plugin.'],
+    zh: ['插件使用了旧版会话接口', '外部插件仍依赖已经变更的 Session API。请禁用或升级对应插件。'],
+    en: ['Plugin uses an obsolete Session API', 'An external plugin still depends on a changed Session API. Disable or update the affected plugin.'],
   },
   'profile.host-version-incompatible': {
-    zh: ['插件与当前 Harness 版本不兼容', '插件声明的 Host 版本范围不包含当前版本。请升级、降级或卸载该插件。'],
-    en: ['Plugin is incompatible with this Harness version', 'The plugin Host range does not include this version. Update, downgrade, or remove the plugin.'],
+    zh: ['插件与当前 Harness 版本不兼容', '插件声明的 Host 版本范围不包含当前版本。请升级、降级或禁用该插件。'],
+    en: ['Plugin is incompatible with this Harness version', 'The plugin Host range does not include this version. Update, downgrade, or disable the plugin.'],
   },
   'profile.host-dependency-conflict': {
-    zh: ['插件核心依赖冲突', '插件要求了与当前 Host 不兼容的核心依赖版本。请恢复插件快照或卸载冲突插件。'],
-    en: ['Plugin host dependency conflict', 'A plugin requires a core dependency version incompatible with the current Host. Restore a snapshot or remove the conflicting plugin.'],
+    zh: ['插件核心依赖冲突', '插件要求了与当前 Host 不兼容的核心依赖版本。请恢复插件快照或禁用冲突插件。'],
+    en: ['Plugin host dependency conflict', 'A plugin requires a core dependency version incompatible with the current Host. Restore a snapshot or disable the conflicting plugin.'],
   },
   'profile.bundle-invalid': {
-    zh: ['插件 Bundle 声明无效', '插件包结构或 Bundle 配置不符合当前格式。请卸载该插件或联系插件作者。'],
-    en: ['Invalid plugin Bundle declaration', 'The plugin package structure or Bundle declaration is invalid. Remove it or contact the plugin author.'],
+    zh: ['插件 Bundle 声明无效', '插件包结构或 Bundle 配置不符合当前格式。请禁用该插件或联系插件作者。'],
+    en: ['Invalid plugin Bundle declaration', 'The plugin package structure or Bundle declaration is invalid. Disable it or contact the plugin author.'],
   },
   'profile.orphaned-bundle': {
     zh: ['发现已卸载插件的残留项', 'Profile 仍引用一个已经不存在的插件。可运行检查并修复，或打开配置文件移除残留。'],
@@ -237,7 +237,7 @@ function recoveryFailureCopy(query: URLSearchParams, copy: RecoveryCopy): Failur
   const generic: LocalizedFailure = code.startsWith('pnpm.')
     ? { zh: ['插件依赖处理失败', 'pnpm 未能完成插件依赖操作。请查看错误码和日志，再选择重试、修复或回退快照。'], en: ['Plugin dependency operation failed', 'pnpm could not complete the plugin dependency operation. Inspect the code and log before retrying, repairing, or restoring a snapshot.'] }
     : code.startsWith('loader.') || code.startsWith('profile.')
-      ? { zh: ['Profile 或插件无法启动', 'Profile 检查发现插件结构或兼容性问题。请根据相关对象选择卸载、修复或回退快照。'], en: ['Profile or plugin could not start', 'Profile checks found a plugin structure or compatibility problem. Use the affected item to decide whether to remove, repair, or restore.'] }
+      ? { zh: ['Profile 或插件无法启动', 'Profile 检查发现插件结构或兼容性问题。请根据相关对象选择禁用、修复或回退快照。'], en: ['Profile or plugin could not start', 'Profile checks found a plugin structure or compatibility problem. Use the affected item to decide whether to disable, repair, or restore.'] }
       : { zh: ['启动错误已被分类', '应用已保留具体诊断码和脱敏证据。请查看详情后选择合适的恢复方式。'], en: ['Startup error classified', 'The app retained a specific diagnostic code and redacted evidence. Review the details before choosing a recovery option.'] }
   const localized = recoveryFailures[code] ?? generic
   const [title, guidance] = chinese ? localized.zh : localized.en
@@ -550,25 +550,23 @@ export function installLoadingPage(ipcRenderer: IpcRenderer): void {
       ? copy.pluginAttention(plugin.diagnosticCode)
       : plugin.status === 'paused' ? copy.pluginPaused : copy.pluginUnverified
     status.title = `${copy.pluginSource(plugin.source)} · ${plugin.installation === 'installed' ? copy.pluginInstalled : copy.pluginMissing}${plugin.recordedDiagnosticCode === undefined ? '' : ` · ${copy.pluginRecorded}: ${plugin.recordedDiagnosticCode}`}`
-    const remove = document.createElement('button')
-    remove.className = 'plugin-remove'
-    remove.type = 'button'
-    remove.textContent = copy.uninstall
-    remove.setAttribute('aria-label', `${copy.uninstall} ${plugin.packageName}`)
-    remove.addEventListener('click', () => {
-      if (!window.confirm(copy.uninstallConfirm(plugin.packageName, plugin.status === 'attention'))) return
-      remove.disabled = true
+    const disable = document.createElement('button')
+    disable.className = 'plugin-rollback'
+    disable.type = 'button'
+    disable.disabled = !plugin.enabled
+    disable.textContent = plugin.enabled ? copy.disablePlugin : copy.pluginDisabled
+    disable.setAttribute('aria-label', `${disable.textContent} ${plugin.packageName}`)
+    disable.addEventListener('click', () => {
+      if (!window.confirm(copy.disableConfirm(plugin.packageName))) return
+      disable.disabled = true
       pluginStatus.hidden = false
-      pluginStatus.textContent = copy.uninstalling(plugin.packageName)
-      void ipcRenderer.invoke('dsh:desktop:recovery-plugins:remove', plugin.packageName).then(() => {
-        pluginsLoaded = false
-        return loadPlugins(true)
-      }).then(() => {
-        pluginStatus.textContent = copy.uninstalled(plugin.packageName)
-        pluginStatus.hidden = false
+      pluginStatus.textContent = copy.disabling(plugin.packageName)
+      void ipcRenderer.invoke('dsh:desktop:recovery-plugins:disable', plugin.packageName).then((inventory: unknown) => {
+        renderPlugins(inventory as RecoveryPluginInventory)
+        pluginStatus.textContent = copy.disabled(plugin.packageName)
       }).catch((error: unknown) => {
-        pluginStatus.textContent = `${copy.uninstallFailed}: ${error instanceof Error ? error.message : String(error)}`
-        remove.disabled = false
+        pluginStatus.textContent = `${copy.disableFailed}: ${error instanceof Error ? error.message : String(error)}`
+        disable.disabled = false
       })
     })
     const rollback = document.createElement('button')
@@ -582,7 +580,7 @@ export function installLoadingPage(ipcRenderer: IpcRenderer): void {
       const target = plugin.rollbackVersion
       if (target === undefined || !window.confirm(copy.rollbackConfirm(plugin.packageName, target))) return
       rollback.disabled = true
-      remove.disabled = true
+      disable.disabled = true
       pluginStatus.hidden = false
       pluginStatus.textContent = copy.rollingBack(plugin.packageName)
       void ipcRenderer.invoke('dsh:desktop:recovery-plugins:rollback', plugin.packageName, target).then(() => loadPlugins(true)).then(() => {
@@ -591,7 +589,7 @@ export function installLoadingPage(ipcRenderer: IpcRenderer): void {
       }).catch((error: unknown) => {
         pluginStatus.textContent = `${copy.rollbackFailed}: ${error instanceof Error ? error.message : String(error)}`
         rollback.disabled = false
-        remove.disabled = false
+        disable.disabled = !plugin.enabled
       })
     })
     const actions = document.createElement('div')
@@ -608,7 +606,7 @@ export function installLoadingPage(ipcRenderer: IpcRenderer): void {
       repair.addEventListener('click', () => {
         repair.disabled = true
         rollback.disabled = true
-        remove.disabled = true
+        disable.disabled = true
         pluginStatus.hidden = false
         pluginStatus.textContent = copy.repairSourcePreparing
         void runRecoverySourceRepair({ packageName: plugin.packageName, version: repairVersion }, {
@@ -630,12 +628,12 @@ export function installLoadingPage(ipcRenderer: IpcRenderer): void {
         }).finally(() => {
           repair.disabled = false
           rollback.disabled = plugin.rollbackVersion === undefined
-          remove.disabled = false
+          disable.disabled = !plugin.enabled
         })
       })
       actions.append(repair)
     }
-    actions.append(rollback, remove)
+    actions.append(disable, rollback)
     row.append(name, version, status, actions)
     return row
   }
@@ -770,7 +768,10 @@ export function installLoadingPage(ipcRenderer: IpcRenderer): void {
   })
   retry.addEventListener('click', () => {
     retry.disabled = true
-    void ipcRenderer.invoke('dsh:harness:retry').finally(() => { retry.disabled = false })
+    void ipcRenderer.invoke('dsh:harness:retry').catch((error: unknown) => {
+      const hint = element<HTMLElement>('#footer-hint')
+      hint.textContent = error instanceof Error ? error.message : String(error)
+    }).finally(() => { retry.disabled = false })
   })
   exitButton.addEventListener('click', () => {
     exitButton.disabled = true
@@ -817,7 +818,8 @@ interface RecoveryCopy {
   readonly repairSourceBlocked: (packages: string) => string
   readonly pluginAttention: (code?: string) => string
   readonly protectedComponents: (count: number) => string
-  readonly uninstall: string
+  readonly disablePlugin: string
+  readonly pluginDisabled: string
   readonly rollback: string
   readonly rollbackUnavailable: string
   readonly rollbackTarget: (version: string) => string
@@ -825,10 +827,10 @@ interface RecoveryCopy {
   readonly rollingBack: (name: string) => string
   readonly rolledBack: (name: string, version: string) => string
   readonly rollbackFailed: string
-  readonly uninstallConfirm: (name: string, attributed: boolean) => string
-  readonly uninstalling: (name: string) => string
-  readonly uninstalled: (name: string) => string
-  readonly uninstallFailed: string
+  readonly disableConfirm: (name: string) => string
+  readonly disabling: (name: string) => string
+  readonly disabled: (name: string) => string
+  readonly disableFailed: string
   readonly snapshotLoading: string
   readonly lastSuccessful: string
   readonly automaticSnapshot: string
@@ -877,16 +879,16 @@ const chineseCopy: RecoveryCopy = {
   repairSource: '修复安装来源', repairSourceConfirm: (name, version) => `将 ${name} 的失效本地安装来源替换为应用内置的 ${version} 版本？将保留恢复备份，不修改会话和凭据；这是版本替换，不是找回原版安装包。`,
   repairSourcePreparing: '正在准备安装来源修复…', repairSourcePrepared: '修复已准备，请重新尝试启动以验证。', repairSourceFailed: '安装来源修复失败',
   pluginAttention: code => code === 'desktop.plugin-archive-missing' ? '安装来源归档缺失' : code === 'desktop.plugin-operation-blocked' ? '安装操作被其他依赖阻断' : '需要检查',
-  protectedComponents: count => `核心组件 ${count} 项 · 已锁定保护`, uninstall: '卸载',
+  protectedComponents: count => `核心组件 ${count} 项 · 已锁定保护`, disablePlugin: '禁用', pluginDisabled: '已禁用',
   rollback: '回退至上一版本', rollbackUnavailable: '未找到可恢复的旧版本快照。可查看“回退插件快照”。',
   rollbackTarget: version => `回退至 ${version}`,
   rollbackConfirm: (name, version) => `将 ${name} 回退至历史快照记录的 ${version}？可能需要联网下载。仅更改此插件，不恢复其他插件或配置；完成后请重新尝试启动。`,
   rollingBack: name => `正在回退 ${name}…`,
   rolledBack: (name, version) => `${name} 的 ${version} 回退已准备。请重新尝试启动以应用并验证插件。`, rollbackFailed: '插件回退失败',
-  uninstallConfirm: (name, attributed) => attributed
-    ? `诊断已指向 ${name}。确认卸载？将先暂停 Harness，并为本次变更创建插件快照。`
-    : `${name} 未被本次诊断标记为异常。仍要卸载吗？将先暂停 Harness，并为本次变更创建插件快照。`,
-  uninstalling: name => `正在卸载 ${name}…`, uninstalled: name => `${name} 已卸载。你可以继续处理其他插件，或点击“继续”重新启动。`, uninstallFailed: '插件卸载失败',
+  disableConfirm: name => `禁用 ${name}？插件文件和配置会保留，重新启动后生效。`,
+  disabling: name => `正在准备禁用 ${name}…`,
+  disabled: name => `${name} 已准备禁用。可继续禁用其他插件，再点击“重新尝试启动”。`,
+  disableFailed: '插件禁用失败',
   snapshotLoading: '正在读取快照…', lastSuccessful: '最近成功启动', automaticSnapshot: '自动快照', noSnapshots: '没有可用的插件快照',
   snapshotConfirm: '将恢复所选插件快照。会话、凭据和插件配置不会改变。是否继续？', snapshotFailed: '插件快照恢复失败', snapshotRunning: '正在校验、恢复并重新启动…', snapshotNeedsNetwork: '本地缓存不完整，原状态已恢复。允许联网后可重试。', snapshotRolledBack: '所选快照未能安全启动，已自动恢复到操作前状态。',
   invalidDataHome: '请选择受支持的 DSH 配置目录，或选择一个完全空的目录来新建配置。', unreadableDataHome: '无法读取所选目录，请检查目录权限后重试。', unchangedDataHome: '当前已在使用这个配置目录，请选择其他目录。', switchDataHomeFailed: '配置目录切换失败，请重试或查看日志。',
@@ -925,16 +927,16 @@ const englishCopy: RecoveryCopy = {
   repairSource: 'Repair installation source', repairSourceConfirm: (name, version) => `Replace the missing local installation source for ${name} with bundled version ${version}? A recovery backup is retained; sessions and credentials remain unchanged. This replaces the version rather than recovering the original archive.`,
   repairSourcePreparing: 'Preparing installation-source repair…', repairSourcePrepared: 'Repair prepared. Retry startup to verify it.', repairSourceFailed: 'Installation-source repair failed',
   pluginAttention: code => code === 'desktop.plugin-archive-missing' ? 'Installation archive missing' : code === 'desktop.plugin-operation-blocked' ? 'Installation blocked by another dependency' : 'Inspection required',
-  protectedComponents: count => `${count} core components · protected`, uninstall: 'Uninstall',
+  protectedComponents: count => `${count} core components · protected`, disablePlugin: 'Disable', pluginDisabled: 'Disabled',
   rollback: 'Roll back version', rollbackUnavailable: 'No restorable previous version was found. Check Plugin snapshots.',
   rollbackTarget: version => `Restore ${version}`,
   rollbackConfirm: (name, version) => `Restore ${name} to ${version} recorded in a previous snapshot? A network download may be required. Only this plugin is changed; other plugins and settings are not restored. Retry startup afterwards.`,
   rollingBack: name => `Rolling back ${name}…`,
   rolledBack: (name, version) => `Rollback of ${name} to ${version} is prepared. Retry startup to apply and verify the plugin.`, rollbackFailed: 'Plugin rollback failed',
-  uninstallConfirm: (name, attributed) => attributed
-    ? `Diagnostics identified ${name}. Uninstall it? Harness will pause first and a plugin snapshot will protect this change.`
-    : `${name} was not identified by this diagnostic. Uninstall it anyway? Harness will pause first and a plugin snapshot will protect this change.`,
-  uninstalling: name => `Uninstalling ${name}…`, uninstalled: name => `${name} was removed. Continue with other plugins, or choose Continue to restart.`, uninstallFailed: 'Plugin uninstall failed',
+  disableConfirm: name => `Disable ${name}? Its files and settings will be retained. The change takes effect on restart.`,
+  disabling: name => `Preparing to disable ${name}…`,
+  disabled: name => `${name} is staged for disablement. You can disable other plugins, then retry startup.`,
+  disableFailed: 'Plugin disablement failed',
   snapshotLoading: 'Loading snapshots…', lastSuccessful: 'Last successful startup', automaticSnapshot: 'Automatic snapshot', noSnapshots: 'No plugin snapshots are available',
   snapshotConfirm: 'Restore the selected plugin snapshot? Sessions, credentials, and plugin configuration will not change.', snapshotFailed: 'Plugin snapshot restore failed', snapshotRunning: 'Verifying, restoring, and restarting…', snapshotNeedsNetwork: 'The local cache is incomplete and the prior state was restored. Allow network access to retry.', snapshotRolledBack: 'The selected snapshot did not start safely, so the pre-restore state was restored.',
   invalidDataHome: 'Choose a supported DSH data directory, or a completely empty folder for a new configuration.', unreadableDataHome: 'The selected directory cannot be read. Check its permissions and try again.', unchangedDataHome: 'This configuration directory is already active. Choose a different directory.', switchDataHomeFailed: 'Could not switch the configuration directory. Retry or inspect the log.',
@@ -956,12 +958,12 @@ const englishCopy: RecoveryCopy = {
 function localizeRecoveryWorkspace(copy: RecoveryCopy): void {
   const text: Record<string, [string, string]> = {
     '#home-title': ['选择修复方式', 'Choose a recovery option'], '#home-subtitle': ['四种方式相互独立，无需按顺序操作。', 'These options are independent and can be used in any order.'],
-    '#card-plugins-title': ['管理插件', 'Manage plugins'], '#card-plugins-description': ['卸载最近安装或异常的外部插件。', 'Remove recently installed or unhealthy external plugins.'], '#card-plugins-action': ['打开插件管理 →', 'Open plugin manager →'],
+    '#card-plugins-title': ['管理插件', 'Manage plugins'], '#card-plugins-description': ['禁用最近安装或异常的外部插件。', 'Disable recently installed or unhealthy external plugins.'], '#card-plugins-action': ['打开插件管理 →', 'Open plugin manager →'],
     '#card-snapshots-title': ['回退插件快照', 'Roll back plugin snapshot'], '#card-snapshots-description': ['恢复到之前保存的插件状态。', 'Restore a previously saved plugin state.'], '#card-snapshots-action': ['查看快照 →', 'View snapshots →'],
     '#card-directory-title': ['切换配置目录', 'Switch data directory'], '#card-directory-description': ['使用其他配置，或在空目录重新开始。', 'Use another configuration or begin again in an empty folder.'], '#card-directory-action': ['选择目录 →', 'Choose directory →'],
     '#card-diagnostics-title': ['导出诊断', 'Export diagnostics'], '#card-diagnostics-description': ['保存脱敏日志，便于进一步排查。', 'Save a redacted report for further troubleshooting.'], '#card-diagnostics-action': ['导出诊断 →', 'Export diagnostics →'],
     '#tab-plugins': ['插件管理', 'Plugin manager'], '#tab-snapshots': ['回退插件快照', 'Plugin snapshots'], '#tab-directory': ['切换配置目录', 'Data directory'], '#tab-diagnostics': ['导出诊断', 'Diagnostics'],
-    '#plugins-title': ['检查已安装的插件', 'Check installed plugins'], '#plugins-description': ['核心组件已保护，会话和凭据不受影响。', 'Core components are protected. Sessions and credentials are not affected.'], '#plugin-column-name': ['插件', 'Plugin'], '#plugin-column-version': ['版本', 'Version'], '#plugin-column-status': ['状态', 'Status'], '#plugin-empty': ['没有可卸载的外部插件。', 'No removable external plugins are installed.'],
+    '#plugins-title': ['检查已安装的插件', 'Check installed plugins'], '#plugins-description': ['核心组件已保护，会话和凭据不受影响。', 'Core components are protected. Sessions and credentials are not affected.'], '#plugin-column-name': ['插件', 'Plugin'], '#plugin-column-version': ['版本', 'Version'], '#plugin-column-status': ['状态', 'Status'], '#plugin-empty': ['没有已安装的外部插件。', 'No external plugins are installed.'],
     '#snapshot-title': ['回退插件快照', 'Roll back plugin snapshot'], '#snapshot-description': ['仅恢复插件依赖、版本、顺序和构建许可，不会改变会话、凭据和插件配置。', 'Only plugin dependencies, versions, order and build permissions are restored.'], '#snapshot-restore': ['恢复快照', 'Restore snapshot'],
     '#directory-title': ['切换配置目录', 'Switch data directory'], '#directory-description': ['选择另一套已有配置，或选择空文件夹创建新配置。', 'Choose another existing configuration, or select an empty folder to create a new one.'], '#switch-data-home': ['选择目录', 'Choose directory'],
     '#diagnostics-title': ['导出诊断', 'Export diagnostics'], '#diagnostics-description': ['导出脱敏的启动与插件摘要，或打开本机日志目录进一步检查。', 'Export a redacted startup and plugin summary, or open the local log folder for deeper inspection.'], '#export-diagnostics': ['导出报告', 'Export report'], '#open-logs': ['打开日志目录', 'Open log folder'], '#reset-process-recovery': ['重置后台进程记录', 'Reset background process record'],
