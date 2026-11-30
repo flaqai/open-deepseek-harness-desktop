@@ -23,6 +23,7 @@ const requiredPackages = [
   '@deepseek-ai/dsh-subprocess',
   '@deepseek-ai/cordis',
   '@deepseek-ai/dsh-http-proxy',
+  '@deepseek-ai/dsh-official-bundles',
 ]
 const asarEntries = new Set(listPackage(asarPath).map(entry => entry.replaceAll('\\', '/')))
 const runtimeLock = '/scripts/primary-runtime-lock.json'
