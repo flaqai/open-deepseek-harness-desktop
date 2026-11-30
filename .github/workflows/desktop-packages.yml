@@ -83,6 +83,9 @@ jobs:
           apps/desktop/tests/prebuilt-profile.spec.ts
           apps/desktop/tests/prebuilt-profile-windows-paths.spec.ts
 
+      - name: Verify preinstalled capability deployment
+        run: pnpm exec vitest run apps/desktop/tests/preinstalled-capability-deploy.spec.ts
+
       - name: Verify desktop runtime file selection
         run: >-
           node --test
