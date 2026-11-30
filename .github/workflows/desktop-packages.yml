@@ -91,6 +91,7 @@ jobs:
           node --test
           apps/desktop/scripts/runtime-file-policy.test.mjs
           apps/desktop/scripts/workspace-runtime-packaging.test.mjs
+          apps/desktop/scripts/official-office-runtime.test.mjs
           apps/desktop/scripts/desktop-packaging-workflow.test.mjs
           apps/desktop/scripts/download-windows-upgrade-baseline.test.mjs
           apps/desktop/scripts/report-package-sizes.test.mjs
