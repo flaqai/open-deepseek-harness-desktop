@@ -1,16 +1,17 @@
 /** Exercise pnpm production deployment of the optional-bundle -> provider closure. */
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
+import { lstatSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, symlinkSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { expect, it } from 'vitest'
+import { removeExtraneousWorkspaceLinks } from '../scripts/runtime-file-policy.mjs'
 
 const repository = resolve(import.meta.dirname, '../../..')
 const require = createRequire(resolve(repository, 'apps/desktop/package.json'))
 const pnpm = resolve(dirname(require.resolve('pnpm')), 'bin/pnpm.mjs')
 
-it('keeps hidden bundle dependencies resolvable from the deployed Harness anchor without dev dependencies', () => {
+it('keeps hidden bundle dependencies resolvable from the deployed Harness anchor without dev dependencies', async () => {
   const temporary = mkdtempSync(join(tmpdir(), '桌面 offline closure '))
   const workspace = join(temporary, 'source')
   const deployed = join(temporary, 'production')
@@ -37,7 +38,7 @@ it('keeps hidden bundle dependencies resolvable from the deployed Harness anchor
     writeFileSync(join(workspace, 'pnpm-workspace.yaml'), 'packages:\n  - packages/*\nlinkWorkspacePackages: true\npreferWorkspacePackages: true\nsupportedArchitectures:\n  os: [darwin, win32, linux]\n  cpu: [arm64, x64]\n  libc: [glibc, musl]\n')
     const bundles = ['browser-use-bundle', 'computer-use-native-bundle']
     pkg('@deepseek-ai/dsh', version, { dependencies: Object.fromEntries(bundles.map(name => ['@deepseek-ai/dsh-' + name, 'workspace:*'])), devDependencies: { 'fixture-dev-only': 'workspace:*' } })
-    pkg('fixture-dev-only')
+    const devOnly = pkg('fixture-dev-only')
     for (const name of bundles) {
       const manifest = JSON.parse(readFileSync(resolve(repository, `packages/experimental/${name}/package.json`), 'utf8')) as {
         name: string
@@ -70,6 +71,13 @@ it('keeps hidden bundle dependencies resolvable from the deployed Harness anchor
     const options = { cwd: workspace, timeout: 60_000, stdio: 'pipe' as const }
     execFileSync(process.execPath, [pnpm, 'install', '--offline', '--ignore-scripts', ...common], options)
     execFileSync(process.execPath, [pnpm, '--filter', '@deepseek-ai/dsh', 'deploy', '--prod', '--legacy', ...common, deployed], options)
+    const nodeModules = join(deployed, 'node_modules')
+    // Legacy deploy can retain workspace links on some runners. Apply the same
+    // production cleanup as the native runtime packagers before inspecting it.
+    const devLink = join(nodeModules, 'fixture-dev-only')
+    if (lstatSync(devLink, { throwIfNoEntry: false }) === undefined) symlinkSync(devOnly, devLink, 'junction')
+    const productionNames = [...names.keys()].filter(name => name !== 'fixture-dev-only')
+    expect(await removeExtraneousWorkspaceLinks(nodeModules, [...names.keys()], productionNames)).toBeGreaterThan(0)
     const deployedRequire = createRequire(join(deployed, 'package.json'))
     for (const [name, sourceDirectory] of names) {
       if (name === '@deepseek-ai/dsh' || name === 'fixture-dev-only') continue
