@@ -10,9 +10,9 @@
 
 > [!IMPORTANT]
 >
-> **[v0.2.2-rc.5이 출시되었습니다](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.2.2-rc.5).** 공식 DeepSeek Harness `dsh-v0.2.2-rc.5`을 통합하고 세션 요약 및 종료 시 저장 수정을 포함합니다. 커뮤니티 버전은 작업 공간 목록 복구, 공식 인용 기능 연결, 오른쪽 클릭 메뉴와 브라우저·컴퓨터 조작 기능 사전 설치를 제공합니다. **DeepSeek 4.1-1017(DeepSeek-V4.1-Flash, 1017 업데이트)을 지원합니다.**
+> **[v0.2.3-alpha.3 출시](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.2.3-alpha.3)** · [CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/odsh-v0.2.3-alpha.3) · [SHA256SUMS](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.3/SHA256SUMS)
 >
-> 버전 이름에는 `rc`가 포함되어 있지만 GitHub에서는 일반 Release로 게시되었습니다. 업그레이드 전에 중요한 설정과 대화를 백업하고, 문제를 보고할 때 관련 로그나 진단 보고서를 첨부해 주세요.
+> [DeepSeek Harness `dsh-v0.2.3-alpha.3`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.3) · DeepSeek 4.1-1017(DeepSeek-V4.1-Flash, 1017 업데이트)을 지원합니다.
 
 Open DeepSeek Harness Desktop는 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)를 기반으로 하는 독립적인 커뮤니티 배포판입니다. 설치 프로그램에 Node.js, pnpm, Harness 런타임이 포함되어 모델 설정, 코딩 세션, 실행 기록, 플러그인과 Skill, 외부 코딩 도구 및 IM 봇을 별도 개발 환경 없이 사용할 수 있습니다.
 
@@ -20,13 +20,11 @@ Open DeepSeek Harness Desktop는 [DeepSeek Harness](https://github.com/deepseek-
 >
 > 이 저장소는 DeepSeek의 공식 제품이 아닙니다. 현재 프리뷰 단계이므로 데이터 형식, 플러그인 호환 정책, 설치 방식이 계속 변경될 수 있습니다.
 
-## 0.2.2-rc.5의 새로운 기능
+## 0.2.3-alpha.3의 새로운 기능
 
-- 공식 rc.3부터 rc.5까지 통합하며 모델의 콘텐츠 거부 처리와 LiveShare 터널 Worker 시작 문제를 수정했습니다.
-- 자동 검색은 실제 모델 경로를 따르고 명시적 선택을 우선합니다. 별도로 과금되는 Search/Fetch API는 기본적으로 꺼져 있으며 직접 활성화해야 합니다. 사용자 지정 설정은 유지합니다.
-- 제거된 내보내기 항목을 참조할 때 호환성 검사가 중단되는 문제를 수정하며, 비호환이 확인된 플러그인만 격리합니다.
-- 진단 정보는 민감한 내용을 제거한 뒤 제한된 네이티브 클립보드 작업으로 복사하며, 복사 실패와 내보내기 실패를 구분합니다.
-- 사전 설치 플러그인 업데이트：`dshmarket` 1.78.0 · `dsh-pocket` 2.13.2 · `dsh-mermaid` 0.5.2 · `dsh-context` 0.87.0
+- 진단 모드에서 각 플러그인의 파일과 설정을 유지한 채 개별적으로 비활성화할 수 있습니다.
+- 오프라인 Office 미리보기에는 내장 Python이 유지됩니다. 사용자 프리셋의 기존 `office_*` 도구 이름을 업데이트하세요.
+- 관리 대상으로 확인된 기본 플러그인은 데스크톱 앱과 함께 업데이트됩니다. `dshmarket` 1.85.1 · `dsh-better-sidebar` 0.32.1 · `dsh-context` 0.89.0
 
 ## 현재 주요 기능
 
@@ -194,7 +192,7 @@ Cordis Context, Service, Symbol은 버전 번호뿐 아니라 물리 모듈의 �
 
 ## 다운로드 및 설치
 
-[GitHub Releases](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.2.2-rc.5)에서 운영체제에 맞는 파일을 다운로드하세요.
+[GitHub Releases](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.2.3-alpha.3)에서 운영체제에 맞는 파일을 다운로드하세요.
 
 | 운영체제 | 아키텍처 | 패키지 |
 | --- | --- | --- |

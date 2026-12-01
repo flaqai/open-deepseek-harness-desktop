@@ -10,9 +10,9 @@ Idiomas: [简体中文](../../README.md) · [English](README.en.md) · [日本�
 
 > [!IMPORTANT]
 >
-> **[v0.2.2-rc.5 ya está disponible](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.2.2-rc.5).** Esta versión integra DeepSeek Harness oficial `dsh-v0.2.2-rc.5` y las correcciones de resúmenes de sesión y guardado al cerrar. La edición comunitaria añade recuperación de la lista de espacios de trabajo, integración con las citas oficiales, menús contextuales y capacidades preinstaladas de navegador y control del ordenador. **Compatible con DeepSeek 4.1-1017 (DeepSeek-V4.1-Flash, actualización 1017).**
+> **[v0.2.3-alpha.3 ya está disponible](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.2.3-alpha.3)** · [CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/odsh-v0.2.3-alpha.3) · [SHA256SUMS](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.3/SHA256SUMS)
 >
-> Aunque el nombre contiene `rc`, se publica como una versión normal en GitHub. Haz una copia de seguridad de las conversaciones y la configuración importante antes de actualizar y adjunta registros o informes de diagnóstico al comunicar problemas.
+> [DeepSeek Harness `dsh-v0.2.3-alpha.3`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.3) · Compatible con DeepSeek 4.1-1017 (DeepSeek-V4.1-Flash, actualización 1017).
 
 Open DeepSeek Harness Desktop es una distribución independiente y mantenida por la comunidad de [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Los instaladores incluyen Node.js, pnpm y el runtime de Harness, de modo que puedes configurar modelos, ejecutar sesiones de programación, inspeccionar la ejecución, administrar plugins y Skills, y conectar herramientas externas o bots IM sin preparar un entorno de desarrollo.
 
@@ -20,13 +20,11 @@ Open DeepSeek Harness Desktop es una distribución independiente y mantenida por
 >
 > Este repositorio no es un producto oficial de DeepSeek. Sigue en fase preliminar y pueden evolucionar el formato de datos, las políticas de compatibilidad y la instalación.
 
-## Novedades de 0.2.2-rc.5
+## Novedades de 0.2.3-alpha.3
 
-- Integra las versiones oficiales rc.3 a rc.5, incluido el manejo del rechazo de contenido del modelo y la corrección del inicio del Worker del túnel LiveShare.
-- La búsqueda automática sigue la ruta real del modelo y prioriza las elecciones explícitas. Las API Search/Fetch, con facturación independiente, siguen desactivadas por defecto, requieren activación explícita y conservan la configuración personalizada.
-- Corrige el fallo de la comprobación de compatibilidad ante exportaciones eliminadas; solo se aíslan plugins cuya incompatibilidad está confirmada.
-- El diagnóstico copia información depurada mediante una operación restringida del portapapeles nativo y distingue los errores de copia de los de exportación.
-- Plugins preinstalados actualizados: `dshmarket` 1.78.0 · `dsh-pocket` 2.13.2 · `dsh-mermaid` 0.5.2 · `dsh-context` 0.87.0
+- El diagnóstico puede desactivar plugins individuales y conservar sus archivos y ajustes.
+- La vista previa de Office sin conexión conserva Python integrado. Actualiza los nombres antiguos de herramientas `office_*` en tus preajustes.
+- Los plugins preinstalados reconocidos se actualizan con la aplicación. `dshmarket` 1.85.1 · `dsh-better-sidebar` 0.32.1 · `dsh-context` 0.89.0
 
 ## Funciones principales actuales
 
@@ -194,7 +192,7 @@ Admite sistema, claro, oscuro y ocho temas de producto, ocho ilustraciones inclu
 
 ## Descargar e instalar
 
-Descarga el archivo apropiado desde [GitHub Releases](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.2.2-rc.5).
+Descarga el archivo apropiado desde [GitHub Releases](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.2.3-alpha.3).
 
 | Sistema | Arquitectura | Paquete |
 | --- | --- | --- |

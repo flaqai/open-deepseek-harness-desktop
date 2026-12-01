@@ -12,9 +12,9 @@
 
 > [!IMPORTANT]
 >
-> **[v0.2.2-rc.5 已发布，欢迎下载体验](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.2.2-rc.5)。** 本版本以官方 [DeepSeek Harness `dsh-v0.2.2-rc.5`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.2-rc.5) 为核心，**支持 DeepSeek 4.1-1017（DeepSeek-V4.1-Flash，1017 更新）**，模型选择器会为匹配的官方 Flash 模型显示 `1017` 标记。
+> **[v0.2.3-alpha.3 已发布](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.2.3-alpha.3)** · [CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/odsh-v0.2.3-alpha.3) · [SHA256SUMS](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.3/SHA256SUMS)
 >
-> 虽然版本名包含 `rc`，社区构建已在 GitHub 上按正式 Release 发布。升级前仍建议备份重要配置，并将遇到的问题连同日志或诊断报告反馈给我们。
+> [DeepSeek Harness `dsh-v0.2.3-alpha.3`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.3) · 支持 DeepSeek 4.1-1017（DeepSeek-V4.1-Flash，1017 更新）。
 
 <p align="center">
   <a href="https://github.com/flaqai/open-deepseek-harness-desktop/releases"><img src="https://img.shields.io/github/downloads/flaqai/open-deepseek-harness-desktop/total.svg?style=flat" alt="下载量"></a>
@@ -30,13 +30,11 @@ Open DeepSeek Harness Desktop 是由社区独立维护的 [DeepSeek Harness](htt
 >
 > 本仓库并非 DeepSeek 官方产品，而是基于 DeepSeek Harness 的社区开源项目。项目仍处于预览阶段，本地数据结构、插件兼容策略和安装方式可能继续演进。
 
-## 0.2.2-rc.5 本版新增
+## 0.2.3-alpha.3 本版新增
 
-- 同步官方 rc.3～rc.5，包含模型内容拒绝处理与 LiveShare 隧道 Worker 启动修正。
-- 自动搜索按实际模型路由选择提供方，显式选择优先；独立计费的 Search／Fetch API 默认关闭，需主动启用，保留自定义配置。
-- 修复插件引用已移除导出入口时兼容检查崩溃的问题，仅隔离已确认不兼容的插件。
-- 诊断页使用受控原生剪贴板复制脱敏信息，明确区分复制与导出失败。
-- 预装插件更新：`dshmarket` 1.78.0 · `dsh-pocket` 2.13.2 · `dsh-mermaid` 0.5.2 · `dsh-context` 0.87.0
+- 诊断模式可单独禁用插件，并保留其安装文件和配置。
+- 离线 Office 预览保留内置 Python。自定义预设中的旧 `office_*` 工具名需要更新。
+- 已识别的预装插件随桌面升级。 `dshmarket` 1.85.1 · `dsh-better-sidebar` 0.32.1 · `dsh-context` 0.89.0
 
 ## 当前功能亮点
 
@@ -353,23 +351,23 @@ Codex 与 Claude Code 不再随安装包捆绑，以减小下载体积并避免�
   </tr>
 </table>
 
-## 同步 DeepSeek Harness 0.2.2-rc.5
+## 同步 DeepSeek Harness 0.2.3-alpha.3
 
-当前社区 Release 以官方 [`dsh-v0.2.2-rc.5`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.2-rc.5) 为核心基线，支持 DeepSeek 4.1-1017，并同步会话摘要与关闭保存修复；社区补充工作区列表故障恢复、官方引用对接、右键菜单和预装浏览器／桌面操作能力。Search/Fetch API 默认关闭，按需启用；社区桌面继续提供独立数据目录、NAS 三级权限、工作运行时、候选插件事务、诊断恢复、预置插件和 GitHub/CNB 更新渠道。升级前请备份重要会话、工作区和配置；旧版客户端不保证能读取新版写入的会话数据。
+当前社区 Release 以官方 [`dsh-v0.2.3-alpha.3`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.3) 为核心基线。升级前可从旧版导出重要会话并备份工作区。
 
 ## 下载安装
 
-请只从本项目的 [`v0.2.2-rc.5` Release](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.2.2-rc.5) 页面下载安装包：
+请只从本项目的 [`v0.2.3-alpha.3` Release](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.2.3-alpha.3) 页面下载安装包：
 
 | 平台      | 架构                     | 发行包                                | 状态  |
 | ------- | ---------------------- | ---------------------------------- | --- |
-| macOS   | Apple Silicon（`arm64`） | [`DeepSeek-Harness-macos-arm64.dmg`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.2-rc.5/DeepSeek-Harness-macos-arm64.dmg) / [`.zip`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.2-rc.5/DeepSeek-Harness-macos-arm64.zip) | 已提供 |
-| macOS   | Intel（`x64`）           | [`DeepSeek-Harness-macos-x64.dmg`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.2-rc.5/DeepSeek-Harness-macos-x64.dmg) / [`.zip`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.2-rc.5/DeepSeek-Harness-macos-x64.zip) | 已提供 |
-| Windows | `x64`                  | [`DeepSeek-Harness-windows-x64.exe`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.2-rc.5/DeepSeek-Harness-windows-x64.exe) / [`.zip`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.2-rc.5/DeepSeek-Harness-windows-x64.zip) | 已提供 |
-| Linux   | Debian / Ubuntu（`x64`） | [`DeepSeek-Harness-linux-x64.deb`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.2-rc.5/DeepSeek-Harness-linux-x64.deb) | 已提供 |
-| Linux   | Fedora / RHEL（`x64`）   | [`DeepSeek-Harness-linux-x64.rpm`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.2-rc.5/DeepSeek-Harness-linux-x64.rpm) | 已提供 |
+| macOS   | Apple Silicon（`arm64`） | [`DeepSeek-Harness-macos-arm64.dmg`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.3/DeepSeek-Harness-macos-arm64.dmg) / [`.zip`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.3/DeepSeek-Harness-macos-arm64.zip) | 已提供 |
+| macOS   | Intel（`x64`）           | [`DeepSeek-Harness-macos-x64.dmg`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.3/DeepSeek-Harness-macos-x64.dmg) / [`.zip`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.3/DeepSeek-Harness-macos-x64.zip) | 已提供 |
+| Windows | `x64`                  | [`DeepSeek-Harness-windows-x64.exe`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.3/DeepSeek-Harness-windows-x64.exe) / [`.zip`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.3/DeepSeek-Harness-windows-x64.zip) | 已提供 |
+| Linux   | Debian / Ubuntu（`x64`） | [`DeepSeek-Harness-linux-x64.deb`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.3/DeepSeek-Harness-linux-x64.deb) | 已提供 |
+| Linux   | Fedora / RHEL（`x64`）   | [`DeepSeek-Harness-linux-x64.rpm`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.3/DeepSeek-Harness-linux-x64.rpm) | 已提供 |
 
-Release 同时提供 [`SHA256SUMS`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.2-rc.5/SHA256SUMS)。安装前建议校验下载文件；只有实际出现在本项目 Releases 页面中的文件才属于公开发行产物。
+Release 同时提供 [`SHA256SUMS`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.3/SHA256SUMS)。安装前建议校验下载文件；只有实际出现在本项目 Releases 页面中的文件才属于公开发行产物。
 
 ### macOS
 
