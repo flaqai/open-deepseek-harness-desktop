@@ -27,10 +27,14 @@ test('desktop installers embed Python and retain the target Office engine in the
   assert.equal(cli.dependencies['@deepseek-ai/dsh-experimental-ptc-runtime-python'], undefined,
     'PTC must not enter the default CLI production closure')
   const desktopMain = await read('apps/desktop/src/main.ts')
-  assert.match(desktopMain, /ensureWorkspacePtcPlugin\(context\.home, ptcVersion/u)
-  assert.match(desktopMain, /kind: 'add', packageSpecs: \[packageSpec\]/u)
+  assert.doesNotMatch(desktopMain, /ensureWorkspacePtcPlugin/u)
+  assert.match(desktopMain, /operation: 'workspace-runtime-ptc-remove'/u)
+  assert.match(desktopMain, /removeManagedWorkspacePtcBlock\(desktopMutations\.mutationHome\)/u)
 
-  assert.doesNotMatch(await read('apps/desktop-host/src/index.ts'), /primary-runtime|desktopOffice/u)
+  const desktopHost = await read('apps/desktop-host/src/index.ts')
+  assert.match(desktopHost, /process\.env\.DSH_PRIMARY_RUNTIME = process\.argv\[4\]/u)
+  assert.doesNotMatch(desktopHost, /desktopOffice/u)
+  assert.match(await read('packages/bundle/web-app/cordis.patch.yml'), /disabled: .*DSH_DESKTOP_APPLICATION_VERSION/u)
 
   const [unixRuntime, windowsRuntime, optionalRuntime] = await Promise.all([
     read('apps/desktop/scripts/prepare-unix-runtime.mjs'),

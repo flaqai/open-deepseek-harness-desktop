@@ -64,6 +64,17 @@ describe('workspace runtime manifest', () => {
     expect(workspaceRuntimeTarget('win32', 'arm64')).toBeUndefined()
   })
 
+  it('accepts the native glibc engine for Linux and rejects it for macOS', () => {
+    const value = manifest()
+    const linux = value.artifacts['linux-x64']!
+    linux.office.enginePackage = '@deepseek-ai/libreoffice-kit-linux-x64-glibc'
+    linux.office.engineVersion = '0.2.4'
+    linux.office.fileName = 'libreoffice-kit-linux-x64-glibc-0.2.4.tgz'
+    expect(parseWorkspaceRuntimeManifest(value).artifacts['linux-x64'].office).toEqual(linux.office)
+    value.artifacts['darwin-x64']!.office = linux.office
+    expect(() => parseWorkspaceRuntimeManifest(value)).toThrow('darwin-x64 Office artifact')
+  })
+
   it('continues to parse the previous signed catalog generation', () => {
     const value = manifest()
     value.schema = 'dsh/desktop-workspace-runtimes/v1'

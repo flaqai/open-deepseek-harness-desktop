@@ -83,11 +83,15 @@ jobs:
           apps/desktop/tests/prebuilt-profile.spec.ts
           apps/desktop/tests/prebuilt-profile-windows-paths.spec.ts
 
+      - name: Verify preinstalled capability deployment
+        run: pnpm exec vitest run apps/desktop/tests/preinstalled-capability-deploy.spec.ts
+
       - name: Verify desktop runtime file selection
         run: >-
           node --test
           apps/desktop/scripts/runtime-file-policy.test.mjs
           apps/desktop/scripts/workspace-runtime-packaging.test.mjs
+          apps/desktop/scripts/official-office-runtime.test.mjs
           apps/desktop/scripts/desktop-packaging-workflow.test.mjs
           apps/desktop/scripts/download-windows-upgrade-baseline.test.mjs
           apps/desktop/scripts/report-package-sizes.test.mjs

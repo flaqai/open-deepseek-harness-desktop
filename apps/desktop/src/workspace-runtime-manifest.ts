@@ -54,7 +54,7 @@ const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/u
 const DIGEST = /^[a-f0-9]{64}$/u
 const FILE_NAME = /^DeepSeek-Harness-workspace-runtime-(?:win32-x64|darwin-arm64|darwin-x64|linux-x64)\.tar\.gz$/u
 const OFFICE_FILE_NAME = /^DeepSeek-Harness-office-runtime-(?:win32-x64|darwin-arm64|darwin-x64|linux-x64)\.tar\.gz$/u
-const NPM_FILE_NAME = /^libreoffice-kit-(?:win32-x64|darwin-arm64|darwin-x64|wasm)-\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\.tgz$/u
+const NPM_FILE_NAME = /^libreoffice-kit-(?:win32-x64|darwin-arm64|darwin-x64|linux-x64-glibc|wasm)-\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\.tgz$/u
 const INTEGRITY = /^sha512-[A-Za-z0-9+/]+={0,2}$/u
 
 function record(value: unknown, label: string): Record<string, unknown> {
@@ -110,10 +110,10 @@ function officeArtifact(
   schema: WorkspaceRuntimeManifest['schema'],
 ): WorkspaceRuntimeOfficeArtifact {
   const source = record(value, `workspace-runtime ${target} Office artifact`)
-  const expectedPackage = target.startsWith('linux-')
-    ? '@deepseek-ai/libreoffice-kit-wasm'
-    : `@deepseek-ai/libreoffice-kit-${target}`
-  if (source.enginePackage !== expectedPackage
+  const expectedPackage = `@deepseek-ai/libreoffice-kit-${target === 'linux-x64' ? 'linux-x64-glibc' : target}`
+  // Keep accepting the Linux engine used by earlier signed catalogs.
+  const legacyLinuxEngine = target === 'linux-x64' && source.enginePackage === '@deepseek-ai/libreoffice-kit-wasm'
+  if ((source.enginePackage !== expectedPackage && !legacyLinuxEngine)
     || !Number.isSafeInteger(source.size) || (source.size as number) <= 0 || (source.size as number) > 2 * 1024 * 1024 * 1024) {
     throw new TypeError(`desktop: workspace-runtime manifest has invalid ${target} Office artifact`)
   }

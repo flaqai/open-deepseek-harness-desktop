@@ -565,11 +565,8 @@ export class OptionalRuntimeManager {
       version?: string
       optionalDependencies?: Record<string, string>
     }
-    const native = `@deepseek-ai/libreoffice-kit-${this.#options.platform}-${this.#options.arch}`
-    const enginePackage = Object.hasOwn(kit.optionalDependencies ?? {}, native)
-      ? native : '@deepseek-ai/libreoffice-kit-wasm'
-    if (kit.version !== artifact.engineVersion || enginePackage !== artifact.enginePackage
-      || kit.optionalDependencies?.[enginePackage] !== kit.version) {
+    const enginePackage = artifact.enginePackage
+    if (kit.version !== artifact.engineVersion || kit.optionalDependencies?.[enginePackage] !== kit.version) {
       throw new Error(`desktop: bundled Office engine identity does not match ${artifact.enginePackage}@${artifact.engineVersion}`)
     }
     const engineRoot = join(nodeModules, ...enginePackage.split('/'))
