@@ -42,6 +42,7 @@ Promotion requires a named product role, documented public behavior and limitati
 | [`tool-session-query`](tool-session-query/README.md) | Workspace-authorized model session search, trace, and event reads | — |
 | [`session-search`](session-search/README.md) | Optional experimental global session search tools | — |
 | [`deepseek-chat-import`](deepseek-chat-import/README.md) | Optional upload of DeepSeek website chat exports as Sessions in a chosen Workspace | `ctx.deepseekChatImport` |
+| [`session-auto-resume`](session-auto-resume/README.md) | Optional resumption of the Sessions a Host restart interrupted, with a Web recovery card | `ctx.sessionAutoResume` |
 | [`ralph-bundle`](ralph-bundle/README.md) | Optional repeated delegation with an isolated workflow engine | — |
 | [`terminal-bundle`](terminal-bundle/README.md) | Optional global persistent terminal tools | — |
 | [`badge-skill-bundle`](badge-skill-bundle/README.md) | Optional powered-by-dsh badge skill | — |
@@ -98,7 +99,12 @@ Promotion requires a named product role, documented public behavior and limitati
 | [`inspector-profile`](inspector-profile/README.md) | Optional Web bundle for Session log and Chat node inspection | — |
 | [`im`](im/README.md) | IM message admission, hosted sessions, the shared default session, and `im_*` tools | `ctx.im` |
 | [`im-session-commands`](im-session-commands/README.md) | IM chat slash commands | — |
-| [`im-bundle`](im-bundle/README.md) | Explicitly installed Feishu/Lark IM automation layer | — |
+| [`im-telegram-store`](im-telegram-store/README.md) | Durable Telegram IM sessions | — |
+| [`im-connector`](im-connector/README.md) | IM bots created at run time: platform registration, bot secrets, adapters and admission rules | `ctx.imConnector` |
+| [`im-connector-lark`](im-connector-lark/README.md) | Feishu/Lark platform of the IM connector: QR-code app registration and readiness checks | — |
+| [`im-connector-qq`](im-connector-qq/README.md) | QQ platform of the IM connector: QR-code bot binding and credential checks | — |
+| [`client-ui-im-connector`](client-ui-im-connector/README.md) | IM bot page of the IM bundle: QR-code or credential creation, access and dispatcher editing, readiness checks | `ctx.imConnectorController` |
+| [`im-bundle`](im-bundle/README.md) | Explicitly installed Feishu/Lark and QQ IM automation layer with run-time bots | — |
 | [`tool-worktree`](tool-worktree/README.md) | Optional bundle and model tool for creating and entering worktrees | `ctx.tools` |
 | [`webworker-packer`](webworker-packer/README.md) | Builds the gzip-compressed VFS image consumed by the browser worker preview | library and CLI — no ctx key |
 | [`webworker-runtime`](webworker-runtime/README.md) | Runs the harness plugin tree inside a dedicated browser worker | library and worker entry — no ctx key |

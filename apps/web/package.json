@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-web-frontend",
   "description": "Web application entry: vite build over the @deepseek-ai/dsh-client-web shell library; dist/ served by apps/cli's dsh web",
-  "version": "0.2.3-alpha.3",
+  "version": "0.2.3-alpha.4",
   "publishConfig": {
     "access": "public"
   },
@@ -33,7 +33,6 @@
   "devDependencies": {
     "@deepseek-ai/dsh-brand": "workspace:*",
     "zod": "4.6.6",
-    "@tanstack/react-virtual": "3.14.10",
     "@deepseek-ai/cordis": "workspace:~",
     "@deepseek-ai/cordis-plugin-group": "workspace:~",
     "@deepseek-ai/dsh-client-modules": "workspace:*",
@@ -56,7 +55,6 @@
     "@deepseek-ai/dsh-util-values": "workspace:*",
     "@types/node": "^22.20.1",
     "@types/ws": "8.18.1",
-    "@vitejs/plugin-react": "^4.7.0",
     "http-server": "^14.1.1",
     "fflate": "^0.8.2",
     "playwright": "^1.49.0",
@@ -78,7 +76,9 @@
     "@deepseek-ai/dsh-experimental-cot-translation-bundle": "workspace:*",
     "@deepseek-ai/dsh-experimental-worktree": "workspace:*",
     "@deepseek-ai/dsh-experimental-plugin-market-bundle": "workspace:*",
-    "@deepseek-ai/dsh-experimental-forge-bundle": "workspace:*"
+    "@deepseek-ai/dsh-experimental-forge-bundle": "workspace:*",
+    "@deepseek-ai/dsh-session-store": "workspace:*",
+    "@deepseek-ai/dsh-agent-loop-testkit": "workspace:*"
   },
   "dependencies": {
     "@deepseek-ai/dsh-message-quotes": "workspace:*"

@@ -21,10 +21,16 @@
       "path": "../../core/session"
     },
     {
+      "path": "../../core/session-store"
+    },
+    {
       "path": "../../llm/deepseek-llm-api-extensions"
     },
     {
       "path": "../../settings/settings"
+    },
+    {
+      "path": "../../util/launch-environment"
     }
   ]
 }

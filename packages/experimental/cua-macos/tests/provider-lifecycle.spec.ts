@@ -19,7 +19,8 @@ import * as StorageDomain from '@deepseek-ai/dsh-storage-domain'
 import Hmr from '@deepseek-ai/dsh-hmr'
 import { mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '@deepseek-ai/dsh-agent-loop-testkit'
 import ComputerUseRegistry from '@deepseek-ai/dsh-computer-use'
-import { COMMON_GUIDANCE } from '@deepseek-ai/dsh-cua/guidance'
+import { COMMON_GUIDANCE, PLATFORM_INPUT_NOTES } from '@deepseek-ai/dsh-cua/guidance'
+import * as Cua from '@deepseek-ai/dsh-cua'
 import { CuaConfig, installCua } from '@deepseek-ai/dsh-cua'
 import { createConfigProjector } from '@deepseek-ai/dsh-app-boot/src/config-schema/projector.ts'
 import LocalAttachmentStore from '@deepseek-ai/dsh-attachment-local'
@@ -89,7 +90,9 @@ vi.mock('@deepseek-ai/dsh-cua/native-client', async importOriginal => ({
 }))
 
 const config = {
-  permissionPollIntervalMs: 1000, recentActivityWindowMs: 60_000, requireSystemInputApproval: true,
+  permissionPollIntervalMs: 1000, recentActivityWindowMs: 60_000,
+  inputGap: NativeProvider.Config({}).inputGap,
+  blockSystemInput: false, requireSystemInputApproval: true,
   agentPreset: false,
   standaloneRunCode: CuaConfig({}).standaloneRunCode,
   helperPath: resolve('fixture-helper'), sourceSigning: 'ad-hoc', buildTimeoutMs: 300_000, timeoutMs: 10_000, connectTimeoutMs: 5000, screenshotTimeoutMs: 5000, axTimeoutMs: 3000, maxRequestBytes: 1024, maxResponseBytes: 4096, maxClipboardBytes: 8192, pasteReadTimeoutMs: 1000, maxAppMatches: 20,
@@ -104,6 +107,27 @@ it('keeps the activity lookback macOS-owned and validates integer milliseconds',
   expect(CuaConfig({})).not.toHaveProperty('recentActivityWindowMs')
   for (const recentActivityWindowMs of [0, -1, 0.5, 2 ** 31]) {
     expect(() => NativeProvider.Config({ recentActivityWindowMs })).toThrow()
+  }
+})
+
+it('resolves input gap overrides independently for each macOS action', () => {
+  const defaults = {
+    show: { quietForMs: 500, maxWaitMs: 2000, events: 'keyboard' },
+    activate: { quietForMs: 1000, maxWaitMs: 4000, events: 'keyboard' },
+    useSystemInput: { quietForMs: 500, maxWaitMs: 1000, events: 'all' },
+  }
+  expect(NativeProvider.Config({}).inputGap).toEqual(defaults)
+  for (const action of ['show', 'activate', 'useSystemInput'] as const) {
+    for (const override of [{ quietForMs: 123 }, { maxWaitMs: 321 }, { events: action === 'useSystemInput' ? 'keyboard' : 'all' }]) {
+      expect(NativeProvider.Config({ inputGap: { [action]: override } }).inputGap)
+        .toEqual({ ...defaults, [action]: { ...defaults[action], ...override } })
+    }
+    for (const key of ['quietForMs', 'maxWaitMs']) {
+      for (const invalid of [0, -1, 0.5, 2 ** 31]) {
+        expect(() => NativeProvider.Config({ inputGap: { [action]: { [key]: invalid } } })).toThrow()
+      }
+    }
+    expect(() => NativeProvider.Config({ inputGap: { [action]: { events: 'mouse' } } })).toThrow()
   }
 })
 
@@ -233,7 +257,7 @@ async function selectApplication(f: Awaited<ReturnType<typeof setup>>) {
   await f.ctx.plugin(UserQuestions)
   f.ctx.on('user-questions/request', async () => ({ answers: [{ id: 'cua-app-access', selected: ['Allow for this session'] }] }))
   native.request.mockResolvedValueOnce({ appHandle: 'app-one', name: 'Fixture', running: true,
-    authorization: { id: 'a'.repeat(64), name: 'Fixture', executablePath: '/fixture/app', persistable: false } })
+    authorization: { id: 'a'.repeat(64), name: 'Fixture', executablePath: '/fixture/app' } })
   // Under a PTC root the model reaches `cua` from a program.
   const selected = f.ptc === undefined
     ? await f.execute('getApp', { selector: 'Fixture' })
@@ -281,6 +305,35 @@ it('delivers window activity at the next accepted step and clears it at turn end
   native.request.mockClear()
   expect(await step()).toMatchObject({ messages: [] })
   expect(native.request).not.toHaveBeenCalled()
+})
+
+it.each([
+  { method: 'activate', caught: false }, { method: 'activate', caught: true }, { method: 'pressKey', caught: false },
+])('reports a busy input refusal only through PTC ($method, caught: $caught)', async ({ method, caught }) => {
+  const f = await setup(undefined, PTC_MODES[0], { requireSystemInputApproval: false })
+  await selectApplication(f)
+  const message = method === 'activate' ? 'Recent keyboard activity on this Mac. activate was not performed.'
+    : 'Recent user input on this Mac. pressKey was not performed.'
+  const sent: string[] = []
+  native.request.mockImplementation(async (op) => {
+    sent.push(op)
+    if (op === method) throw new NativeError('USER_ACTIVE', message)
+    return { dispatched: true }
+  })
+  const show = "await tools.cua({ method: 'show', params: { appHandle: 'app-one' } });"
+  const params = { appHandle: 'app-one', ...method === 'pressKey' && { key: 'w', useSystemInput: true } }
+  const operation = `await tools.cua(${JSON.stringify({ method, params })});`
+  const handleRefusal = `try { ${operation} } catch (e) { if (!e.message.includes(${JSON.stringify(message)})) throw e }`
+  const program = show + (caught ? handleRefusal : operation) + show
+  const result = await executeProgram(f, 'run_code', program, 'Show a window, activate it and show it again')
+  expect(result.isError).toBe(!caught)
+  if (result.isError) expect(result.error.message).toContain(message)
+  expect(sent).toEqual(caught ? ['show', method, 'show'] : ['show', method])
+  const step = await f.ctx.waterfall('agent/pre-step', {
+    agent: f.handle.agent, messages: [], turn: 1, step: 2, modelSelection: { provider: 'test', model: 'test' },
+    signal: new AbortController().signal,
+  }, async () => ({ kind: 'enter' as const, messages: [] }))
+  expect(step).toMatchObject({ messages: [] })
 })
 
 it('accepts directional input on the Agent connection outside a turn', async () => {
@@ -334,7 +387,7 @@ it.each(['Allow for this session', 'Deny'])('obtains %s before a stopped applica
   f.ctx.on('user-questions/request', async () => { asked.resolve(); return answer.promise })
   native.request.mockImplementation(async (method: string) => method === 'getApp'
     ? { appHandle: 'pending-app', name: 'Fixture', running: false, authorization: {
-      id: 'a'.repeat(64), name: 'Fixture', executablePath: '/fixture/app', persistable: false,
+      id: 'a'.repeat(64), name: 'Fixture', executablePath: '/fixture/app',
     } }
     : { appHandle: 'pending-app', name: 'Fixture', running: true })
   const pending = f.execute('getApp', { selector: 'Fixture' })
@@ -353,7 +406,7 @@ it('rejects a launch result that changes the approved handle', async () => {
   await f.ctx.plugin(UserQuestions)
   f.ctx.on('user-questions/request', async () => ({ answers: [{ id: 'cua-app-access', selected: ['Allow for this session'] }] }))
   native.request.mockResolvedValueOnce({ appHandle: 'pending-app', name: 'Fixture', running: false, authorization: {
-    id: 'a'.repeat(64), name: 'Fixture', executablePath: '/fixture/app', persistable: false,
+    id: 'a'.repeat(64), name: 'Fixture', executablePath: '/fixture/app',
   } }).mockResolvedValueOnce({ appHandle: 'another-app', name: 'Fixture', running: true })
   const result = await f.execute('getApp', { selector: 'Fixture' })
   expect(result.isError).toBe(true)
@@ -1039,7 +1092,8 @@ it('rejects an unsupported native host before starting preparation', async () =>
 })
 
 
-async function permissionProfile(allowedApps: Array<{ id: string; name: string; executablePath?: string }> = []) {
+async function permissionProfile(allowedApps: Array<{ id: string; name: string; executablePath?: string }> = [],
+  homeProviderConfig?: Record<string, unknown> | string, profileBlocked?: boolean) {
   const f = await setup()
   await f.provider.dispose()
   const home = await mkdtemp(join(tmpdir(), 'cua-grant-profile-')), dir = join(home, 'profile')
@@ -1050,7 +1104,17 @@ async function permissionProfile(allowedApps: Array<{ id: string; name: string; 
   await writeFile(join(home, 'package.json'), '{"name":"test-installation"}\n')
   await writeFile(join(bundle, 'package.json'), JSON.stringify({ name: 'permission-fixture-bundle', version: '1.0.0',
     dsh: { bundle: { patch: 'cordis.patch.yml' } } }))
-  await writeFile(join(bundle, 'cordis.patch.yml'), JSON.stringify([{ insert: [{ id: 'cua', name: 'cordis:cua', config: { ...config, allowedApps } }] }]))
+  const { blockSystemInput: _optIn, ...profileConfig } = config
+  await writeFile(join(bundle, 'cordis.patch.yml'), JSON.stringify([{ insert: [
+    { id: 'ui-cua', name: 'cordis:ui-cua' },
+    { id: 'cua', name: 'cordis:cua', inject: ['cuaInputPreference'], config: { ...profileConfig, allowedApps } },
+  ] }]))
+  if (homeProviderConfig) await writeFile(join(home, 'cordis.patch.yml'), typeof homeProviderConfig === 'string'
+    ? `- id: cua\n  config: !!js ${JSON.stringify(homeProviderConfig)}\n`
+    : JSON.stringify([{ id: 'cua', config: homeProviderConfig }]))
+  if (profileBlocked !== undefined) await writeFile(join(dir, 'cordis.patch.yml'), JSON.stringify([
+    { id: 'ui-cua', config: { blockSystemInput: profileBlocked } },
+  ]))
   await writeFile(join(dir, 'cordis.yml'), '[]\n')
   const profile: ProfileContext = { name: 'test', startedBundles: ['permission-fixture-bundle'], dir,
     patchPath: join(dir, 'cordis.patch.yml'), installAnchor: join(home, 'package.json'), cwd: home, home,
@@ -1060,6 +1124,7 @@ async function permissionProfile(allowedApps: Array<{ id: string; name: string; 
   f.ctx.provide('appReady', { onReady: (listener: () => void) => { listener(); return () => {} } })
   await f.ctx.plugin(Loader)
   f.ctx.loader.builtins.cua = NativeProvider
+  f.ctx.loader.builtins['ui-cua'] = Cua
   await f.ctx.plugin(ConfigEditor)
   await f.ctx.plugin(Storage)
   await f.ctx.plugin(StorageJson, { root: join(home, 'storages') })
@@ -1076,6 +1141,82 @@ async function permissionProfile(allowedApps: Array<{ id: string; name: string; 
   return { ...f, profile }
 }
 
+it('changes the active profile input policy for an existing agent before any approval or native input', async () => {
+  const f = await permissionProfile()
+  expect(f.ctx.cuaAccess.systemInputConfiguration()).toEqual({ blocked: true, writable: true })
+  const interfaceText = async () => {
+    const view = await f.ctx.systemPrompt.assemble({ scope: f.handle.agent })
+    return JSON.stringify([view.sections, f.ctx.tools.get('cua', f.handle.agent)!.parameters])
+  }
+  expect(await interfaceText()).not.toContain('useSystemInput')
+  expect((await f.execute('getCapabilities')).value).toMatchObject({ systemInput: false })
+  await selectApplication(f)
+  const ask = vi.spyOn(f.ctx.userQuestions, 'ask')
+  native.request.mockClear()
+  for (const useSystemInput of [true, false]) {
+    const result = await f.execute('pressKey', { appHandle: 'app-one', key: 'Tab', modifiers: [], useSystemInput })
+    expect(result.isError).toBe(true)
+    expect(JSON.stringify(result.content)).toContain('useSystemInput')
+  }
+  expect(ask).not.toHaveBeenCalled()
+  expect(native.request).not.toHaveBeenCalled()
+  expect((await f.execute('pressKey', { appHandle: 'app-one', key: 'Tab', modifiers: [] })).isError).toBe(false)
+  await f.ctx.cuaAccess.setSystemInputBlocked(false)
+  expect(await interfaceText()).toContain('useSystemInput')
+  expect((await f.execute('getCapabilities')).value).toMatchObject({ systemInput: true })
+  expect(await readFile(f.profile.patchPath, 'utf8')).toContain('blockSystemInput: false')
+  await f.ctx.cuaAccess.setSystemInputBlocked(true)
+  expect(await interfaceText()).not.toContain('useSystemInput')
+})
+
+it('serves permission queries while a switch change drains the previous tool connection', async () => {
+  const f = await permissionProfile()
+  expect((await f.execute('getCapabilities')).value).toMatchObject({ systemInput: false })
+  const closing = Promise.withResolvers<undefined>(), release = Promise.withResolvers<undefined>()
+  onTestFinished(() => { release.resolve(undefined) })
+  native.dispose.mockImplementationOnce(() => { closing.resolve(undefined); return release.promise })
+  const saved = f.ctx.settings.update('ui-cua', { blockSystemInput: false })
+  try {
+    await closing.promise
+    expect(f.ctx.cuaAccess.systemInputConfiguration()).toEqual({ blocked: false, writable: true })
+    expect(await f.ctx.cuaAccess.systemStatus()).toMatchObject({ platform: 'darwin', accessibility: true })
+    expect(await f.ctx.cuaAccess.applications()).toMatchObject({ allowedApps: [] })
+    expect(await f.ctx.cuaAccess.applicationIcons()).toEqual({})
+  } finally {
+    release.resolve(undefined)
+    await saved
+  }
+  await vi.waitFor(() => { expect(JSON.stringify(f.ctx.tools.get('cua', f.handle.agent)?.parameters)).toContain('useSystemInput') })
+  expect((await f.execute('getCapabilities')).value).toMatchObject({ systemInput: true })
+})
+
+it('saves the switch in the profile while a home patch configures native signing', async () => {
+  const f = await permissionProfile([], { agentPreset: false, sourceSigning: 'ad-hoc', helperPath: config.helperPath })
+  const homePatch = join(f.profile.home, 'cordis.patch.yml')
+  const initialHome = await readFile(homePatch, 'utf8')
+  for (const blocked of [false, true]) {
+    expect(f.ctx.cuaAccess.systemInputConfiguration()).toEqual({ blocked: !blocked, writable: true })
+    await f.ctx.settings.update('ui-cua', { blockSystemInput: blocked })
+    expect((await f.execute('getCapabilities')).value).toMatchObject({ systemInput: !blocked })
+    const saved = await readFile(f.profile.patchPath, 'utf8')
+    expect(saved).toContain('id: ui-cua')
+    expect(saved).not.toContain('sourceSigning')
+    expect(await readFile(homePatch, 'utf8')).toBe(initialHome)
+  }
+})
+
+it.each([
+  { blocked: true, expression: true }, { blocked: false, expression: true }, { blocked: true, expression: false },
+])('keeps the home policy ahead of the opposite profile preference ($blocked, expression=$expression)', async ({ blocked, expression }) => {
+  const provider = { agentPreset: false, blockSystemInput: blocked, helperPath: config.helperPath }
+  const f = await permissionProfile([], expression ? `(${JSON.stringify(provider)})` : provider, !blocked)
+  expect(f.ctx.cuaAccess.systemInputConfiguration()).toEqual({ blocked, writable: false })
+  const before = await readFile(f.profile.patchPath, 'utf8')
+  await expect(f.ctx.cuaAccess.setSystemInputBlocked(!blocked)).rejects.toThrow('no editable provider entry')
+  expect(await readFile(f.profile.patchPath, 'utf8')).toBe(before)
+  expect((await f.execute('getCapabilities')).value).toMatchObject({ systemInput: !blocked })
+})
+
 it('stores revocation without entering the HMR configuration queue', async () => {
   const grant = { id: 'a'.repeat(64), name: 'Fixture', executablePath: '/fixture/app' }
   const f = await permissionProfile([grant])
@@ -1091,12 +1232,12 @@ it('stores revocation without entering the HMR configuration queue', async () =>
   await blocked
 })
 
-it.each([true, false])('stores persistable application consent separately from configuration (path present: %s)', async (hasPath) => {
+it.each([true, false])('stores application consent separately from configuration (path present: %s)', async (hasPath) => {
   const f = await permissionProfile(), { profile } = f
   expect(f.ctx.settings.describe().find(row => row.ns === 'cua')).toBeUndefined()
   await f.ctx.plugin(UserQuestions)
   f.ctx.on('user-questions/request', async () => ({ answers: [{ id: 'cua-app-access', selected: ['Always allow'] }] }))
-  const authorization = { id: 'a'.repeat(64), name: 'Fixture', ...(hasPath ? { executablePath: '/fixture/app' } : {}), persistable: true }
+  const authorization = { id: 'a'.repeat(64), name: 'Fixture', ...(hasPath ? { executablePath: '/fixture/app' } : {}) }
   native.request.mockResolvedValue({ appHandle: 'signed-app', running: true, name: 'Fixture', authorization })
   expect((await f.execute('getApp', { selector: 'Fixture' })).isError).toBe(false)
   expect(await readFile(profile.patchPath, 'utf8')).not.toContain(authorization.id)
@@ -1113,6 +1254,24 @@ it.each([true, false])('stores persistable application consent separately from c
 
 })
 
+it.each(['Allow for this session', 'Always allow'])('applies the legacy helper session limit to %s even with a saved grant', async (choice) => {
+  const grant = { id: 'a'.repeat(64), name: 'Fixture' }
+  const f = await permissionProfile([grant])
+  await f.ctx.plugin(UserQuestions)
+  const offered = vi.fn()
+  f.ctx.on('user-questions/request', async ({ questions }) => {
+    offered(questions[0]!.options)
+    return { answers: [{ id: 'cua-app-access', selected: [choice] }] }
+  })
+  native.request.mockResolvedValue({ appHandle: 'old-app', name: 'Fixture', running: true,
+    authorization: { ...grant, persistable: false } })
+  const result = await f.execute('getApp', { selector: 'Fixture' })
+  expect(offered).toHaveBeenCalledWith([{ label: 'Allow for this session' }, { label: 'Deny' }])
+  if (choice === 'Always allow') expect(result.error?.info).toMatchObject({ code: 'APP_ACCESS_DENIED' })
+  else expect(result.isError).toBe(false)
+  expect((await f.ctx.cuaAccess.applications()).allowedApps).toEqual([grant])
+})
+
 it('rejects an application handle before any helper or consent has been acquired', async () => {
   const f = await setup()
   const result = await f.execute('getState', { appHandle: 'unselected-app' })
@@ -1123,12 +1282,17 @@ it('rejects an application handle before any helper or consent has been acquired
   expect(native.request).not.toHaveBeenCalled()
 })
 
-it.each([true, false])('uses configured grants without requesting a human answer (path present: %s)', async (hasPath) => {
+it.each([
+  { path: '/fixture/app', fields: {} },
+  { path: undefined, fields: {} },
+  { path: '/fixture/app', fields: { persistable: true } },
+])('uses configured grants without requesting a human answer for %j', async ({ path, fields }) => {
   const f = await setup()
   await f.provider.dispose()
-  const grant = { id: 'a'.repeat(64), name: 'Fixture', ...(hasPath ? { executablePath: '/fixture/app' } : {}) }
+  const grant = { id: 'a'.repeat(64), name: 'Fixture', ...(path ? { executablePath: path } : {}) }
   await f.ctx.plugin(NativeProvider, { ...config, allowedApps: [grant] })
-  native.request.mockResolvedValueOnce({ appHandle: 'saved-app', name: 'Fixture', running: true, authorization: { ...grant, persistable: true } })
+  const authorization = { ...grant, ...fields }
+  native.request.mockResolvedValueOnce({ appHandle: 'saved-app', name: 'Fixture', running: true, authorization })
   expect((await f.execute('getApp', { selector: 'Fixture' })).isError).toBe(false)
   native.request.mockResolvedValue({ dispatched: true })
   expect((await f.execute('activate', { appHandle: 'saved-app' })).isError).toBe(false)
@@ -1169,7 +1333,7 @@ it('routes permission actions through the macOS provider with the Client languag
   await f.ctx.cuaAccess.requestPermission('accessibility', 'zh')
   expect(native.request).toHaveBeenLastCalledWith('requestPermission', {
     permission: 'accessibility', pollIntervalMs: 1000,
-    instruction: '将 {application} 拖入上方列表以允许辅助功能', backLabel: '返回', finderLabel: '在 Finder 中显示',
+    instruction: '将 {application} 拖入系统设置中的列表以允许辅助功能', backLabel: '返回', finderLabel: '在 Finder 中显示',
     unavailableMessage: '找不到此应用。请重新启用“自动电脑操作”插件后重试',
     settingsMessage: '请手动打开系统设置 > 隐私与安全性 > 辅助功能',
   }, expect.any(AbortSignal))
@@ -1202,7 +1366,7 @@ async function hoverFixture(requireApproval = true) {
   })
   const select = async (agent = f.handle.agent) => {
     native.request.mockResolvedValueOnce({ appHandle: 'app-one', name: 'Fixture', running: true,
-      authorization: { id: 'a'.repeat(64), name: 'Fixture', persistable: false } })
+      authorization: { id: 'a'.repeat(64), name: 'Fixture' } })
     expect((await call(agent, 'getApp', { selector: 'Fixture' })).isError).toBe(false)
   }
   await select()
@@ -1397,8 +1561,8 @@ it.each([true, false])('uses the declared systemInput capability for a non-macOS
   await f.ctx.plugin({ name: 'fixture-window-provider', inject: NativeProvider.inject, apply(ctx: Context) {
     installCua(ctx, CuaConfig(config), {
       helperPath: config.helperPath,
-      createChannel: (owner, nativeConfig) => native.connect(owner, nativeConfig, config.recentActivityWindowMs),
-      getGuidance: () => COMMON_GUIDANCE,
+      createChannel: (owner, nativeConfig) => native.connect(owner, nativeConfig, config),
+      getGuidance: () => COMMON_GUIDANCE.replace(PLATFORM_INPUT_NOTES, ''),
       permissionParameters: () => ({}),
       capabilities: { platform: 'fixture', methods: ['getApp', 'getCapabilities', 'mouseMove'], systemInput,
         appLevelAccessibility: true, keyboard: ['app'], coordinateSpace: 'screenshot-pixels', browser: false },

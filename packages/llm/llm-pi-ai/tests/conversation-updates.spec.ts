@@ -190,6 +190,7 @@ describe('serialized conversation updates', () => {
   })
 
   it.each([
+    { provider: 'deepseek', modelId: 'deepseek-flash', field: 'messages', role: 'system' },
     { provider: 'moonshotai', modelId: 'kimi-k3', field: 'messages', role: 'system' },
     { provider: 'openai', modelId: 'gpt-5.4', field: 'input', role: 'developer' },
   ])('preserves update placement through $provider', async ({ provider, modelId, field, role }) => {
@@ -206,6 +207,25 @@ describe('serialized conversation updates', () => {
       expect.objectContaining({ role, content: 'updated\n\nrule' }),
       expect.objectContaining({ role: 'user' }),
     ])
+  })
+
+  it('keeps optional Groq tool parameters optional on the wire', async () => {
+    const parameters = { type: 'object', properties: { filter: { type: 'string' } } }
+    const { requests } = await send('groq', 'openai/gpt-oss-120b', {
+      messages: [user('search')], tools: [{ ...added, parameters }],
+    })
+    expect(requests[0]).toHaveProperty('tools.0.function.parameters', parameters)
+    expect(requests[0]).not.toHaveProperty('tools.0.function.strict')
+  })
+
+  it('sends a late system message as a reminder on DeepSeek V4 Pro', async () => {
+    const { requests } = await send('deepseek', 'deepseek-v4-pro', {
+      messages: [system('initial'), user('first'), system('updated')],
+    })
+    expect(requests[0]).toMatchObject({ messages: [
+      { role: 'system', content: 'initial' }, { role: 'user', content: [{ type: 'text', text: 'first' }] },
+      { role: 'user', content: '<system-reminder>\nupdated\n</system-reminder>' },
+    ] })
   })
 
   it('keeps system reminders in history and current tools on unsupported routes', async () => {
@@ -250,23 +270,28 @@ describe('historical tool availability on the wire', () => {
     })
   })
 
-  it('loads Codex tool additions through tool-search output', async () => {
+  it('declares Codex tools and their additions as additional-tools input items', async () => {
     // Codex extracts an account id from the token before contacting the mock server.
     const payload = Buffer.from(JSON.stringify({ 'https://api.openai.com/auth': { chatgpt_account_id: 'fixture-account' } })).toString('base64url')
     const token = `e30.${payload}.fixture`
     const update = addition()
-    const { requests } = await send('openai-codex', 'gpt-5.5', {
+    const { requests } = await send('openai-codex', 'gpt-5.6-sol', {
       messages: [user('first'), update], tools: [baseline, added],
       toolHistory: { tools: [baseline], updates: [{ messageId: update.id, additions: [added] }] },
     }, token)
     expect(requests).toHaveLength(1)
+    expect(requests[0]).not.toHaveProperty('tools')
     expect(requests[0]).toMatchObject({
-      tools: [{ type: 'function', name: 'read' }],
       input: [
+        { type: 'additional_tools', role: 'developer', tools: [{ type: 'function', name: 'read' }] },
         { role: 'user', content: [{ type: 'input_text', text: 'first' }] },
-        { type: 'tool_search_call', execution: 'client', arguments: { query: 'search', limit: 1 } },
-        { type: 'tool_search_output', execution: 'client', tools: [
-          { type: 'function', name: 'search', description: added.description, parameters: added.parameters, defer_loading: true },
+        {
+          role: 'developer',
+          content: 'This is an incremental tools update. Previously declared tools remain available unless explicitly marked unavailable.'
+            + ' A tool declared again here is available again, and its latest definition replaces the earlier one.',
+        },
+        { type: 'additional_tools', role: 'developer', tools: [
+          { type: 'function', name: 'search', description: added.description, parameters: added.parameters },
         ] },
         { role: 'developer', content: 'Instruction one.\n\nInstruction two.' },
       ],
@@ -293,15 +318,16 @@ describe('historical tool availability on the wire', () => {
   it('rebuilds the Responses baseline after its immediate tool is removed', async () => {
     const update = addition()
     const remove = createDeveloperMessage({ source: { kind: 'tool-registry' }, content: [{ type: 'tool-removal', toolName: 'read' }] })
-    const { requests } = await send('openai', 'gpt-5.4', {
+    const { requests } = await send('openai', 'gpt-5.6-sol', {
       messages: [user('first'), update, remove], tools: [added],
       toolHistory: { tools: [baseline], updates: [
         { messageId: update.id, additions: [added] }, { messageId: remove.id, additions: [] },
       ] },
     })
     expect(requests).toHaveLength(1)
-    expect(requests[0]).toHaveProperty('tools', [expect.objectContaining({ name: 'search' })])
+    expect(requests[0]).not.toHaveProperty('tools')
     expect(requests[0]).toHaveProperty('input', [
+      { type: 'additional_tools', role: 'developer', tools: [expect.objectContaining({ name: 'search' })] },
       { role: 'user', content: [{ type: 'input_text', text: 'first' }] },
       { role: 'developer', content: 'Instruction one.\n\nInstruction two.' },
     ])

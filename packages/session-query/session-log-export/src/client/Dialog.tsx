@@ -1,4 +1,5 @@
 /** Root overlay showing one Session export at a time in initiation order. */
+import { useCallback, type ChangeEvent } from 'react'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
@@ -26,6 +27,70 @@ export type SessionLogDownloadDialogProps =
   & PropsLocale<typeof NS>
   & InjectFace<SessionLogDownloadDialogInjected>
 
+/** The selected export confirmation and status, bound to the initiating session. */
+function DownloadDialog({ sessionId, title, description, entry, dismiss, confirm, setIncludeCustomInstructions, setRemember, t }: {
+  readonly sessionId: SessionId
+  readonly title: string
+  readonly description: string
+  readonly entry: NonNullable<SessionLogDownloadState['bySession'][string]>
+  readonly dismiss: SessionLogDownloadDialogInjected['dismiss']
+  readonly confirm: SessionLogDownloadDialogInjected['confirm']
+  readonly setIncludeCustomInstructions: SessionLogDownloadDialogInjected['setIncludeCustomInstructions']
+  readonly setRemember: SessionLogDownloadDialogInjected['setRemember']
+  readonly t: SessionLogDownloadDialogProps['t']
+}) {
+  const close = useCallback((): void => { dismiss(sessionId) }, [dismiss, sessionId])
+  const submit = useCallback((): void => { void confirm(sessionId) }, [confirm, sessionId])
+  const toggleInstructions = useCallback((event: ChangeEvent<HTMLInputElement>): void => {
+    setIncludeCustomInstructions(sessionId, event.currentTarget.checked)
+  }, [sessionId, setIncludeCustomInstructions])
+  const toggleRemember = useCallback((event: ChangeEvent<HTMLInputElement>): void => {
+    setRemember(sessionId, event.currentTarget.checked)
+  }, [sessionId, setRemember])
+  const { status } = entry
+  return (
+    <Modal
+      open
+      onClose={close}
+      title={title}
+      description={`${t('dialog.session', { sessionId })} ${description}`}
+      closeLabel={t('dialog.close')}
+      footer={status === 'confirming'
+        ? (
+          <>
+            <Button variant="outline" onClick={close}>{t('dialog.cancel')}</Button>
+            <Button variant="primary" onClick={submit}>{t('dialog.export')}</Button>
+          </>
+        )
+        : <Button variant="primary" onClick={close}>{t('dialog.close')}</Button>}
+    >
+      {status === 'confirming' && (
+        <div>
+          <label>
+            <input
+              type="checkbox"
+              checked={entry.includeCustomInstructions === true}
+              onChange={toggleInstructions}
+            />
+            {t('dialog.includeCustomInstructions')}
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={entry.remember === true}
+              onChange={toggleRemember}
+            />
+            {t('dialog.rememberChoice')}
+          </label>
+          {entry.includeCustomInstructions === true && entry.remember === true && (
+            <p role="alert">{t('dialog.includeRememberWarning')}</p>
+          )}
+        </div>
+      )}
+    </Modal>
+  )
+}
+
 /**
  * Show the earliest open export independently of the displayed conversation.
  * @param props - root runtime, bound controller state, dismissal, and localized copy.
@@ -52,44 +117,9 @@ export function SessionLogDownloadDialog({
 
   if (!allowed) return null
   return (
-    <Modal
-      open
-      onClose={() => { dismiss(sessionId) }}
-      title={title}
-      description={`${t('dialog.session', { sessionId })} ${description}`}
-      closeLabel={t('dialog.close')}
-      footer={status === 'confirming'
-        ? (
-          <>
-            <Button variant="outline" onClick={() => { dismiss(sessionId) }}>{t('dialog.cancel')}</Button>
-            <Button variant="primary" onClick={() => { void confirm(sessionId) }}>{t('dialog.export')}</Button>
-          </>
-        )
-        : <Button variant="primary" onClick={() => { dismiss(sessionId) }}>{t('dialog.close')}</Button>}
-    >
-      {status === 'confirming' && (
-        <div>
-          <label>
-            <input
-              type="checkbox"
-              checked={entry.includeCustomInstructions === true}
-              onChange={(event) => { setIncludeCustomInstructions(sessionId, event.currentTarget.checked) }}
-            />
-            {t('dialog.includeCustomInstructions')}
-          </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={entry.remember === true}
-              onChange={(event) => { setRemember(sessionId, event.currentTarget.checked) }}
-            />
-            {t('dialog.rememberChoice')}
-          </label>
-          {entry.includeCustomInstructions === true && entry.remember === true && (
-            <p role="alert">{t('dialog.includeRememberWarning')}</p>
-          )}
-        </div>
-      )}
-    </Modal>
+    <DownloadDialog
+      sessionId={sessionId} title={title} description={description} entry={entry} dismiss={dismiss}
+      confirm={confirm} setIncludeCustomInstructions={setIncludeCustomInstructions} setRemember={setRemember} t={t}
+    />
   )
 }

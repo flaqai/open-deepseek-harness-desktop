@@ -39,6 +39,7 @@ import type {} from '@deepseek-ai/dsh-agent-preset-registry'
 import { TypertRemoteService, Remote } from '@deepseek-ai/dsh-typert-protocol'
 // Typert-generated ./typert and ./remote artifacts import Zod at runtime.
 import type {} from 'zod'
+import type { PluginLocalizedMeta } from '@deepseek-ai/dsh-package-manifest'
 import type {
   AgentPresetPluginGroup,
   PluginEntryId,
@@ -109,15 +110,19 @@ type LoaderPluginInventory = Pick<
  * manager. The diagnostic gateway below remains the owner of retained repair,
  * quarantine, and dependency-health projections.
  * @param ctx - Active Host context that owns the Loader and optional preset roster.
+ * @param metaOf - Metadata reader for installed plugins.
  * @returns the current Loader entries plus available preset and management metadata.
  */
-export async function readPluginInventory(ctx: Context): Promise<LoaderPluginInventory> {
+export async function readPluginInventory(
+  ctx: Context,
+  metaOf: (specifier: string, parentURL: string) => PluginLocalizedMeta | undefined =
+    (specifier, parentURL) => ctx.get('pluginPackages')?.metaOf(specifier, parentURL),
+): Promise<LoaderPluginInventory> {
   const entries: PluginInventoryEntry[] = []
-  const packages = ctx.get('pluginPackages')
   for (const entry of ctx.loader.entries()) {
     if (entry.options.group) continue
     const base = entry.parent.tree.ctx.baseUrl
-    const meta = base === undefined ? undefined : packages?.metaOf(entry.options.name, base)
+    const meta = base === undefined ? undefined : metaOf(entry.options.name, base)
     const fiber = entry.fiber
     const fiberPhase = fiber === undefined ? null : FIBER_PHASE[fiber.state]
     let diagnostic: string | undefined
@@ -140,7 +145,7 @@ export async function readPluginInventory(ctx: Context): Promise<LoaderPluginInv
     composition => ({
       ...composition,
       rows: composition.rows.map(({ fiberState, ...row }) => {
-        const meta = ctx.baseUrl === undefined ? undefined : packages?.metaOf(row.moduleName, ctx.baseUrl)
+        const meta = ctx.baseUrl === undefined ? undefined : metaOf(row.moduleName, ctx.baseUrl)
         return {
           ...row,
           fiberPhase: fiberState === undefined ? null : FIBER_PHASE[fiberState],
@@ -267,20 +272,20 @@ const REPAIR_REPORT_PREFIX = 'dsh: profile dependency health '
 
 const EXPERIMENTAL_CAPABILITY_RECIPES = {
   'browser-use-playwright-visible': {
-    packageSpec: '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp@0.2.3-alpha.3',
-    dependencies: ['@deepseek-ai/dsh-browser-use@0.2.3-alpha.3'],
+    packageSpec: '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp@0.2.3-alpha.4',
+    dependencies: ['@deepseek-ai/dsh-browser-use@0.2.3-alpha.4'],
   },
   'browser-use-devtools-visible': {
-    packageSpec: '@deepseek-ai/dsh-experimental-browser-use-chrome-devtools-mcp@0.2.3-alpha.3',
-    dependencies: ['@deepseek-ai/dsh-browser-use@0.2.3-alpha.3'],
+    packageSpec: '@deepseek-ai/dsh-experimental-browser-use-chrome-devtools-mcp@0.2.3-alpha.4',
+    dependencies: ['@deepseek-ai/dsh-browser-use@0.2.3-alpha.4'],
   },
   'computer-use-native': {
-    packageSpec: '@deepseek-ai/dsh-experimental-computer-use-cua-driver-native@0.2.3-alpha.3',
-    dependencies: ['@deepseek-ai/dsh-computer-use@0.2.3-alpha.3'],
+    packageSpec: '@deepseek-ai/dsh-experimental-computer-use-cua-driver-native@0.2.3-alpha.4',
+    dependencies: ['@deepseek-ai/dsh-computer-use@0.2.3-alpha.4'],
   },
   'computer-use-mcp': {
-    packageSpec: '@deepseek-ai/dsh-experimental-computer-use-cua-driver-mcp@0.2.3-alpha.3',
-    dependencies: ['@deepseek-ai/dsh-computer-use@0.2.3-alpha.3'],
+    packageSpec: '@deepseek-ai/dsh-experimental-computer-use-cua-driver-mcp@0.2.3-alpha.4',
+    dependencies: ['@deepseek-ai/dsh-computer-use@0.2.3-alpha.4'],
   },
 } as const satisfies Record<ExperimentalCapabilityRecipe, {
   readonly packageSpec: string

@@ -1,13 +1,15 @@
-import { unsupportedModel } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { createLiveSession, createUnpublishedSession, MemorySessionDataService, replaySessionFixture, unsupportedModel } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { Context } from '@deepseek-ai/cordis'
 import { agentEvents, type Agent } from '@deepseek-ai/dsh-agent'
 import { createUserMessage, freezeMessage } from '@deepseek-ai/dsh-llm'
-import SessionStore, { Session, type SessionId, type SessionLogOffset } from '@deepseek-ai/dsh-session'
+import { buildForkSeed, type SessionId, SessionLogOffset } from '@deepseek-ai/dsh-session'
+import type { Session as SessionInterface } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
 import type { UserMessage } from '@deepseek-ai/dsh-session'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { describe, expect, it, onTestFinished } from 'vitest'
 import { inboxProjectionDefinition, ReactLoopInbox } from '../src/inbox.ts'
-import { brandNumber, brandString } from '@deepseek-ai/dsh-brand'
+import { brandString } from '@deepseek-ai/dsh-brand'
 
 function unsupportedInbox(): Agent['inbox'] {
   const rejectMutation = (): never => {
@@ -19,10 +21,10 @@ function unsupportedInbox(): Agent['inbox'] {
   }
 }
 
-function stubAgent(rawId: string, overrides: Partial<Agent> = {}): Agent {
+async function stubAgent(ctx: Context, rawId: string, overrides: Partial<Agent> = {}): Promise<Agent> {
   const id = brandString<SessionId>(rawId)
-  const session = overrides.session ?? Session.create(id)
-  const ctx = overrides.ctx ?? new Context()
+  const session = overrides.session ?? await createUnpublishedSession(ctx, { id })
+  const agentCtx = overrides.ctx ?? new Context()
   return {
     id,
     options: {},
@@ -30,7 +32,7 @@ function stubAgent(rawId: string, overrides: Partial<Agent> = {}): Agent {
     model: unsupportedModel(),
     inbox: unsupportedInbox(),
     status: 'idle',
-    ctx,
+    ctx: agentCtx,
     send: () => {},
     followup: () => {},
     steer: () => {},
@@ -44,17 +46,18 @@ function stubAgent(rawId: string, overrides: Partial<Agent> = {}): Agent {
 
 async function inboxAgent(rawId: string): Promise<{
   ctx: Context
-  session: Session
+  session: SessionInterface
   agent: Agent
   inbox: ReactLoopInbox
 }> {
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
   await ctx.plugin(SessionStore)
+  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
   const projection = await ctx.sessionProjections.register(inboxProjectionDefinition)
-  const session = ctx.sessions.create(brandString<SessionId>(rawId))
-  const agent = stubAgent(rawId, { ctx, session })
+  const session = await createLiveSession(ctx, { id: brandString<SessionId>(rawId) })
+  const agent = await stubAgent(ctx, rawId, { ctx, session })
   const inbox = new ReactLoopInbox(() => projection.stateOf(session), session, agentEvents(ctx, agent))
   Object.assign(agent, { inbox })
   return { ctx, session, agent, inbox }
@@ -62,16 +65,19 @@ async function inboxAgent(rawId: string): Promise<{
 
 async function reconstructPersistedInbox(
   rawId: string,
-  populate: (session: Session) => void,
+  populate: (session: SessionInterface) => void,
 ): Promise<Error> {
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
   await ctx.plugin(SessionStore)
-  const session = ctx.sessions.create(brandString<SessionId>(rawId))
+  // The data service is mounted before creation: createLiveSession reuses it, and a second
+  // sessionData provider cannot register on the same Context.
+  await ctx.plugin(MemorySessionDataService)
+  const session = await createLiveSession(ctx, { id: brandString<SessionId>(rawId) })
   populate(session)
   await ctx.plugin(SessionProjectionRegistry)
   const projection = await ctx.sessionProjections.register(inboxProjectionDefinition)
-  const agent = stubAgent(rawId, { ctx, session })
+  const agent = await stubAgent(ctx, rawId, { ctx, session })
   const inbox = new ReactLoopInbox(() => projection.stateOf(session), session, agentEvents(ctx, agent))
   try {
     void inbox.nextTurn
@@ -87,9 +93,10 @@ describe('ReactLoopInbox', () => {
     const ctx = new Context()
     onTestFinished(() => ctx.fiber.dispose())
     await ctx.plugin(SessionStore)
+    await ctx.plugin(MemorySessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
     const projection = await ctx.sessionProjections.register(inboxProjectionDefinition)
-    const session = ctx.sessions.create(brandString<SessionId>('inbox-projection'))
+    const session = await createLiveSession(ctx, { id: brandString<SessionId>('inbox-projection') })
     const pending = createUserMessage({
       content: [{ type: 'text', text: 'pending' }],
       source: { kind: 'user' },
@@ -97,7 +104,7 @@ describe('ReactLoopInbox', () => {
     session.append('agent/inbox/spliced', {
       target: 'next-turn', start: 0, inserted: [pending],
     })
-    const agent = stubAgent('inbox-projection', { ctx, session })
+    const agent = await stubAgent(ctx, 'inbox-projection', { ctx, session })
     const dispatch = agentEvents(ctx, agent)
     const first = new ReactLoopInbox(() => projection.stateOf(session), session, dispatch)
     const second = new ReactLoopInbox(() => projection.stateOf(session), session, dispatch)
@@ -112,7 +119,7 @@ describe('ReactLoopInbox', () => {
 
     await projection.dispose()
     expect(ctx.sessionProjections.checkpoint(session)).toHaveProperty('inbox', row)
-    expect(ctx.sessionProjections.checkpoint(ctx.sessions.create())).not.toHaveProperty('inbox')
+    expect(ctx.sessionProjections.checkpoint(await createLiveSession(ctx, { id: brandString<SessionId>('inbox-after-registration-release') }))).not.toHaveProperty('inbox')
     expect(first.nextTurn).toEqual([pending])
     first.clear()
     expect(second.nextTurn).toEqual([])
@@ -148,18 +155,26 @@ describe('ReactLoopInbox', () => {
     const ctx = new Context()
     onTestFinished(() => ctx.fiber.dispose())
     await ctx.plugin(SessionStore)
+    await ctx.plugin(MemorySessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
     const projection = await ctx.sessionProjections.register(inboxProjectionDefinition)
-    const parent = ctx.sessions.create(brandString<SessionId>('inbox-fork-parent'))
-    const parentAgent = stubAgent('inbox-fork-parent', { ctx, session: parent })
+    const parent = await createLiveSession(ctx, { id: brandString<SessionId>('inbox-fork-parent') })
+    const parentAgent = await stubAgent(ctx, 'inbox-fork-parent', { ctx, session: parent })
     const parentInbox = new ReactLoopInbox(() => projection.stateOf(parent), parent, agentEvents(ctx, parentAgent))
     const inherited = createUserMessage({
       content: [{ type: 'text', text: 'parent pending' }],
       source: { kind: 'user' },
     })
     parentInbox.append('next-turn', inherited)
-    const child = ctx.sessions.fork(parent, undefined, brandString<SessionId>('inbox-fork-child'))
-    const childAgent = stubAgent('inbox-fork-child', { ctx, session: child })
+    const events = parent.snapshotEvents()
+    const cut = events.at(-1)!.seq
+    const child = await createLiveSession(ctx, {
+      id: brandString<SessionId>('inbox-fork-child'),
+      seed: buildForkSeed(events, cut),
+      inheritedEventCount: SessionLogOffset(cut + 1),
+      meta: { isSeeded: true },
+    })
+    const childAgent = await stubAgent(ctx, 'inbox-fork-child', { ctx, session: child })
     const childInbox = new ReactLoopInbox(() => projection.stateOf(child), child, agentEvents(ctx, childAgent))
 
     expect(child.inheritedEventCount).toBe(parent.snapshotEvents().length)
@@ -172,8 +187,15 @@ describe('ReactLoopInbox', () => {
     childInbox.append('next-turn', own)
     expect(childInbox.nextTurn).toEqual([own])
 
-    const grandchild = ctx.sessions.fork(child, undefined, brandString<SessionId>('inbox-fork-grandchild'))
-    const grandchildAgent = stubAgent('inbox-fork-grandchild', { ctx, session: grandchild })
+    const childEvents = child.snapshotEvents()
+    const childCut = childEvents.at(-1)!.seq
+    const grandchild = await createLiveSession(ctx, {
+      id: brandString<SessionId>('inbox-fork-grandchild'),
+      seed: buildForkSeed(childEvents, childCut),
+      inheritedEventCount: SessionLogOffset(childCut + 1),
+      meta: { isSeeded: true, parentSession: child.id },
+    })
+    const grandchildAgent = await stubAgent(ctx, 'inbox-fork-grandchild', { ctx, session: grandchild })
     const grandchildInbox = new ReactLoopInbox(
       () => projection.stateOf(grandchild),
       grandchild,
@@ -186,25 +208,25 @@ describe('ReactLoopInbox', () => {
         seq: grandchild.snapshotEvents().at(-1)?.seq ?? -1,
         val: { 'next-turn': [own], 'next-step': [] },
       },
-    }, grandchild.snapshotEvents(), brandNumber<SessionLogOffset>(0), grandchild.header, grandchild.inheritedEventCount)
+    }, grandchild.snapshotEvents(), SessionLogOffset(0), grandchild.header, grandchild.inheritedEventCount)
     expect(stale.snapshot.values.inbox).toEqual({ 'next-turn': [], 'next-step': [] })
-    expect(stale.checkpoint.inbox?.ver).toBe(2)
+    expect(stale.checkpoint.inbox?.ver).toBe(4)
 
-    const restored = Session.fromRestore(
-      child.id,
-      structuredClone(child.snapshotEvents()),
-      structuredClone(child.header),
-      child.inheritedEventCount,
-      'detached',
-    )
-    const restoredAgent = stubAgent('inbox-fork-child', { ctx, session: restored })
+    const restored = replaySessionFixture(ctx, {
+      id: child.id,
+      events: structuredClone(child.snapshotEvents()),
+      header: structuredClone(child.header),
+      inheritedEventCount: child.inheritedEventCount,
+      eventState: 'detached',
+    })
+    const restoredAgent = await stubAgent(ctx, 'inbox-fork-child', { ctx, session: restored })
     const restoredInbox = new ReactLoopInbox(
       () => projection.stateOf(restored),
       restored,
       agentEvents(ctx, restoredAgent),
     )
     expect(restoredInbox.nextTurn).toEqual([own])
-    expect(ctx.sessionProjections.checkpoint(restored).inbox?.ver).toBe(2)
+    expect(ctx.sessionProjections.checkpoint(restored).inbox?.ver).toBe(4)
   })
 
   it('updates the projection cell before session observers run', async () => {

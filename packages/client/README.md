@@ -36,6 +36,7 @@ The kernel packages boot and serve the page; the UI feature packages present it.
 | [`hmr/`](hmr/README.md) | Refreshes client plugins during development | — |
 | [`locale/`](locale/README.md) | Provides localization preferences and message dictionaries | `ctx.locale` |
 | [`test-runtime/`](../test-support/client-runtime/README.md) | Shared repository test support for client feature packages | — |
+| [`ui-react/`](ui-react/README.md) | Provides React, React DOM, and TanStack Virtual to the browser module table | — |
 | [`ui-renderer/`](ui-renderer/README.md) | Binds slot data to React and mounts the assembled application | `ctx.uiRenderer` |
 | [`ui-slots/`](ui-slots/README.md) | Defines typed extension Slots and reusable Component Factories | — |
 | [`ui-session/`](ui-session/README.md) | Adapts Session Controller state into standard Slot sources and hooks | — |
@@ -93,8 +94,8 @@ The kernel packages boot and serve the page; the UI feature packages present it.
 | [`ui-creation-recommendations/`](ui-creation-recommendations/README.md) | Shows the personalized page card body with location selection and undo | — |
 | [`ui-plugin-recommendations/`](ui-plugin-recommendations/README.md) | Shows the official plugin card body with catalog text and enabling | — |
 | [`ui-message-feedback/`](ui-message-feedback/README.md) | Provides message ratings and feedback dialogs opened from ratings, `/feedback`, or the Session Header menu | `ctx.feedbackUi` |
-| [`ui-directory-picker-browse/`](ui-directory-picker-browse/README.md) | In-app directory browsing surface for the workspace directory flow | — |
-| [`ui-directory-picker-native/`](ui-directory-picker-native/README.md) | Native directory-picker surface driving the local Desktop or Host OS chooser | — |
+| [`ui-directory-picker-browse/`](ui-directory-picker-browse/README.md) | Provider of the `directory.browser.web` Factory: the in-app Select Workspace Directory dialog | — |
+| [`ui-directory-picker-native/`](ui-directory-picker-native/README.md) | Provider of the `directory.browser.native` Factory: the renderless desktop or Host OS chooser driver | — |
 | [`ui-open-in-app/`](ui-open-in-app/README.md) | Session-header split button opening the workspace directory in an installed application, and the document preview's default-application controls for one file | — |
 
 -----

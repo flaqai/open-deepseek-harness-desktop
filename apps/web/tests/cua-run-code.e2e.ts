@@ -31,6 +31,7 @@ it.skipIf(mode === 'record')('shows standard CUA programs and their recorded sou
     provider: 'deepseek-official', model: 'deepseek-v4-flash-vision-exp',
   } }, { insert: [
     { id: 'computer-use', name: '@deepseek-ai/dsh-computer-use' },
+    { id: 'ui-cua', name: '@deepseek-ai/dsh-cua' },
     { id: 'cua-run-code-fixture', name: fileURLToPath(new URL('../../../snapshots/session/cua-run-code/provider.mjs', import.meta.url)),
       config: { allowedApps: [{ id: 'a'.repeat(64), name: 'Fixture', executablePath: '/fixture/app' }] } },
   ] }]))
@@ -75,7 +76,7 @@ it.skipIf(mode === 'record')('shows standard CUA programs and their recorded sou
   if (await groupControl.getAttribute('aria-expanded') === 'false') await groupControl.click()
   await expect.poll(() => groupControl.getAttribute('aria-expanded')).toBe('true')
   await expect.poll(() => calls.count()).toBe(2)
-  await calls.first().getByRole('button', { name: `${description} 6 tool calls`, exact: true }).click()
+  await calls.first().getByRole('button', { name: `Computer use ×6 ${description}`, exact: true }).click()
   await calls.first().getByRole('button', { name: 'Source code', exact: true }).click()
   const source = calls.first().locator('pre.shiki')
   await source.waitFor()
@@ -87,6 +88,12 @@ it.skipIf(mode === 'record')('shows standard CUA programs and their recorded sou
     && event.data.message.content.some(block => block.type === 'image'))).toHaveLength(1)
   expect(await calls.first().textContent()).toContain('(1x1px, 90 bytes)')
   expect(await calls.first().textContent()).not.toContain('"type": "image"')
+  const screenshotRow = page.locator('[data-subcalls] [data-tool="cua"]').filter({ hasText: 'Take screenshot' })
+  await screenshotRow.getByRole('button', { name: 'Take screenshot', exact: true }).click()
+  const captured = screenshotRow.locator('img')
+  await captured.waitFor({ state: 'visible' })
+  await expect.poll(() => captured.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBe(1)
+  expect(await screenshotRow.textContent()).not.toContain('"method"')
   await compareOrRefreshGolden(join(snapshotDirectory, 'ui.expected.md'),
     await captureStableAria(page, '[class*="centerCol"]', scaffold.workspaceCwd), mode)
   if (mode === 'refresh') {

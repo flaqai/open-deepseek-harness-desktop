@@ -2,7 +2,9 @@
 /* oxlint-disable typescript/no-deprecated -- exercise the public compatibility API. */
 import { setImmediate } from 'node:timers/promises'
 import { Context, FiberState } from '@deepseek-ai/cordis'
-import SessionStore from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import { createLiveSession, MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import type { ProjectionDefinition } from '@deepseek-ai/dsh-session-projection'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -30,8 +32,9 @@ async function setup() {
   const warning = vi.spyOn(ctx.logger, 'warn').mockImplementation(() => {})
   onTestFinished(() => { warning.mockRestore() })
   await ctx.plugin(SessionStore)
+  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
-  return { ctx, warning, session: ctx.sessions.create() }
+  return { ctx, warning, session: await createLiveSession(ctx, { id: SessionId('legacy-projection-compatibility') }) }
 }
 
 /** Exercise calls emitted by plugins compiled against the old disposer return type. */
@@ -119,6 +122,7 @@ describe('projection registration compatibility', () => {
     await ctx.sessionProjections.register({
       ...definition,
       key: 'test/legacy-unread-wire',
+      apply: (state: number) => state + 1,
       wire: { viewSchema: z.number(), view: unrelatedView },
     })
     await ctx.sessionProjections.register({
@@ -126,7 +130,7 @@ describe('projection registration compatibility', () => {
       stateSchema: definition.stateSchema,
       stateVersion: definition.stateVersion,
       init: hostInit,
-      apply: definition.apply,
+      apply: (state: number) => state + 1,
     })
     expect(ctx.sessionProjections.stateOf(session, 'test/missing-legacy')).toBeUndefined()
     // oxlint-disable-next-line typescript/no-deprecated -- Only the deprecated cached face observes cells without computing them.

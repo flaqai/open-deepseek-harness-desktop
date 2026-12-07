@@ -70,7 +70,7 @@ An owner can opt into a visible failure face and local retry through the ordinar
 
 ### Identity
 
-React, React DOM, and Cordis retain one browser identity through the web shell's static module table, and ui-slots and ui-primitives through their `immediately` rows; this package arrives as a dynamic client bundle.
+Cordis retains one browser identity through the web shell's static module table, React and React DOM through the `immediately` row `ui-react`, and ui-slots and ui-primitives through their own `immediately` rows; this package arrives as a dynamic client bundle.
 
 </details>
 

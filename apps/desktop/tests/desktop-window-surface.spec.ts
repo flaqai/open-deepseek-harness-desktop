@@ -138,6 +138,7 @@ describe('DesktopWindowSurface', () => {
       vibrancy: 'sidebar',
       visualEffectState: 'active',
       backgroundColor: '#00000000',
+      acceptFirstMouse: true,
     })
     expect(surface.renderer).toBe(window.webContents)
     surface.setBackgroundColor('#fff')

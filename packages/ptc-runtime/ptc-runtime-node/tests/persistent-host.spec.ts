@@ -10,6 +10,7 @@ import { mountRuntime } from './setup.ts'
 import { fakeChild, NO_INITIAL_FRAME } from './fake-child.ts'
 import { encodePtcJsonWire } from '../src/json-wire.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
+import { createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 
 const request: PtcRunRequest = { program: '1', bindings: [], stateOwner: {} }
 /** Both retained REPL evaluators: Node's REPL and the scoped REPL. */
@@ -32,7 +33,7 @@ const bound: PtcRunRequest = { ...request, bindings: [{ global: 'tools', functio
 it.each(modes)('cancels a $executionMode call when its Session policy changes before process launch with scoped REPL $replScoped', async (config) => {
   const { executionMode } = config
   const h = await mount(config)
-  const session = h.ctx.sessions.create(brandString<SessionId>('policy-admission'))
+  const session = await createLiveSession(h.ctx, { id: brandString<SessionId>('policy-admission') })
   const policy = h.ctx.sandboxPolicy.resolve({ session })
   expect(policy.mode).toBe('danger-full-access')
   h.receive((message) => {
@@ -58,7 +59,7 @@ it.each(modes)('cancels a $executionMode call when its Session policy changes be
 it.each(modes)('keeps an approved wider $executionMode call when the standing mode is unchanged with scoped REPL $replScoped', async (config) => {
   const { executionMode } = config
   const h = await mount(config)
-  const session = h.ctx.sessions.create(brandString<SessionId>('temporary-admission'))
+  const session = await createLiveSession(h.ctx, { id: brandString<SessionId>('temporary-admission') })
   setSandboxMode(session, 'read-only')
   const standing = h.ctx.sandboxPolicy.resolve({ session })
   h.receive((message) => {
@@ -79,7 +80,7 @@ it.each(modes)('keeps an approved wider $executionMode call when the standing mo
 
 it.each(modes)('keeps a $executionMode call canceled when policy changes back during earlier cleanup with scoped REPL $replScoped', async (config) => {
   const h = await mount(config)
-  const session = h.ctx.sessions.create(brandString<SessionId>('waiting-admission'))
+  const session = await createLiveSession(h.ctx, { id: brandString<SessionId>('waiting-admission') })
   const booted = Promise.withResolvers<undefined>()
   const cleaning = Promise.withResolvers<undefined>()
   const cleanup = Promise.withResolvers<boolean>()
@@ -112,7 +113,7 @@ it.each(modes)('keeps a $executionMode call canceled when policy changes back du
 it.each(modes)('rejects admission when $executionMode with scoped REPL $replScoped unloads during earlier policy cleanup', async (config) => {
   const { executionMode } = config
   const h = await mount(config)
-  const session = h.ctx.sessions.create(brandString<SessionId>('unloading-admission'))
+  const session = await createLiveSession(h.ctx, { id: brandString<SessionId>('unloading-admission') })
   const entered: PromiseWithResolvers<void> = Promise.withResolvers()
   h.onBoot(() => {
     if (executionMode === 'persistent-in-memory') h.complete({})
@@ -593,8 +594,10 @@ describe.each(repls)('retained REPL with scoped REPL $replScoped', (repl) => {
     } finally { warn.mockRestore() }
   })
 
-  it('logs an idle process failure with its bounded stderr tail', async () => {
+  it('reports the lost owner and logs the bounded stderr tail after an idle process failure', async () => {
     const h = await setup({ maxOutputBytes: 100 })
+    const lost = vi.fn()
+    h.ctx.on('ptc-runtime/state-lost', ({ owner }) => { lost(owner) })
     const reported = vi.spyOn(h.fiber.ctx.logger, 'warn').mockImplementation(() => {})
     try {
       h.onBoot(() => { h.complete({}) })
@@ -605,11 +608,14 @@ describe.each(repls)('retained REPL with scoped REPL $replScoped', (repl) => {
       await vi.waitFor(() => { expect(reported).toHaveBeenCalledOnce() })
       expect(reported).toHaveBeenCalledWith(`Node process exited (9, signal null): ${'x'.repeat(79)}idle fatal diagnostic`)
       await h.runtime.release(request.stateOwner!)
+      expect(lost).toHaveBeenCalledExactlyOnceWith(request.stateOwner)
     } finally { reported.mockRestore() }
   })
 
   it('retries process observation before releasing an owner after cleanup fails', async () => {
     const h = await setup()
+    const lost = vi.fn()
+    h.ctx.on('ptc-runtime/state-lost', ({ owner }) => { lost(owner) })
     h.onBoot(() => { h.complete({}) })
     await h.start()
     const failure = new Error('release cleanup failed')
@@ -622,6 +628,7 @@ describe.each(repls)('retained REPL with scoped REPL $replScoped', (repl) => {
       await h.runtime.release(request.stateOwner!)
       await h.fiber.dispose()
       expect(reported).not.toHaveBeenCalled()
+      expect(lost).toHaveBeenCalledExactlyOnceWith(request.stateOwner)
       expect(h.waitForExit).toHaveBeenCalledTimes(2)
     } finally { reported.mockRestore() }
   })

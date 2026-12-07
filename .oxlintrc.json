@@ -213,7 +213,12 @@
               {
                 "from": "file",
                 "name": ["snapshotEvents", "eventAt", "ownEvents"],
-                "path": "packages/core/session/src/index.ts"
+                "path": "packages/core/session/src/session.ts"
+              },
+              {
+                "from": "file",
+                "name": ["snapshotEvents", "eventAt", "ownEvents"],
+                "path": "packages/core/session-store/src/index.ts"
               }
             ]
           }
@@ -323,6 +328,38 @@
       ]
     },
     {
+      // React rules with existing findings stay off until #9586 clears them.
+      "files": [
+        "packages/**/*.{ts,tsx}",
+        "apps/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "react/error-boundaries": "error",
+        "react/forward-ref-uses-ref": "error",
+        "react/jsx-key": "error",
+        "react/jsx-no-comment-textnodes": "error",
+        "react/jsx-no-script-url": "error",
+        "react/jsx-no-target-blank": "error",
+        "react/jsx-props-no-spread-multi": "error",
+        "react/no-danger-with-children": "error",
+        "react/no-deriving-state-in-effects": "error",
+        "react/no-did-mount-set-state": "error",
+        "react/no-did-update-set-state": "error",
+        "react/no-direct-mutation-state": "error",
+        "react/no-namespace": "error",
+        "react/no-this-in-sfc": "error",
+        "react/no-unsafe": "error",
+        "react/no-will-update-set-state": "error",
+        "react/set-state-in-render": "error",
+        "react/style-prop-object": "error",
+        "react/void-dom-elements-no-children": "error",
+        "react/void-use-memo": "error"
+      },
+      "plugins": [
+        "react"
+      ]
+    },
+    {
       // The project-free staged profile re-includes this syntax-coverage fixture.
       "files": [
         "packages/typert/generator/tests/fixtures/type-model/**/*.{ts,tsx}"
@@ -354,6 +391,70 @@
       "plugins": [
         "typescript"
       ]
-    }
+    },
+    {
+      // React performance rules govern shipped component code; test doubles create their props freely.
+      "files": [
+        "packages/*/*/src/**/*.{ts,tsx}",
+        "apps/*/src/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "react-perf/jsx-no-new-function-as-prop": ["error", { "nativeAllowList": "all" }]
+      },
+      "plugins": [
+        "react-perf"
+      ]
+    },
+    // Existing community UI stays visible to lint without forcing interaction refactors during the upstream merge.
+    {
+      "files": [
+        "packages/client/ui-agent-team/src/client/AgentTeamOnboarding.tsx",
+        "packages/client/ui-conversation/src/client/skeleton/SessionActions.tsx",
+        "packages/client/ui-desktop-shell/src/client/DesktopAboutSection.tsx",
+        "packages/client/ui-desktop-shell/src/client/DesktopIconSettings.tsx",
+        "packages/client/ui-desktop-shell/src/client/DesktopLogDirectoryAction.tsx",
+        "packages/client/ui-desktop-shell/src/client/DesktopPreferencesRow.tsx",
+        "packages/client/ui-desktop-shell/src/client/DownloadNetworkSettings.tsx",
+        "packages/client/ui-desktop-shell/src/client/ManagedProcessesRow.tsx",
+        "packages/client/ui-schedule/src/client/TaskMenu.tsx",
+        "packages/client/ui-selection-actions/src/client/SelectionActions.tsx",
+        "packages/client/ui-settings-account/src/client/AccountSection.tsx",
+        "packages/client/ui-settings-general/src/client/SettingsNavigation.tsx",
+        "packages/client/ui-settings-general/src/client/SettingsNavigationEditor.tsx",
+        "packages/client/ui-settings-general/src/client/SettingsRoot.tsx",
+        "packages/client/ui-settings-models/src/client/ModelsSection.tsx",
+        "packages/client/ui-settings-models/src/client/SetupWizard.tsx",
+        "packages/client/ui-settings-plugin-inventory/src/client/BetterSidebarInstallCard.tsx",
+        "packages/client/ui-settings-plugin-inventory/src/client/DiagnosticLabPanel.tsx",
+        "packages/client/ui-settings-plugin-inventory/src/client/DiagnosticLabProgressCard.tsx",
+        "packages/client/ui-settings-plugin-inventory/src/client/ExternalToolsSection.tsx",
+        "packages/client/ui-settings-plugin-inventory/src/client/ImportedPluginRestore.tsx",
+        "packages/client/ui-settings-plugin-inventory/src/client/PluginDiagnosticsSection.tsx",
+        "packages/client/ui-settings-plugin-inventory/src/client/PluginDiscovery.tsx",
+        "packages/client/ui-settings-plugin-inventory/src/client/PluginSnapshotPanel.tsx",
+        "packages/client/ui-settings-plugin-inventory/src/client/QuarantineNotice.tsx",
+        "packages/client/ui-settings-plugin-inventory/src/client/WorkspaceRuntimesSection.tsx",
+        "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+        "packages/context/custom-instructions/src/client/CustomInstructionsSection.tsx"
+      ],
+      "plugins": ["react-perf"],
+      "rules": {
+        "react-perf/jsx-no-new-function-as-prop": [
+          "warn",
+          {
+            "nativeAllowList": "all"
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "packages/context/custom-instructions/src/client/CustomInstructionsSection.tsx"
+      ],
+      "plugins": ["react"],
+      "rules": {
+        "react/no-deriving-state-in-effects": "warn"
+      }
+    },
   ]
 }

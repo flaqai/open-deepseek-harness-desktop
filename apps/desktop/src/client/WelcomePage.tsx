@@ -1,5 +1,5 @@
 /** Desktop welcome presentation; account and credential operations stay in the preload. */
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { SyntheticEvent } from 'react'
 import type { AccountView } from '../welcome-account-types.ts'
 import type { WelcomeApi } from '../welcome-api.ts'
@@ -170,8 +170,10 @@ export function Welcome({ api }: { api: WelcomeApi }) {
       : phase === 'failed' ? m.welcomeAuthFailed : m.welcomeAuthExchanging
   const heading = page === 'entry' ? 'welcome-heading' : page === 'key' ? 'key-title' : 'auth-status'
 
+  const dismissExpiry = useCallback((): void => { setExpiryNotice(false) }, [])
+
   return <>
-    {expiryNotice && <div className="welcome-notice" role="status" onClick={() => { setExpiryNotice(false) }}>{m.welcomeSessionExpired}</div>}
+    {expiryNotice && <div className="welcome-notice" role="status" onClick={dismissExpiry}>{m.welcomeSessionExpired}</div>}
     <div className="titlebar" aria-hidden="true" />
     <main className="welcome" aria-labelledby={heading}>
       <img className="brand" src="assets/welcome-brand.svg" alt={m.welcomeBrand} width="472" height="40" />

@@ -62,7 +62,9 @@ describe('release families', () => {
       '@deepseek-ai/dsh-experimental-client-ui-claude-code-mods',
       '@deepseek-ai/dsh-client-ui-connectors',
       '@deepseek-ai/dsh-experimental-client-ui-cot-translation',
+      '@deepseek-ai/dsh-client-ui-environment',
       '@deepseek-ai/dsh-experimental-client-ui-forge',
+      '@deepseek-ai/dsh-client-ui-im-connector',
       '@deepseek-ai/dsh-client-ui-office-frame-forwarding',
       '@deepseek-ai/dsh-client-ui-read-aloud',
       '@deepseek-ai/dsh-client-ui-sidechat',
@@ -92,7 +94,11 @@ describe('release families', () => {
       '@deepseek-ai/dsh-hooks-claude-code',
       '@deepseek-ai/dsh-hooks-codex',
       '@deepseek-ai/dsh-im-bundle',
+      '@deepseek-ai/dsh-im-connector-lark',
+      '@deepseek-ai/dsh-im-connector-qq',
+      '@deepseek-ai/dsh-im-connector',
       '@deepseek-ai/dsh-im-session-commands',
+      '@deepseek-ai/dsh-im-telegram-store',
       '@deepseek-ai/dsh-im',
       '@deepseek-ai/dsh-experimental-inspector-profile',
       '@deepseek-ai/dsh-experimental-inspector',
@@ -105,6 +111,7 @@ describe('release families', () => {
       '@deepseek-ai/dsh-read-aloud-bundle',
       '@deepseek-ai/dsh-read-aloud',
       '@deepseek-ai/dsh-sandbox-policy-git',
+      '@deepseek-ai/dsh-session-auto-resume',
       '@deepseek-ai/dsh-experimental-session-inspector',
       '@deepseek-ai/dsh-experimental-session-search',
       '@deepseek-ai/dsh-session-title-all-prompts-llm',
@@ -119,6 +126,7 @@ describe('release families', () => {
       '@deepseek-ai/dsh-text-to-speech-deepseek',
       '@deepseek-ai/dsh-text-to-speech',
       '@deepseek-ai/dsh-timeline',
+      '@deepseek-ai/dsh-tool-environment',
       '@deepseek-ai/dsh-tool-ralph',
       '@deepseek-ai/dsh-tool-session-query',
       '@deepseek-ai/dsh-experimental-tool-subagent-oar',
@@ -430,7 +438,7 @@ describe('release families', () => {
     expect(() => { vendor.validatePayload(vendored, []) }).toThrow(/empty tarball/)
   })
 
-  it('requires the installed package payload the staging hook supplies', () => {
+  it('requires the installed package payload the build stages', () => {
     const dsh = releaseFamily('dsh')
     const installed = member('apps/cli', '@deepseek-ai/dsh')
 
@@ -443,6 +451,11 @@ describe('release families', () => {
       .toThrow(/@deepseek-ai\/dsh packed no source/)
     expect(() => { dsh.validatePayload(installed, ['package/lib/index.js', ...docs, 'package/src/bin.ts']) })
       .not.toThrow()
+  })
+
+  it('requires a staged documentation tree only for the family that publishes it', () => {
+    expect(releaseFamily('dsh').requiresStagedDshDocs).toBe(true)
+    expect(releaseFamily('vendor').requiresStagedDshDocs).toBe(false)
   })
 
   it('drives the installed entry only for the family that publishes one', () => {

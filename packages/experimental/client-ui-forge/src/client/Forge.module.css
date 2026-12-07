@@ -145,6 +145,8 @@
 .diff {
   display: inline-flex;
   gap: 8px;
+  /* The case-sensitive forms of the UI font centre `+` and `−` on the digits; its default forms sit lower. */
+  font-feature-settings: 'case';
   font-variant-numeric: tabular-nums;
 }
 
@@ -481,15 +483,6 @@
   }
 }
 
-.attention {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  corner-shape: round;
-  background: var(--dsw-alias-state-warn-primary);
-  box-shadow: 0 0 0 1.5px var(--dsw-alias-bg-base);
-}
-
 /* The unresolved review thread count at the end of the changes row. */
 .threads {
   display: inline-flex;
@@ -498,7 +491,7 @@
   color: var(--dsw-alias-label-secondary);
 }
 
-/* Text read only by assistive technology: a fact row's name and the attention mark's description. */
+/* Text read only by assistive technology: a fact row's name. */
 .visuallyHidden {
   position: absolute;
   width: 1px;

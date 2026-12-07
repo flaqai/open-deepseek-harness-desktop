@@ -562,8 +562,38 @@
     {
       "doc": "docs/subsystems/session.md",
       "symbol": "Session",
-      "source": "packages/core/session/src/index.ts",
+      "source": "packages/core/session/src/session.ts"
+    },
+    {
+      "doc": "docs/subsystems/session.md",
+      "symbol": "Session",
+      "source": "packages/core/session-store/src/index.ts",
       "projection": "public-api"
+    },
+    {
+      "doc": "docs/subsystems/session.md",
+      "symbol": "CheckSessionLogResult",
+      "source": "packages/core/session/src/validation.ts"
+    },
+    {
+      "doc": "docs/subsystems/session.md",
+      "symbol": "ReadonlySessionData",
+      "source": "packages/core/session-data/src/data.ts"
+    },
+    {
+      "doc": "docs/subsystems/session.md",
+      "symbol": "SessionData",
+      "source": "packages/core/session-data/src/data.ts"
+    },
+    {
+      "doc": "docs/subsystems/session.md",
+      "symbol": "SessionDataCreateOptions",
+      "source": "packages/core/session-data/src/data.ts"
+    },
+    {
+      "doc": "docs/subsystems/session.md",
+      "symbol": "SessionStateDefinition",
+      "source": "packages/core/session-data/src/data.ts"
     },
     {
       "doc": "docs/subsystems/persistence.md",
@@ -582,7 +612,7 @@
     },
     {
       "doc": "docs/subsystems/persistence.md",
-      "symbol": "CreateSessionOptions",
+      "symbol": "SessionConstructionOptions",
       "source": "packages/core/session/src/types.ts"
     },
     {
@@ -597,23 +627,13 @@
     },
     {
       "doc": "docs/subsystems/persistence.md",
-      "symbol": "RestoredSessionOptions",
-      "source": "packages/core/session/src/types.ts"
-    },
-    {
-      "doc": "docs/subsystems/persistence.md",
-      "symbol": "PrepareSessionOptions",
-      "source": "packages/core/session/src/types.ts"
-    },
-    {
-      "doc": "docs/subsystems/persistence.md",
       "symbol": "SessionPreparationOptions",
-      "source": "packages/core/session/src/preparation.ts"
+      "source": "packages/core/session-store/src/preparation.ts"
     },
     {
       "doc": "docs/subsystems/persistence.md",
       "symbol": "SessionPreparation",
-      "source": "packages/core/session/src/preparation.ts",
+      "source": "packages/core/session-store/src/preparation.ts",
       "projection": "public-api"
     },
     {
@@ -798,6 +818,11 @@
     },
     {
       "doc": "docs/subsystems/tools.md",
+      "symbol": "ToolEnvironmentMode",
+      "source": "packages/core/tools/src/contracts.ts"
+    },
+    {
+      "doc": "docs/subsystems/tools.md",
       "symbol": "ToolGuidance",
       "source": "packages/core/tools/src/contracts.ts"
     },
@@ -834,6 +859,11 @@
     {
       "doc": "docs/subsystems/tools.md",
       "symbol": "ToolExecutionInput",
+      "source": "packages/core/tools/src/contracts.ts"
+    },
+    {
+      "doc": "docs/subsystems/tools.md",
+      "symbol": "ToolCallParent",
       "source": "packages/core/tools/src/contracts.ts"
     },
     {
@@ -2225,11 +2255,6 @@
     },
     {
       "doc": "docs/subsystems/feedback.md",
-      "symbol": "MessageFeedbackListRequest",
-      "source": "packages/feedback/message-feedback/src/types.ts"
-    },
-    {
-      "doc": "docs/subsystems/feedback.md",
       "symbol": "MessageFeedbackListValue",
       "source": "packages/feedback/message-feedback/src/types.ts"
     },
@@ -2246,11 +2271,6 @@
     {
       "doc": "docs/subsystems/feedback.md",
       "symbol": "MessageFeedbackDeleteValue",
-      "source": "packages/feedback/message-feedback/src/types.ts"
-    },
-    {
-      "doc": "docs/subsystems/feedback.md",
-      "symbol": "MessageFeedbackSessionNotFound",
       "source": "packages/feedback/message-feedback/src/types.ts"
     },
     {
@@ -2877,6 +2897,16 @@
     {
       "doc": "docs/subsystems/forge.md",
       "symbol": "ForgeCommitRange",
+      "source": "packages/experimental/client-ui-forge/src/types.ts"
+    },
+    {
+      "doc": "docs/subsystems/forge.md",
+      "symbol": "ForgeCommitsUpTo",
+      "source": "packages/experimental/client-ui-forge/src/types.ts"
+    },
+    {
+      "doc": "docs/subsystems/forge.md",
+      "symbol": "ForgeChangeCommits",
       "source": "packages/experimental/client-ui-forge/src/types.ts"
     },
     {

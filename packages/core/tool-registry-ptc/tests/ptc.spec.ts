@@ -5,7 +5,7 @@ import { PtcToolRegistry, CodeRunFailedError, CodeResetFailedError } from '../sr
 import { NativeToolRegistry } from '@deepseek-ai/dsh-tool-registry-native'
 import { setSandboxMode } from '@deepseek-ai/dsh-sandbox-policy'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { provideWorkingDirectoryFixture } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { createLiveSession, createUnpublishedSession, MemorySessionDataService, provideWorkingDirectoryFixture } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { Context } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { createUserMessage, type ToolCallId  } from '@deepseek-ai/dsh-llm'
@@ -20,9 +20,11 @@ import type { PtcRunFailure, PtcRunRequest, PtcRunResult } from '@deepseek-ai/ds
 import ToolRuntime, { RUN_CODE_NAME, TOOL_ABORTED, TOOL_ABORTED_BEFORE_DISPATCH, defineTool, projectToolSchema } from '@deepseek-ai/dsh-tools'
 import { AgentToolRegistry, ToolStep } from '@deepseek-ai/dsh-tools/pipeline'
 import { defineContentToolFixture } from '@deepseek-ai/dsh-tool-testkit'
-import type { JsonSchemaNode, PostToolDecision, ToolExecutionResult } from '@deepseek-ai/dsh-tools'
+import type { JsonSchemaNode, PostToolDecision, ToolDefinition, ToolExecutionResult } from '@deepseek-ai/dsh-tools'
 import type { Agent, AgentCancelCause } from '@deepseek-ai/dsh-agent'
-import SessionStore, { Session, type SessionId, SessionSeq } from '@deepseek-ai/dsh-session'
+import { type SessionId, SessionSeq } from '@deepseek-ai/dsh-session'
+import type { Session as SessionInterface } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
 import ApprovalService, { type ApprovalOutcome, type ApprovalRequest } from '@deepseek-ai/dsh-user-approval'
 import type { SessionEventMap } from '@deepseek-ai/dsh-session'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
@@ -60,6 +62,8 @@ class FakeRuntime extends PtcRuntime {
     this.language = config.language ?? 'typescript'
   }
 
+  loseState(owner: object): void { this.reportStateLoss(owner) }
+
   run(request: PtcRunRequest): Promise<PtcRunResult> {
     this.lastRequest = request
     return this.behavior(request)
@@ -82,6 +86,7 @@ interface SetupOptions {
 async function setup(options: SetupOptions = {}) {
   const ctx = new Context()
   provideWorkingDirectoryFixture(ctx)
+  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(SessionProjections)
   await ctx.plugin(SystemPrompt, { ...options.toolOrder ? { toolOrder: options.toolOrder } : {} })
   await ctx.plugin(ToolRuntime)
@@ -111,18 +116,21 @@ function mountNativeRoot(ctx: Context): NativeToolRegistry {
 }
 
 /** A minimal Agent key for one model step. */
-function stepAgent(ctx: Context, name = 'step-agent'): Agent {
-  return { ctx, id: brandString<SessionId>(name), session: Session.create(brandString<SessionId>(name)) } as Agent
+async function stepAgent(ctx: Context, name = 'step-agent'): Promise<Agent> {
+  const session = await createUnpublishedSession(ctx, { id: brandString<SessionId>(name) })
+  return { ctx, id: brandString<SessionId>(name), session: session as SessionInterface } as Agent
 }
 
 /** Assemble one model step's prompt for an Agent, as the agent loop does. */
-async function assembleStep(ctx: Context, agent: Agent = stepAgent(ctx)): Promise<PromptAssembly> {
-  return ctx.systemPrompt.assemble({ scope: agent, toolStep: ToolStep.capture(ctx.tools, agent) })
+async function assembleStep(ctx: Context, agent?: Agent): Promise<PromptAssembly> {
+  const subject = agent ?? await stepAgent(ctx)
+  return ctx.systemPrompt.assemble({ scope: subject, toolStep: ToolStep.capture(ctx.tools, subject) })
 }
 
 /** Mint an agent scope configured like production that can register scoped tool policy. */
-async function mintAgentScope(ctx: Context, name = 'scoped'): Promise<{ scope: Scope; agent: Agent }> {
-  const agent = { ctx, id: brandString<SessionId>(name), session: Session.create(brandString<SessionId>(name)) } as Agent
+async function mintAgentScope(ctx: Context, name = 'scoped', session?: SessionInterface): Promise<{ scope: Scope; agent: Agent }> {
+  const subject = session ?? await createUnpublishedSession(ctx, { id: brandString<SessionId>(name) })
+  const agent = { ctx, id: subject.id, session: subject } as Agent
   let scope!: Scope
   await ctx.plugin(Object.assign((inner: Context) => { scope = createScope(inner, agent) },
     { inject: ['tools', 'systemPrompt'] }))
@@ -130,7 +138,7 @@ async function mintAgentScope(ctx: Context, name = 'scoped'): Promise<{ scope: S
 }
 
 /** Commit the system messages prepared for one test Session, in a model step when an Agent is given. */
-async function commitPrompt(ctx: Context, session: Session, agent?: Agent) {
+async function commitPrompt(ctx: Context, session: SessionInterface, agent?: Agent) {
   const assembly = await ctx.systemPrompt.assemble({
     session, ...agent === undefined ? {} : { scope: agent, toolStep: ToolStep.capture(ctx.tools, agent) },
   })
@@ -224,7 +232,7 @@ it('carries final tool rendering with structured binding values independently of
       finalizeContent: () => [{ type: 'text', text: 'Final count: 2' }],
     }))
     ctx.on('tools/ptc-dispatch-log', async () => [{ type: 'text', text: 'Durable preview' }])
-    const session = Session.create(brandString<SessionId>('ptc-inspection'))
+    const session: SessionInterface = await createUnpublishedSession(ctx, { id: brandString<SessionId>('ptc-inspection') })
     const agent = { ctx, session } as Agent
     runtime.behavior = async (request) => {
       const result = await request.bindings[0]!.functions.count!({})
@@ -282,7 +290,7 @@ it('logs detached frozen nested metadata without changing the binding value or l
       }, execute: async () => 'original contents',
     }))
     ctx.on('tools/ptc-dispatch-log', async () => [{ type: 'text', text: 'redacted durable preview' }])
-    const session = Session.create(brandString<SessionId>('ptc-location'))
+    const session: SessionInterface = await createUnpublishedSession(ctx, { id: brandString<SessionId>('ptc-location') })
     const agent = { ctx, session } as Agent
     runtime.behavior = async (request) => {
       const value = await request.bindings[0]!.functions.location!({})
@@ -298,7 +306,7 @@ it('logs detached frozen nested metadata without changing the binding value or l
     expect(event?.data.content).toEqual([{ type: 'text', text: 'redacted durable preview' }])
     expect(event?.data.meta).toEqual({ cwd: '/selected', path: '/selected/note.txt' })
     expect(Object.isFrozen(event?.data.meta)).toBe(true)
-    const restored = Session.create(session.id, session.snapshotEvents(), session.header)
+    const restored = await createUnpublishedSession(ctx, { id: session.id, seed: session.snapshotEvents(), header: session.header })
     expect(restored.snapshotEvents().find(event => event.type === 'tool/ptc-dispatch')?.data.meta)
       .toEqual({ cwd: '/selected', path: '/selected/note.txt' })
   } finally {
@@ -328,7 +336,7 @@ describe('mode-aware wire contribution', () => {
   it('shares step bindings with the SDK and rejects a binding replaced after the step pinned it', async () => {
     const { ctx, runtime, systemPrompt } = await setup({ mode: 'ptc' })
     try {
-      const agent = stepAgent(ctx, 'conditional-ptc')
+      const agent = await stepAgent(ctx, 'conditional-ptc')
       const offers = new AgentToolRegistry()
       ctx.tools.include(offers)
       const execute = vi.fn(async () => 'done')
@@ -370,7 +378,7 @@ describe('mode-aware wire contribution', () => {
   it('pins the bindings a step first declared, so later registrations wait for the next step', async () => {
     const { ctx, executor, runtime } = await setup({ mode: 'ptc' })
     try {
-      const agent = stepAgent(ctx, 'pinned-ptc')
+      const agent = await stepAgent(ctx, 'pinned-ptc')
       const calls = registerEcho(ctx)
       const toolStep = ToolStep.capture(ctx.tools, agent)
       const registry = executor as PtcToolRegistry
@@ -401,6 +409,31 @@ describe('mode-aware wire contribution', () => {
     }
   })
 
+  it('renders PTC guidance for a step that declares an entry derived from its entry', async () => {
+    const { ctx, systemPrompt } = await setup({ mode: 'native' })
+    registerEcho(ctx)
+    const { scope, agent } = await mintAgentScope(ctx, 'derived')
+    const registry = new PtcToolRegistry(scope.ctx, { name: RUN_CODE_NAME })
+    registry.mountRoot()
+    const entry = registry.get(RUN_CODE_NAME)!
+    const derived: ToolDefinition = { ...entry, origin: { ...entry, origin: entry } }
+    scope.ctx.tools.setEnvironments({
+      register: () => () => {},
+      include: () => () => {},
+      get: name => name === RUN_CODE_NAME ? derived : undefined,
+      getAll: () => [derived],
+    })
+    const step = ToolStep.capture(ctx.tools, agent)
+    expect(step.declarations).toEqual([derived])
+    expect(registry.declaredBy(step)).toBe(true)
+    expect(registry.declaredBy(undefined)).toBe(false)
+    expect(registry.declaredBy(ToolStep.capture({ getAll: () => [{ ...entry }] }, agent))).toBe(false)
+    const sections = (await systemPrompt.assemble({ scope: agent, toolStep: step })).sections
+      .filter(section => section.name === 'tools:ptc-only' || section.name === 'tools:sdk')
+      .map(section => section.text !== '')
+    expect(sections).toEqual([true, true])
+  })
+
   it('fails a program call from a step that did not declare the entry and renders PTC guidance only for declaring steps', async () => {
     const { ctx, systemPrompt, runtime } = await setup({ mode: 'native' })
     registerEcho(ctx)
@@ -427,6 +460,7 @@ describe('mode-aware wire contribution', () => {
   it('waits for its runtime and follows runtime withdrawal and replacement', async () => {
     const ctx = new Context()
     onTestFinished(async () => { await ctx.fiber.dispose() })
+    await ctx.plugin(MemorySessionDataService)
     await ctx.plugin(SessionProjections)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
@@ -732,6 +766,7 @@ describe('mode-aware wire contribution', () => {
     const ctx = new Context()
     onTestFinished(async () => { await ctx.fiber.dispose() })
     provideWorkingDirectoryFixture(ctx)
+    await ctx.plugin(MemorySessionDataService)
     await ctx.plugin(SessionProjections)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
@@ -845,13 +880,16 @@ describe('mode-aware wire contribution', () => {
   it('removes run_code and the SDK section when the registry fiber disposes (HMR safety)', async () => {
     const ctx = new Context()
     provideWorkingDirectoryFixture(ctx)
+    await ctx.plugin(MemorySessionDataService)
     await ctx.plugin(SessionProjections)
     await ctx.plugin(SystemPrompt, {})
     await ctx.plugin(FakeRuntime, {})
     const fiber = await ctx.plugin(ToolRuntime)
     await ctx.plugin(PtcRegistryPlugin)
-    expect(new PtcToolRegistry(ctx, { name: RUN_CODE_NAME }).get(RUN_CODE_NAME)!).toBeDefined()
-    const agent = stepAgent(ctx, 'ptc-registry-disposal')
+    // The root entry's programs act on the machine its call runs on.
+    expect(ctx.tools.get(RUN_CODE_NAME)?.environment).toBe('bound')
+    expect(new PtcToolRegistry(ctx, { name: RUN_CODE_NAME, environment: 'explicit' }).get(RUN_CODE_NAME)?.environment).toBe('explicit')
+    const agent = await stepAgent(ctx, 'ptc-registry-disposal')
     const session = agent.session
     await commitPrompt(ctx, session, agent)
     await fiber.dispose()
@@ -2330,6 +2368,7 @@ describe('the run_code dispatch bridge', () => {
   it('executing run_code under a missing runtime is a structured isError, not a crash', async () => {
     const ctx = new Context()
     provideWorkingDirectoryFixture(ctx)
+    await ctx.plugin(MemorySessionDataService)
     await ctx.plugin(SessionProjections)
     await ctx.plugin(SystemPrompt, {})
     await ctx.plugin(ToolRuntime)
@@ -2343,6 +2382,7 @@ describe('the run_code dispatch bridge', () => {
   it('refuses an agent-owned program before dispatch when its directory owner is missing', async () => {
     const ctx = new Context()
     try {
+      await ctx.plugin(MemorySessionDataService)
       await ctx.plugin(SessionProjections)
       await ctx.plugin(SystemPrompt)
       await ctx.plugin(ToolRuntime)
@@ -2563,7 +2603,7 @@ describe('the run_code dispatch bridge', () => {
         return Promise.resolve(observedDepth)
       },
     }))
-    const session = Session.create(brandString<SessionId>('deep-code-arguments'))
+    const session: SessionInterface = await createUnpublishedSession(ctx, { id: brandString<SessionId>('deep-code-arguments') })
     const agent = { ctx, session } as Agent
     runtime.behavior = async (request) => {
       let nested: JsonValue = 'leaf'
@@ -2751,8 +2791,11 @@ describe('the run_code dispatch bridge', () => {
     })
   })
 
-  it('a tool/ptc-dispatch event never derives a model message', () => {
-    const session = Session.create(brandString<SessionId>('ptc-derive'))
+  it('a tool/ptc-dispatch event never derives a model message', async () => {
+    const ctx = new Context()
+    await ctx.plugin(MemorySessionDataService)
+    onTestFinished(() => ctx.fiber.dispose())
+    const session = await createUnpublishedSession(ctx, { id: brandString<SessionId>('ptc-derive') })
     session.append('user/message', createUserMessage({
       content: [{ type: 'text', text: 'hi' }], source: { kind: 'user' },
     }), { surfaceOp: 'append' })
@@ -2773,6 +2816,7 @@ describe('the run_code dispatch bridge', () => {
   it('direct construction rejects a non-positive parallel subcall limit', async () => {
     const ctx = new Context()
     try {
+      await ctx.plugin(MemorySessionDataService)
       await ctx.plugin(SessionProjections)
       await ctx.plugin(SystemPrompt)
       expect(() => new PtcToolRegistry(ctx, { name: RUN_CODE_NAME, config: { maxParallelSubCalls: 0 } })).toThrow('maxParallelSubCalls')
@@ -2782,6 +2826,7 @@ describe('the run_code dispatch bridge', () => {
   it('direct construction exposes the PTC transport without configuration', async () => {
     const ctx = new Context()
     provideWorkingDirectoryFixture(ctx)
+    await ctx.plugin(MemorySessionDataService)
     await ctx.plugin(SessionProjections)
     await ctx.plugin(SystemPrompt, {})
     await ctx.plugin(ToolRuntime)
@@ -2792,6 +2837,7 @@ describe('the run_code dispatch bridge', () => {
   it('defaults to native mode under direct construction with no config', async () => {
     const ctx = new Context()
     provideWorkingDirectoryFixture(ctx)
+    await ctx.plugin(MemorySessionDataService)
     await ctx.plugin(SessionProjections)
     await ctx.plugin(SystemPrompt, {})
     await ctx.plugin(ToolRuntime)
@@ -2803,6 +2849,7 @@ describe('the run_code dispatch bridge', () => {
   it('denies a model-direct native-tool call under PTC mode as UNKNOWN_TOOL', async () => {
     const ctx = new Context()
     provideWorkingDirectoryFixture(ctx)
+    await ctx.plugin(MemorySessionDataService)
     await ctx.plugin(SessionProjections)
     await ctx.plugin(SystemPrompt, {})
     await ctx.plugin(ToolRuntime)
@@ -2824,6 +2871,7 @@ describe('the run_code dispatch bridge', () => {
   it('routes a pre-aborted collapsed call through ABORTED_BEFORE_DISPATCH', async () => {
     const ctx = new Context()
     provideWorkingDirectoryFixture(ctx)
+    await ctx.plugin(MemorySessionDataService)
     await ctx.plugin(SessionProjections)
     await ctx.plugin(SystemPrompt, {})
     await ctx.plugin(ToolRuntime)
@@ -3048,12 +3096,69 @@ describe('host environment reset', () => {
     const result = await setup()
     onTestFinished(async () => { await result.ctx.fiber.dispose() })
     vi.spyOn(result.runtime, 'retainsState', 'get').mockReturnValue(true)
-    const { agent, scope } = await mintAgentScope(result.ctx)
-    const inject = vi.fn<Agent['inject']>()
-    agent.inject = inject
+    await result.ctx.plugin(SessionStore)
+    const { agent, scope } = await mintAgentScope(result.ctx, 'retained', await createLiveSession(result.ctx, { id: brandString<SessionId>('retained') }))
     const executor = result.executor as PtcToolRegistry
-    return { ...result, agent, scope, inject, reset: () => executor.reset(agent) }
+    const step = (enter = true) => result.ctx.waterfall('agent/pre-step', {
+      agent, messages: [], turn: 1, step: 1, signal: testToolSignal, modelSelection: { provider: 'mock', model: 'mock' },
+    }, async () => enter ? { kind: 'enter', messages: [] } : { kind: 'reject' })
+    return { ...result, agent, scope, step, reset: () => executor.reset(agent) }
   }
+
+  it('delivers a loss once for the runtime and Agent that owned the environment', async () => {
+    const { ctx, runtime, agent, step } = await retainedSetup()
+    const other = ctx.isolate('ptcRuntime')
+    await other.plugin(FakeRuntime)
+    expect((await runCode(ctx, 'let value = 1', { agent })).isError).toBe(false)
+    const otherRuntime = other.ptcRuntime as FakeRuntime
+    otherRuntime.loseState(agent)
+    runtime.loseState({})
+    expect(await step(true)).toEqual({ kind: 'enter', messages: [] })
+    runtime.loseState(agent)
+    expect(await step(false)).toEqual({ kind: 'reject' })
+    const proposal = await step(true)
+    expect(proposal).toMatchObject({ kind: 'enter', messages: [{ source: { kind: 'ptc-mode' } }] })
+    if (proposal.kind !== 'enter') throw new Error('Expected a model step')
+    agent.session.append('user/message', proposal.messages[0]!, { surfaceOp: 'append' })
+    expect(await step(true)).toEqual({ kind: 'enter', messages: [] })
+  })
+
+  it('defers a lost environment reminder while another root hides the program', async () => {
+    const { ctx, scope, runtime, agent, executor, step } = await retainedSetup()
+    registerEcho(ctx)
+    expect((await runCode(ctx, 'let value = 1', { agent })).isError).toBe(false)
+    const remove = scope.ctx.tools.setRoot(new NativeToolRegistry())
+    expect(ctx.tools.getAll(agent).map(tool => tool.name)).toEqual(['echo'])
+    runtime.loseState(agent)
+    expect(await step()).toEqual({ kind: 'enter', messages: [] })
+    remove()
+    scope.ctx.tools.setRoot(executor)
+    expect(await step()).toMatchObject({ kind: 'enter', messages: [{ source: { kind: 'ptc-mode' } }] })
+  })
+
+  it.each(['PTC root', 'standalone program'])('delivers the reminder when the %s exposes the program as an SDK binding', async (parent) => {
+    const { ctx, runtime, executor, scope, agent, step } = await retainedSetup()
+    const nested = new PtcToolRegistry(ctx, { name: 'nested_code', runtime })
+    const unmount = scope.ctx.tools.setRoot(nested)
+    const result = await executeCall(ctx, { agent, name: 'nested_code', callId: brandString<ToolCallId>('nested'),
+      signal: testToolSignal, arguments: { code: 'let value = 1', description: 'Save a variable' } })
+    expect(result.isError).toBe(false)
+    runtime.loseState(agent)
+    unmount()
+    const outer = parent === 'PTC root' ? executor : new PtcToolRegistry(ctx, { name: 'wrapper', runtime })
+    if (parent === 'PTC root') scope.ctx.tools.setRoot(outer)
+    else {
+      const native = new NativeToolRegistry()
+      native.include(outer)
+      scope.ctx.tools.setRoot(native)
+    }
+    expect(await step()).toEqual({ kind: 'enter', messages: [] })
+    outer.include(nested)
+    const next = await step()
+    if (next.kind !== 'enter') throw new Error('Expected a model step')
+    expect(next.messages).toHaveLength(1)
+    expect(next.messages[0]!.content[0]).toHaveProperty('text', expect.stringContaining('fresh persistent PTC environment for `nested_code`'))
+  })
 
   it('keeps reset outside the model schema, prompt, and SDK', async () => {
     const { ctx, systemPrompt, agent, scope } = await retainedSetup()
@@ -3066,19 +3171,15 @@ describe('host environment reset', () => {
     expect(assembly.sections.map(section => section.text).join('\n')).not.toContain('reset_code')
   })
 
-  it('clears the exact Agent owner and queues a model-visible state-loss notice', async () => {
-    const { runtime, agent, reset, inject } = await retainedSetup()
+  it('releases the exact owner without reporting a loss when no environment existed', async () => {
+    const { runtime, agent, reset, step } = await retainedSetup()
     const release = vi.spyOn(runtime, 'release').mockResolvedValue(undefined)
     await reset()
     expect(release).toHaveBeenCalledExactlyOnceWith(agent)
-    expect(inject).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-      content: [{ type: 'text', text: 'Program environment reset; retained variables cleared. Completed tool effects remain.' }],
-      source: { kind: 'ptc-mode' },
-    }))
+    expect(await step()).toEqual({ kind: 'enter', messages: [] })
     vi.spyOn(runtime, 'retainsState', 'get').mockReturnValue(false)
     await expect(reset()).rejects.toThrow('does not retain an environment')
     expect(release).toHaveBeenCalledOnce()
-    expect(inject).toHaveBeenCalledOnce()
   })
 
   it('releases a nonresponsive program independently and waits for started nested-tool cleanup', async () => {
@@ -3112,18 +3213,17 @@ describe('host environment reset', () => {
   })
 
   it('reports failed cleanup, refuses further code, and allows explicit reset retry', async () => {
-    const { ctx, runtime, agent, reset, inject } = await retainedSetup()
+    const { ctx, runtime, agent, reset, step } = await retainedSetup()
     const release = vi.spyOn(runtime, 'release').mockResolvedValue(undefined).mockRejectedValueOnce(new Error('process cleanup failed'))
     const run = vi.spyOn(runtime, 'run')
     await expect(reset()).rejects.toThrow(CodeResetFailedError)
-    expect(inject).not.toHaveBeenCalled()
+    expect(await step()).toEqual({ kind: 'enter', messages: [] })
     const blocked = await runCode(ctx, '1', { agent })
     expect(blocked.isError).toBe(true)
     expect(blocked.error?.info?.code).toBe('CODE_RUN_FAILED')
     expect(blocked.content.find(block => block.type === 'text')?.text).toContain('Ask the host to reset it before running more code')
     expect(run).not.toHaveBeenCalled()
     await reset()
-    expect(inject).toHaveBeenCalledOnce()
     expect(release).toHaveBeenCalledTimes(2)
     expect((await runCode(ctx, '1', { agent })).isError).toBe(false)
   })
@@ -3207,7 +3307,7 @@ describe('per-program execution controls', () => {
       executionInstructions: { get: () => 'Programs start with an empty environment.' },
       timeout: { get: () => ({ defaultMs: 120_000, maxMs: 600_000 }) },
     })
-    const session = state.ctx.sessions.create(brandString<SessionId>('program-controls'))
+    const session = await createLiveSession(state.ctx, { id: brandString<SessionId>('program-controls') })
     session.append('turn/start', { turn: 1 })
     const agent = { ctx: state.ctx, session } as Agent
     const execute = (args: Record<string, unknown>, signal = testToolSignal) => state.tools.execute({
@@ -3216,6 +3316,95 @@ describe('per-program execution controls', () => {
     })
     return { ...state, agent, session, execute }
   }
+
+  it('reports a structured run failure when directory recovery changes the workspace before dispatch', async () => {
+    const { ctx, runtime, session, execute } = await controlledSetup()
+    onTestFinished(async () => { await ctx.fiber.dispose() })
+    vi.spyOn(ctx.workingDirectory, 'ensure').mockImplementationOnce(async () => {
+      session.append('workspace-root/change', { cwd: '/restored' })
+      return '/restored'
+    })
+    const result = await execute({})
+    expect(result.error).toEqual({
+      message: 'The workspace root changed to "/restored". The current program was stopped.',
+      info: { name: 'CodeRunFailedError', code: 'CODE_RUN_FAILED' },
+    })
+    expect(runtime.lastRequest).toBeUndefined()
+  })
+
+  it('delivers the tool that committed a workspace switch and cancels its concurrent sibling', async () => {
+    const { ctx, runtime, session, execute } = await controlledSetup()
+    onTestFinished(async () => { await ctx.fiber.dispose() })
+    const switched = Promise.withResolvers<undefined>()
+    let siblingCancelled = false
+    ctx.tools.register(defineTool({
+      name: 'workspace', description: 'Observe or move the workspace.', isConcurrencySafe: () => true,
+      parameters: { move: { type: 'boolean', required: true } },
+      output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
+      async execute({ move }, exec) {
+        if (move) {
+          session.append('workspace-root/change', { cwd: '/checkout' })
+          switched.resolve(undefined)
+          exec.signal.throwIfAborted()
+          return 'entered checkout'
+        }
+        await switched.promise
+        siblingCancelled = exec.signal.aborted
+        return 'sibling'
+      },
+    }))
+    runtime.behavior = async ({ bindings }) => {
+      const workspace = bindings[0]!.functions.workspace!
+      await Promise.allSettled([workspace({ move: false }), workspace({ move: true })])
+      return { output: [], error: { kind: 'abort', message: 'execution canceled' } }
+    }
+    const result = await execute({})
+    expect(siblingCancelled).toBe(true)
+    expect(result.error?.message).toContain('The workspace root changed to "/checkout"')
+    expect(result.additionalContexts).toMatchObject([{ content: [{ text: 'entered checkout' }] }])
+  })
+
+  it.each(['reset', 'unload', 'mode change'] as const)('cancels the switching tool on a subsequent %s', async (action) => {
+    const { ctx, runtime, session, agent, execute } = await controlledSetup()
+    onTestFinished(async () => { await ctx.fiber.dispose() })
+    vi.spyOn(runtime, 'retainsState', 'get').mockReturnValue(true)
+    agent.inject = vi.fn()
+    let registry!: PtcToolRegistry
+    const owner = ctx.plugin(Object.assign((inner: Context) => {
+      registry = new PtcToolRegistry(createScope(inner, agent).ctx, { name: RUN_CODE_NAME })
+      registry.mountRoot()
+    }, { inject: ['tools', 'systemPrompt'] }))
+    await owner
+    const switched = Promise.withResolvers<AbortSignal>()
+    const finish = Promise.withResolvers<undefined>()
+    ctx.tools.register(defineTool({
+      name: 'workspace', description: 'Switch workspaces and wait for cleanup.', parameters: {},
+      output: { schema: { type: 'null' }, render: () => [] },
+      async execute(_args, exec) {
+        session.append('workspace-root/change', { cwd: '/checkout' })
+        switched.resolve(exec.signal)
+        await finish.promise
+        return null
+      },
+    }))
+    runtime.behavior = async ({ bindings }) => {
+      await Promise.allSettled([bindings[0]!.functions.workspace!({})])
+      return { output: [], error: { kind: 'abort', message: 'execution canceled' } }
+    }
+    const running = execute({})
+    let stopping: Promise<void> | undefined
+    try {
+      const signal = await switched.promise
+      expect(signal.aborted).toBe(false)
+      if (action === 'reset') stopping = registry.reset(agent)
+      else if (action === 'unload') stopping = owner.dispose()
+      else setSandboxMode(session, 'workspace-write')
+      await vi.waitFor(() => { expect(signal.aborted).toBe(true) })
+    } finally {
+      finish.resolve(undefined)
+      await Promise.all([running, stopping])
+    }
+  })
 
   it('executes an agentless confined program without a Session execution scope', async () => {
     const { ctx, runtime } = await controlledSetup()
@@ -3465,6 +3654,7 @@ it.each([
 ] as const)('settles nested calls after the PTC $unload fiber unloads (Agent: $owned)', async ({ owned, unload }) => {
   const ctx = new Context()
   provideWorkingDirectoryFixture(ctx)
+  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(SessionProjections)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
@@ -3484,7 +3674,7 @@ it.each([
     await release.promise
     return printed(await request.bindings[0]!.functions.echo!({}))
   }
-  const agent = { ctx, id: brandString<SessionId>('unloading-ptc'), session: Session.create(brandString<SessionId>('unloading-ptc')) } as Agent
+  const agent = { ctx, id: brandString<SessionId>('unloading-ptc'), session: await createUnpublishedSession(ctx, { id: brandString<SessionId>('unloading-ptc') }) as SessionInterface } as Agent
   const input = {
     calls: [{ type: 'tool-call' as const, id: brandString<ToolCallId>('unloading-program'), name: RUN_CODE_NAME,
       arguments: JSON.stringify({ code: 'return await tools.echo({})', description: 'Invoke retained tool after unload' }) }],
@@ -3505,6 +3695,74 @@ it.each([
     await Promise.allSettled([pending])
     await ctx.fiber.dispose()
   }
+})
+
+it('releases retained environments on idle and active workspace root changes before the next step', async () => {
+  const { ctx, runtime } = await setup()
+  onTestFinished(async () => { await ctx.fiber.dispose() })
+  vi.spyOn(runtime, 'retainsState', 'get').mockReturnValue(true)
+  vi.spyOn(runtime, 'sandboxMode', 'get').mockReturnValue('read-only')
+  await ctx.plugin(SessionStore)
+  await ctx.plugin(SandboxPolicy, { mode: 'read-only', workspaceRoot: process.cwd() })
+  const { agent } = await mintAgentScope(ctx, 'workspace-release', await createLiveSession(ctx, { id: brandString<SessionId>('workspace-release') }))
+  const release = vi.spyOn(runtime, 'release').mockImplementation(async (owner) => {
+    runtime.loseState(owner)
+  })
+  const step = () => ctx.waterfall('agent/pre-step', {
+    agent, messages: [], turn: 1, step: 1, signal: testToolSignal, modelSelection: { provider: 'mock', model: 'mock' },
+  }, async () => ({ kind: 'enter', messages: [] }))
+
+  expect((await runCode(ctx, 'let value = 1', { agent })).isError).toBe(false)
+  const base = await ctx.workingDirectory.ensure(agent, testToolSignal)
+  agent.session.append('workspace-root/change', { cwd: `${base}-next` })
+  const proposal = await step()
+  expect(release).toHaveBeenCalledTimes(1)
+  expect(proposal).toMatchObject({ kind: 'enter', messages: [{ source: { kind: 'ptc-mode' } }] })
+  if (proposal.kind !== 'enter') throw new Error('Expected a model step')
+  agent.session.append('user/message', proposal.messages[0]!, { surfaceOp: 'append' })
+
+  ctx.tools.register(defineTool({
+    name: 'switch_root', description: 'Switch workspace root.', parameters: {},
+    output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
+    execute: async () => {
+      agent.session.append('workspace-root/change', { cwd: `${base}-third` })
+      return 'switched'
+    },
+  }))
+  runtime.behavior = async (request) => {
+    await request.bindings[0]!.functions.switch_root!({})
+    await new Promise<void>((resolve) => {
+      request.signal?.addEventListener('abort', () => { resolve() }, { once: true })
+    })
+    return { output: [], error: { kind: 'abort', message: 'aborted' } }
+  }
+  const active = await runCode(ctx, 'await tools.switch_root({})', { agent })
+  expect(active.isError).toBe(true)
+  expect(release).toHaveBeenCalledTimes(2)
+  expect(await step()).toMatchObject({ kind: 'enter', messages: [{ source: { kind: 'ptc-mode' } }] })
+})
+
+it('keeps the latest idle release tracked when a prior workspace-root release fails', async () => {
+  const { ctx, runtime } = await setup()
+  onTestFinished(async () => { await ctx.fiber.dispose() })
+  vi.spyOn(runtime, 'retainsState', 'get').mockReturnValue(true)
+  vi.spyOn(runtime, 'sandboxMode', 'get').mockReturnValue('read-only')
+  await ctx.plugin(SessionStore)
+  await ctx.plugin(SandboxPolicy, { mode: 'read-only', workspaceRoot: process.cwd() })
+  const { agent } = await mintAgentScope(ctx, 'workspace-release-overlap', await createLiveSession(ctx, { id: brandString<SessionId>('workspace-release-overlap') }))
+  const first = Promise.withResolvers<undefined>()
+  const release = vi.spyOn(runtime, 'release').mockImplementationOnce(() => first.promise)
+
+  expect((await runCode(ctx, 'let value = 1', { agent })).isError).toBe(false)
+  const base = await ctx.workingDirectory.ensure(agent, testToolSignal)
+  agent.session.append('workspace-root/change', { cwd: `${base}-first` })
+  agent.session.append('workspace-root/change', { cwd: `${base}-second` })
+  first.reject(new Error('release failed'))
+
+  expect(await ctx.waterfall('agent/pre-step', {
+    agent, messages: [], turn: 1, step: 1, signal: testToolSignal, modelSelection: { provider: 'mock', model: 'mock' },
+  }, async () => ({ kind: 'enter', messages: [] }))).toEqual({ kind: 'enter', messages: [] })
+  expect(release).toHaveBeenCalledTimes(1)
 })
 
 function admittedMessages(assembly: import('@deepseek-ai/dsh-system-prompt').PromptAssembly) {

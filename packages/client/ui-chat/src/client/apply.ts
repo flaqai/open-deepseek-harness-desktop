@@ -74,6 +74,7 @@ export const CHAT_NODE_INJECT: ChatNodeInjected = {
     },
     disclosure: (_standard, { disclosureReset }) => bindDisclosure(disclosureReset),
     groupAction: (_standard, { useGroupAction }) => useGroupAction,
+    presentation: (_standard, { usePresentation }) => usePresentation,
   },
 }
 
@@ -192,7 +193,7 @@ export function apply(ctx: Context): void {
   const performancePolicy = new PerformanceUsagePolicy(chatSettings)
   ctx.effect(() => () => { transcriptView.dispose(); performancePolicy.dispose() })
   const performanceUsage = performancePolicy.mode
-  registerChatNodeRenderers(ctx, performanceUsage, presentation)
+  registerChatNodeRenderers(ctx, performanceUsage)
   ctx.slots.registerFactory({
     name: 'conversation.chat.user.content', scope: 'session', locale: NS,
     children: { 'conversation.chat.user.images': { kind: 'single', scope: 'session' } },
@@ -271,6 +272,7 @@ export function apply(ctx: Context): void {
         if (binding === undefined) throw new Error(`ui-chat: unknown session "${sessionId}"`)
         const session = binding.session
         const chat = chatSource(binding)
+        const resolveFilePath = sessionFilePath(ctx, sessionId)
         return {
           ...nodeSources(binding),
           fileDrag: ctx.fileDrag.actions,
@@ -297,10 +299,10 @@ export function apply(ctx: Context): void {
             await Promise.resolve()
           },
           revealFile: async (path) => {
-            const result = await ctx.remote.session.openWorkspacePath({ path, action: 'reveal' })
+            const result = await ctx.remote.desktopFiles.open({ path: resolveFilePath(path), action: 'reveal' })
             if (!result.ok) throw result.error
           },
-          resolveFilePath: sessionFilePath(ctx, sessionId),
+          resolveFilePath,
           openExternalLink: (url) => {
             if (linkOpening.getSnapshot() === 'sidebar' && ctx.get('sidebarRightTabs')?.get('browser') !== undefined) {
               ctx.sidebarRight.openTab('browser', { params: { url } })

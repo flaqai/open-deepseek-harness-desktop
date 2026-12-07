@@ -25,25 +25,6 @@
       "integrity": "sha512-gWM3D3Rq6z3Plh1nFFfrV1FKKGm1OWpjWGSgUZXjqbmt/xQ+AVT/M6YFV3hpnMjXTKxzDvrPUo01Nl1FarDdkQ=="
     },
     {
-      "seedId": "dsh-better-sidebar",
-      "packageName": "dsh-better-sidebar",
-      "version": "0.32.1",
-      "profile": "web",
-      "installPolicy": "startup",
-      "registrySpec": "dsh-better-sidebar@0.32.1",
-      "refreshPolicy": "pinned",
-      "managedUpgradeFrom": [
-        "0.16.1",
-        "0.21.1",
-        "0.24.1"
-      ],
-      "approvedBuilds": [
-        "node-pty"
-      ],
-      "archive": "dsh-better-sidebar-0.32.1.tgz",
-      "integrity": "sha512-UcIEAkLuZXz0SkNDwMtycCoO59yCasowG6DqhxkG+jAjQfofF0BbXIOctfjqsU8WyaP6XoSvi4LgMFhEfinBsw=="
-    },
-    {
       "seedId": "dsh-pocket",
       "packageName": "dsh-pocket",
       "version": "2.12.0",

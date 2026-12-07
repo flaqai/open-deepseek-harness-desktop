@@ -116,3 +116,13 @@ it.skipIf(process.platform === 'win32').each(['source digest', 'build key', 'arc
   writeFileSync(join(f.payload, CUA_MANIFEST), JSON.stringify(f.manifest))
   expect(() => { stageCuaHelperPayload(f.payload, join(f.root, 'consumer'), identity) }).toThrow()
 })
+
+it.skipIf(process.platform === 'win32')('retains the original build commit and version when consuming identical helper sources', () => {
+  const f = fixture()
+  f.manifest.version = '0.9.0'
+  f.manifest.commit = 'c'.repeat(40)
+  writeFileSync(join(f.payload, CUA_MANIFEST), JSON.stringify(f.manifest))
+  const consumer = join(f.root, 'consumer')
+  stageCuaHelperPayload(f.payload, consumer, identity)
+  expect(JSON.parse(readFileSync(join(consumer, CUA_MANIFEST), 'utf8'))).toEqual(f.manifest)
+})

@@ -2,14 +2,17 @@
  * The review page's detail of one change request: its header with state, repository, labels, title, author, times, and
  * branches; the merge action beside the actions that open the change request on its code host, copy its link, and read
  * it again; and the summary, changes, and chat tabs. The summary shows the description and the activity beside the
- * status column. While the change request is read, a skeleton of the same layout stands in for it.
+ * status column. While the change request is read, a skeleton of the same layout stands in for it. The header starts
+ * with the control that hides or shows the list column, or goes back to it where the page shows one column; that
+ * control names the page while the list column, whose heading names it, does not show, and its accessible name then
+ * starts with that name.
  */
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import {
   Button, IconCheckOutlineRegular, IconChevronLeftOutlineRegular, IconCopyOutlineRegular, IconEllipsisOutlineRegular,
-  IconPanelLeftOutlineRegular, MarkdownText, Menu, Tooltip, type MenuEntry,
+  MarkdownText, Menu, Tooltip, type MenuEntry,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {
@@ -21,7 +24,7 @@ import loading from '../ChangesLoading.module.css'
 import { ChangeRequestPrimary, type ChangeRequestActions } from '../ChangeRequestCard.tsx'
 import { openOnLabel } from '../forge-copy.ts'
 import { formatAgo } from '../format.ts'
-import { ChangeRequestGlyph, ForgeGlyph } from '../glyphs.tsx'
+import { ChangeRequestGlyph, ForgeGlyph, ListPanelGlyph } from '../glyphs.tsx'
 import { RefreshGlyph } from '../RefreshGlyph.tsx'
 import type { StreamRead } from './host-stream.ts'
 import type { ForgePanelKey, NS } from '../locales.ts'
@@ -140,24 +143,36 @@ function useDescription(url: string, updatedAt: string | null, read: ReviewDetai
   return { description: current?.description ?? null, failure: current?.failure ?? null, retry: () => { setAttempt(value => value + 1) } }
 }
 
+/** The button that marks a draft ready for review. */
+function ReadyButton({ frame, markReady, t }: {
+  readonly frame: ForgeReviewChangeRequest
+  readonly markReady: NonNullable<ChangeRequestActions['markReady']>
+  readonly t: Translate
+}) {
+  // One request at a time: the action stays disabled until the previous one settles.
+  const [busy, setBusy] = useState(false)
+  const submit = useCallback((): void => {
+    setBusy(true)
+    void markReady(frame).finally(() => { setBusy(false) })
+  }, [frame, markReady])
+  return (
+    <Button size="sm" variant="outline" className={css.readyAction} disabled={busy} onClick={submit}>
+      {t('change.markReady')}
+    </Button>
+  )
+}
+
 /** The ready-for-review action of an open draft, when the surface offers it. */
 function MarkReady({ frame, actions, t }: {
   readonly frame: ForgeReviewChangeRequest
   readonly actions: ChangeRequestActions
   readonly t: Translate
 }): ReactNode {
-  // One request at a time: the action stays disabled until the previous one settles.
-  const [busy, setBusy] = useState(false)
   const { markReady } = actions
   if (markReady === undefined) return null
   return (
     <div className={css.primary}>
-      <Button size="sm" variant="outline" className={css.readyAction} disabled={busy} onClick={() => {
-        setBusy(true)
-        void markReady(frame).finally(() => { setBusy(false) })
-      }}>
-        {t('change.markReady')}
-      </Button>
+      <ReadyButton frame={frame} markReady={markReady} t={t} />
     </div>
   )
 }
@@ -184,14 +199,21 @@ function LinkActions({ url, forge, actions, onRefresh, t }: {
     return () => { clearTimeout(timer) }
   }, [copied])
   const openLabel = openOnLabel(t, forge?.label ?? null)
-  const copy = (): void => {
+  const copy = useCallback((): void => {
     actions.copyLink(url)
     setCopied(true)
-  }
-  const refresh = (): void => {
+  }, [actions, url])
+  const refresh = useCallback((): void => {
     setRefreshing(true)
     void Promise.resolve(onRefresh()).finally(() => { setRefreshing(false) })
-  }
+  }, [onRefresh])
+  const close = useCallback((): void => { setOpen(false) }, [])
+  const select = useCallback((id: string): void => {
+    setOpen(false)
+    if (id === 'open') actions.openLink(url)
+    else if (id === 'copy') copy()
+    else refresh()
+  }, [actions, copy, refresh, url])
   const items: MenuEntry[] = [
     { id: 'open', label: openLabel },
     { id: 'copy', label: t('change.copy') },
@@ -219,7 +241,7 @@ function LinkActions({ url, forge, actions, onRefresh, t }: {
       <span className={css.moreAction}>
         <Menu
           open={open}
-          onClose={() => { setOpen(false) }}
+          onClose={close}
           portal
           align="end"
           anchor={(
@@ -231,12 +253,7 @@ function LinkActions({ url, forge, actions, onRefresh, t }: {
             </Tooltip>
           )}
           items={items}
-          onSelect={(id) => {
-            setOpen(false)
-            if (id === 'open') actions.openLink(url)
-            else if (id === 'copy') copy()
-            else refresh()
-          }}
+          onSelect={select}
         />
       </span>
     </>
@@ -314,20 +331,34 @@ export function ReviewDetail({
   const frame = read.frame
   const snapshot = frame?.snapshot ?? null
   const description = useDescription(url, snapshot?.updatedAt ?? null, readDescription)
+  // The list column's heading names the page. While that column does not show, the control that brings it back does.
+  const pageName = <span className={css.pageName}>{t('reviewPage.title')}</span>
+  // A control's accessible name is its content: the page name where it is drawn, then the action, which is never
+  // drawn. The space between them is a text node of the control itself, because a name computed from content drops
+  // the white space at the edges of each child and joins inline children without any.
+  const action = (text: string): ReactNode => <>{' '}<span className={css.visuallyHidden}>{text}</span></>
+  const toggleLabel = t(listHidden ? 'reviewPage.showList' : 'reviewPage.hideList')
   const listToggle = (
     <>
-      <button type="button" className={clsx(css.iconButton, css.backButton)} aria-label={t('reviewPage.back')} onClick={onBack}>
+      <button type="button" className={clsx(css.iconButton, css.backButton, css.namedButton)} onClick={onBack}>
         <IconChevronLeftOutlineRegular size={16} />
+        {pageName}
+        {action(t('reviewPage.back'))}
       </button>
-      <Tooltip label={t(listHidden ? 'reviewPage.showList' : 'reviewPage.hideList')} side="bottom">
-        <button type="button" className={clsx(css.iconButton, css.listToggle)} aria-pressed={!listHidden}
-          aria-label={t(listHidden ? 'reviewPage.showList' : 'reviewPage.hideList')} onClick={onToggleList}>
-          <IconPanelLeftOutlineRegular size={16} />
+      <Tooltip label={toggleLabel} side="bottom">
+        <button type="button" className={clsx(css.iconButton, css.listToggle, listHidden && css.namedButton)} aria-pressed={!listHidden}
+          onClick={onToggleList}>
+          <ListPanelGlyph />
+          {listHidden && pageName}
+          {action(toggleLabel)}
         </button>
       </Tooltip>
     </>
   )
   const forge = frame?.forge ?? null
+  const retryDetail = useCallback((): void => { void (read.stopped !== null ? read.retry : actions.retry)() }, [actions, read])
+  const openDetail = useCallback((): void => { actions.openLink(url) }, [actions, url])
+  const openChanges = useCallback((): void => { onTab('changes') }, [onTab])
   if (frame === undefined || snapshot === null) {
     const failure = frame?.update !== undefined && frame.update !== null && 'failure' in frame.update ? frame.update.failure : undefined
     const stopped = read.stopped !== null
@@ -382,8 +413,8 @@ export function ReviewDetail({
           <p className={css.emptyTitle}>{failure === undefined ? t('reviewPage.loadFailed') : t(FAILURE[failure.code])}</p>
           {failure !== undefined && failure.message !== '' && <p className={css.emptyHint}>{failure.message}</p>}
           <div className={css.actions}>
-            <Button size="sm" variant="outline" onClick={() => { void (stopped ? read.retry : actions.retry)() }}>{t('retry')}</Button>
-            <Button size="sm" variant="outline" onClick={() => { actions.openLink(url) }}>{openOnLabel(t, forge?.label ?? null)}</Button>
+            <Button size="sm" variant="outline" onClick={retryDetail}>{t('retry')}</Button>
+            <Button size="sm" variant="outline" onClick={openDetail}>{openOnLabel(t, forge?.label ?? null)}</Button>
           </div>
         </>
       )
@@ -457,7 +488,7 @@ export function ReviewDetail({
         aria-labelledby={`forge-review-tab-${tab}`}>
         {tab === 'summary' && (
           <Summary frame={frame} snapshot={snapshot} description={description} readActivity={readActivity} addComment={addComment}
-            onOpenChanges={() => { onTab('changes') }} onOpenCommit={onOpenCommit} now={now} locale={locale} actions={actions}
+            onOpenChanges={openChanges} onOpenCommit={onOpenCommit} now={now} locale={locale} actions={actions}
             coarsePointer={coarsePointer} t={t} />
         )}
         <div className={css.changes} hidden={tab !== 'changes'}>{renderChanges(frame)}</div>

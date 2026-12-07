@@ -9,7 +9,7 @@ The setup tutorial takes a new contributor from prerequisites to a checked check
 ### Prerequisites
 
 - Node.js 24.22.3 or a newer 24.x release, or Node.js 26.13.1 or newer. CI covers 24.22.3, the latest 24, and 26; see the [Node engine floor Agent Note](../.agents/notes/implemented/process/2026-10-15-node-24-runtime-floor.md).
-- Node.js TypeScript type stripping enabled. The repository build scripts load `tsdown.config.ts` with tsdown's native config loader, so they fail when `--no-experimental-strip-types` is in `NODE_OPTIONS` or the Node.js build lacks TypeScript support; `pnpm run build` checks this first and names the cause.
+- Node.js TypeScript type stripping enabled. The repository build scripts load `tsdown.config.ts` with tsdown's native config loader and start the [compiler entry](#typescript-project-layout) as a TypeScript file, so they fail when `--no-experimental-strip-types` is in `NODE_OPTIONS` or the Node.js build lacks TypeScript support; `pnpm run build` checks this first and names the cause.
 - Corepack-enabled pnpm. The repo pins `pnpm@11.28.5` in `package.json`; run `corepack enable` if `pnpm --version` does not resolve through Corepack.
 - Git 2.26 or newer; hook setup enables Git's worktree-specific configuration extension.
 - Optional: a DeepSeek API key for the Web, headless, and ACP automation demos and real-API e2e tests.
@@ -66,7 +66,21 @@ The repository uses isolated Host and Client aggregates. An ordinary package is 
 | `tsconfig.base.json` | Shared compilerOptions and the source `paths` map. Also the resolution facade the vitest configs point vite-tsconfig-paths at: it has no `include`, so its `paths` apply to every importer. | No |
 | `tsconfig.base.client.json` | Browser compiler settings (`jsx`, DOM libs, `types: []`) extended by the Client aggregate and every `packages/client/*` package. | No |
 
-Host and Client aggregate type checks run with an 8 GiB Node old-space limit. This is a per-compiler limit; concurrent build steps need additional memory. `pnpm run build:official --serial` prevents build steps from overlapping, even with `DSH_GATE_CONCURRENCY` set; the DSH publication workflow uses this option.
+Three interchangeable TypeScript compilers compile and type-check these programs: `typescript6` is the JavaScript compiler of the `typescript` dependency; `typescript7` is the official native compiler, four to five times faster than `typescript6` on a cold `typecheck` or `build`; `tsrs` is [tsrs](https://github.com/oxc-project/tsrs), a Rust port of TypeScript 7 that is faster again and needs about half the memory of `typescript6`. A command that compiles follows the first of three rules that applies:
+
+1. `DSH_TYPESCRIPT_COMPILER` names the compiler, on any machine. A name other than these three fails before any step starts.
+2. `DSH_EXPERIMENTAL_TYPESCRIPT_COMPILER=1`, the experimental switch, selects `typescript7` on a CI machine (`CI=true`) and `tsrs` on any other. Unset or empty leaves the switch off; any other value fails before any step starts, also when the first variable names a compiler.
+3. Without either, every machine compiles with `typescript6`.
+
+The selection applies to every command that compiles, including `typecheck`, `build`, `dev:web`, the pre-push hook, and package scripts. Two gates always compile with `typescript6`: `verify-node-next-types` and `pnpm run check:windows-wine`. The compiler API that gates, Typert, tests, and editors import is the `typescript` dependency, TypeScript 6, whatever is selected. In CI, the repository variable `DSH_EXPERIMENTAL_TYPESCRIPT_COMPILER` is the experimental switch, so all workflows change compilers together. The [compiler Agent Note](../.agents/notes/implemented/process/2026-11-28-typescript-7-native-compiler.md) records the decision, the mechanism, and the measurements.
+
+Start a compiler only through the compiler entry, [`scripts/typescript-compiler.ts`](../scripts/typescript-compiler.ts). Command text runs `tsc-compat` with the arguments `tsc` takes: `tsc-compat -b tsconfig.client.json` in a package script, and `pnpm exec tsc-compat -b tsconfig.client.json` in a terminal, workflow, hook, or shell script; a repository script imports the module. The `verify-typescript-compiler` leaf of `pnpm run hygiene` rejects a compiler started any other way, because a bare `tsc` compiles with a different TypeScript major depending on the package whose script runs it.
+
+`pnpm run typecheck:cross-check` type-checks again with the official compiler of the other TypeScript major: `typescript7` where `typescript6` builds, and `typescript6` where `typescript7` or `tsrs` builds. Pull requests run it as the required job `node 24 / typecheck (other TypeScript major)`, so an error that only that major reports fails the pull request.
+
+`pnpm run verify-compiler-parity <compiler> <compiler>` compares any two of the three in step results, diagnostics, output file names, and output file bytes. Add `--outputs names` for a pair with `typescript6`, whose output text differs from the other two by design. The command removes the build output, so run it alone. Upgrade the `typescript7` and `tsrs` pins in one change, and run `verify-compiler-parity typescript7 tsrs` after it.
+
+`typescript6` runs every compilation with an 8 GiB Node old-space limit; the limit is per compiler process, so concurrent build steps need additional memory. Across the process tree, a cold `typecheck` or `build` peaks near 8 to 12 GiB with `typescript6`, near 13 GiB with `typescript7`, and at 4.5 to 7 GiB with `tsrs`. `DSH_GATE_CONCURRENCY=1` runs the steps one at a time and lowers the `typescript7` peak of `typecheck` to about 9 GiB; `pnpm run build:official --serial` prevents build steps from overlapping even with `DSH_GATE_CONCURRENCY` set, and the DSH publication workflow uses this option.
 
 Host and Client stay two aggregate programs because both sides declaration-merge the cordis `Context` interface under the same keys with different services; one program seeing both merges reports a collision. The collision exists only inside a `ts.Program` — module resolution never triggers it — which is why the solution may reference both aggregates and one paths facade may span both sides. Three disciplines follow:
 
@@ -76,20 +90,19 @@ Host and Client stay two aggregate programs because both sides declaration-merge
 
 Seven packages split Host and Client tsconfigs: `api/remotes`, `api/gateway`, `api/session-controller`, `api/workspace-controller`, `client/connection`, `session-query/session-log-export`, and `experimental/liveshare-protocol`. `api/remotes`' Host entry participates in the Host Typert graph while its Client entry imports generated `/remote` declarations; `session-log-export` keeps Node archive production out of its browser controller; `liveshare-protocol` keeps the Node wire codecs on its Host leaf and the browser viewer carrier on its Client leaf. Each split package-root `tsconfig.json` is therefore only a solution, and the two aggregates and direct consumers reference `tsconfig.host.json` or `tsconfig.client.json` respectively. The workspace `constraints` gate walks the reachable Project Reference graph and checks each referencing project's own compiler face: a single-config target remains valid from either face, while a split target must name the matching leaf rather than its solution root or opposite leaf; it discovers split packages from the presence of both leaf configs, so a new split joins the gate automatically. The [`api-remotes` README](../packages/api/remotes/README.md) and [`session-log-export` README](../packages/session-query/session-log-export/README.md) explain their splits.
 
-`pnpm run build:artifacts` emits every artifact, checking and compiling only the package references of each compiler face. Client compilation waits for Host and Desktop bundling to finish: split compiler faces rewrite shared `lib/types` files read by those bundles. Client bundling follows Client compilation. The artifact order is:
+`pnpm run build:artifacts` emits every artifact, checking and compiling only the package references of each compiler face. Client compilation waits for Host bundling because split compiler faces rewrite shared `lib/types` files. Client bundling follows Client compilation. Run `pnpm run build:community-desktop` to build the community shell after the shared artifacts.
 
 ```sh
 pnpm run build:native-system
 pnpm exec tsx scripts/generate-typert.ts
-tsc -b <tsconfig.host.json references>
+tsc-compat -b <tsconfig.host.json references>
 tsdown --env.DSH_BUILD_FACE host
-pnpm --filter @deepseek-ai/dsh-desktop run bundle
-tsc -b <tsconfig.client.json references>
-tsdown --env.DSH_BUILD_FACE client
+tsc-compat -b <tsconfig.client.json references>
+pnpm exec tsx scripts/build-client-libs.ts
 pnpm run build:web
 ```
 
-`pnpm run build:check` runs only `tsc -p tsconfig.host.json` and `tsc -p tsconfig.client.json` concurrently. Project mode checks each aggregate's repository-wide test and script program against the package declarations already on disk and never compiles a reference, so `build:check` neither detects nor rebuilds missing or stale `build:artifacts` output; missing output surfaces as compiler errors. `pnpm run build` runs both step sets as one [scheduled](../scripts/run-gates.ts) dependency graph: each aggregate check starts once its own face's package compilation finishes and overlaps the remaining artifact steps. In all three commands `DSH_GATE_CONCURRENCY` bounds concurrent steps (`1` runs them in dependency order) and `DSH_GATE_FAIL_FAST=1` stops the remaining steps at the first failure; otherwise a failure skips only its dependents, so independent errors are all reported. A failed step prints its own output, and any failure exits non-zero without writing the client build record. Host TypeScript compiler processes receive an 8 GiB V8 old-space limit for the package graph and cold aggregate checks.
+`pnpm run build:check` runs only `tsc -p tsconfig.host.json` and `tsc -p tsconfig.client.json` concurrently. Project mode checks each aggregate's repository-wide test and script program against the package declarations already on disk and never compiles a reference, so `build:check` neither detects nor rebuilds missing or stale `build:artifacts` output; missing output surfaces as compiler errors. `pnpm run build` runs both step sets as one [scheduled](../scripts/run-gates.ts) dependency graph: each aggregate check starts once its own face's package compilation finishes and overlaps the remaining artifact steps. In all three commands `DSH_GATE_CONCURRENCY` bounds concurrent steps (`1` runs them in dependency order) and `DSH_GATE_FAIL_FAST=1` stops the remaining steps at the first failure; otherwise a failure skips only its dependents, so independent errors are all reported. A failed step prints its own output, and any failure exits non-zero without writing the client build record.
 
 Choose the command by what the change needs:
 
@@ -160,6 +173,8 @@ Outside CI (`CI` other than `true`), default worker counts follow the [local wor
 ### CI gates
 
 The keyless [CI workflow](../.github/workflows/ci.yml) groups independent gates into broad lanes and runs a smaller compatibility signal across supported Node versions. Artifact consumers wait for one build within their lane. Coverage partitions reuse file timings scoped to their platform and runner pool to balance work within the configured worker limit. Native Windows lanes run in the separate [CI Windows workflow](../.github/workflows/ci-windows.yml) and Python checks in the separate [CI Python workflow](../.github/workflows/ci-python.yml), each of which can be re-run independently. Required benchmarks run separately on standard GitHub-hosted Linux; the [benchmark runner reference](../benchmarks/AGENTS.md) owns routing and the job timeout. The separate real-API workflow runs `pnpm run test:e2e` with its configured worker bound. See [scripts/run-gates.ts](../scripts/run-gates.ts) and the workflow files for the current gate and job inventory.
+
+For pull requests, require `windows checks passed` in branch protection. Both `windows-coverage` shards must succeed, and `windows-coverage-report` must confirm that every file meets its threshold. Neither the shards nor the report need separate branch protection rules. Failures in Windows observational steps do not block the pull request.
 
 The credential-free dsh dependency-layout and dsh/vendor pack rehearsals use the existing Linux self-hosted pool only when `DSH_CI_FAILOVER_LINUX=selfhosted` and the event is a trusted master push or same-repository, non-fork, non-Dependabot pull request. All other cases, including manual dispatch, use `ubuntu-24.94`; manual publication stays hosted. See the [release rehearsal runner reference](../.agents/notes/implemented/process/2026-07-26-ci-failover-runbook.md) for persistent-store isolation and fallback limits.
 

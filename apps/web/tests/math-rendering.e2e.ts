@@ -3,7 +3,8 @@ import type { Browser, Page } from 'playwright'
 import { chromium } from 'playwright'
 import { afterAll, beforeAll, describe, expect, it, onTestFailed } from 'vitest'
 import { createMessage, createUserMessage } from '@deepseek-ai/dsh-llm'
-import { SESSION_FORMAT_VERSION, Session, type SessionId } from '@deepseek-ai/dsh-session'
+import { SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session'
+import { openSyntheticSession } from './synthetic-session.ts'
 import type {} from '@deepseek-ai/dsh-session-title'
 import {
   assertFixtureInventory,
@@ -16,7 +17,6 @@ import {
   type WebScaffold,
 } from './scaffold.ts'
 import { newEnglishPage, saveFailureShot, WEB_FIXTURE_TIME } from './support.ts'
-import { brandString } from '@deepseek-ai/dsh-brand'
 
 const SNAPSHOT_DIR = fileURLToPath(new URL('./expected/math-rendering', import.meta.url))
 const UI_EXPECTED = fileURLToPath(new URL('./expected/math-rendering/ui.expected.md', import.meta.url))
@@ -25,8 +25,9 @@ const SEED_ID = 'math-rendering-web-e2e'
 const DONE = 'MATH_RENDERING_DONE'
 
 /** Build a settled assistant reply that exercises every supported math delimiter. */
-function mathFixture(): string {
-  const session = Session.create(brandString<SessionId>('math-rendering-source'))
+async function mathFixture(): Promise<string> {
+  await using fixture = await openSyntheticSession('math-rendering-source')
+  const { session } = fixture
   session.append('turn/start', {
     turn: 1,
   })
@@ -60,6 +61,33 @@ function mathFixture(): string {
           '| Symbol | Value |',
           '| --- | --- |',
           '| $\\theta$ | \\(\\frac{1}{5}\\) |',
+          '',
+          'Amounts such as $5 and $10 or US$18 stay text, and $$a^2 + b^2$$ within a line stays inline.',
+          '',
+          '$$a = b',
+          '',
+          'c = d$$',
+          '',
+          'A formula that is one line of a paragraph:',
+          '$$e = f$$',
+          'ends that paragraph. A fence does too:',
+          '$$',
+          'p = q',
+          '$$',
+          '',
+          '$$r = s$$ at the start of a sentence stays inline.',
+          '',
+          '## $$g = h$$',
+          '',
+          '- A formula under a list item, written without its indentation:',
+          '\\[',
+          'u = v',
+          '\\]',
+          '',
+          '$$',
+          'An opening delimiter without a closing delimiter stays text.',
+          '',
+          '- The list after it still renders.',
           '',
           DONE,
         ].join('\n'),
@@ -96,7 +124,7 @@ describe('web e2e: settled Markdown math rendering', () => {
 
   beforeAll(async () => {
     scaffold = await launchWebScaffold({})
-    await seedSession(scaffold, mathFixture(), SEED_ID, undefined, { createdAt: WEB_FIXTURE_TIME })
+    await seedSession(scaffold, await mathFixture(), SEED_ID, undefined, { createdAt: WEB_FIXTURE_TIME })
     browser = await chromium.launch()
     page = await newEnglishPage(browser)
     await page.clock.setFixedTime(WEB_FIXTURE_TIME)
@@ -119,8 +147,8 @@ describe('web e2e: settled Markdown math rendering', () => {
 
   it.skipIf(MODE === 'record')('renders the settled reply without KaTeX errors', async () => {
     onTestFailed(() => saveFailureShot(page, 'web-e2e-math-rendering'))
-    await expect.poll(() => page.locator('.katex').count(), { timeout: 10_000 }).toBe(6)
-    await expect.poll(() => page.locator('.katex-display').count(), { timeout: 10_000 }).toBe(2)
+    await expect.poll(() => page.locator('.katex').count(), { timeout: 10_000 }).toBe(13)
+    await expect.poll(() => page.locator('.katex-display').count(), { timeout: 10_000 }).toBe(7)
     expect(await page.locator('.katex-error').count()).toBe(0)
     const fonts = await page.evaluate(async () => {
       const faces = [...document.fonts].filter(face => face.family.includes('KaTeX_'))

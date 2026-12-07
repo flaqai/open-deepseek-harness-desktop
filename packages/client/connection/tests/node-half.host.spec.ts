@@ -364,7 +364,7 @@ describe('connection node half', () => {
   it('declares browser recovery timing as a synced field and injects nothing into served pages', async () => {
     expect(Config({ recovery: { generationReadyTimeoutMs: 25_000 } }).recovery?.get()).toEqual({
       backoffBaseMs: 500, backoffFactor: 2, backoffMaxMs: 10_000,
-      generationReadyWarnMs: 3_000, generationReadyTimeoutMs: 25_000,
+      generationReadyWarnMs: 3_000, generationReadyTimeoutMs: 25_000, followBrowserNetwork: true,
     })
     const { ctx, dispose } = await mounted(Config({ recovery: { generationReadyTimeoutMs: 25_000 } }))
     try {
@@ -453,7 +453,7 @@ describe('connection node half', () => {
   it('requires the same browser session for every method on every trusted authority', async () => {
     const { ctx, routes, dispose } = await mounted({ trustedHosts: ['harness.example'] })
     const methods = [
-      'session/openWorkspacePath',
+      'desktopFiles/open',
       'llm/discoverModels', 'skills/list', 'agentPresets/list',
     ]
     for (const method of methods) {
@@ -1042,10 +1042,10 @@ describe('connection node half over a real HTTP server', () => {
     try {
       const methods = [
         'settings/openSettingsDocument',
-        'session/openWorkspacePath',
+        'desktopFiles/open',
         'llm/discoverModels', 'skills/list',
         'agentPresets/list',
-        'llm/listProviders', 'session/modelCatalog',
+        'llm/listProviders', 'models/catalog',
       ]
       for (const method of methods) {
         expect([method, await call(port, method, 'localhost')]).toEqual([method, 401])

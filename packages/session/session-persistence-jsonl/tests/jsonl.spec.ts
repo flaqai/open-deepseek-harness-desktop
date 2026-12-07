@@ -22,7 +22,8 @@ import {
 import { runLiveWritePathContract } from '../../session-persistence/tests/live-write-contract.ts'
 import { LIVE_WRITE_BATCH_MAX_DELAY_MS, type JsonlSessionHandle, type JsonlHandleStorage } from '../src/storage.ts'
 import { JsonlGenerationSourceChangedError } from '../src/generation.ts'
-import SessionStore from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import { MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
 
 const statRace = vi.hoisted(() => ({
   path: undefined as string | undefined,
@@ -44,8 +45,8 @@ const readdirFailure = vi.hoisted(() => ({
 }))
 
 /**
- * While active, every `readdir` and `stat` waits `delayMs`, records how many
- * such calls overlap, and fails with the error registered for its path.
+ * While active, every `readdir` and `stat` waits `delayMs`, records its path
+ * and how many such calls overlap, and fails with the error registered for its path.
  */
 const listingProbe = vi.hoisted(() => ({
   active: false,
@@ -382,6 +383,7 @@ runLiveWritePathContract('jsonl', LIVE_WRITE_BATCH_MAX_DELAY_MS, async () => {
     const ctx = new Context()
     liveContexts.push(ctx)
     await ctx.plugin(SessionStore)
+    await ctx.plugin(MemorySessionDataService)
     await ctx.plugin(JsonlSessionPersistence, { root: dir, compression: 'none' })
     return ctx
   }
@@ -2994,7 +2996,7 @@ describe('JsonlSessionPersistence listing concurrency', () => {
     const unreadablePath = rawLogPath(listingRoot, unreadable.cwd, unreadable.id)
     await mkdir(dirname(unreadablePath), { recursive: true })
     await writeFile(unreadablePath, '{invalid-header}\n')
-    // Root encoding is a separate one-time validation, outside each list scan.
+    // Warm the one-time root encoding validation before measuring the next list scan.
     await listingCtx.sessionPersistence.list()
     listingProbe.active = true
     const before = await listingCtx.sessionPersistence.list()
@@ -3009,6 +3011,27 @@ describe('JsonlSessionPersistence listing concurrency', () => {
     expect(after[0]?.revision).not.toBe(before[0]?.revision)
     expect((await listingCtx.sessionPersistence.stat(header.id))?.revision).toBe(after[0]?.revision)
     expect(await readFile(legacyPath, 'utf8')).toBe(original)
+  })
+
+  it('reads the root, each project, and each Session directory once in a cold listing', async () => {
+    await seed('/work-a', ['once-a1', 'once-a2'])
+    await seed('/work-b', ['once-b1'])
+    const projects = await directoriesOf(listingRoot)
+    const sessions = (await Promise.all(projects.map(directoriesOf))).flat()
+    const directories = [listingRoot, ...projects, ...sessions]
+    const cold = new Context()
+    try {
+      await cold.plugin(JsonlSessionPersistence, { root: listingRoot, compression: 'none', listConcurrency: 2 })
+      listingProbe.active = true
+      expect((await cold.sessionPersistence.list()).map(s => s.header.id).sort()).toEqual(['once-a1', 'once-a2', 'once-b1'])
+      listingProbe.active = false
+    } finally {
+      await cold.fiber.dispose()
+    }
+    const discovered = listingProbe.calls
+      .filter(call => call.kind === 'readdir' && directories.includes(call.path))
+      .map(call => call.path)
+    expect(discovered.sort()).toEqual([...directories].sort())
   })
 
   it('reports the failure a sequential traversal would reach first', async () => {

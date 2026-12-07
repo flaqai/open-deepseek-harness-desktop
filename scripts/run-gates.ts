@@ -454,8 +454,10 @@ function sharedHygieneGates(): Gate[] {
     pnpmScript('client-ui-i18n', 'verify-client-ui-i18n', { label: 'client UI i18n' }),
     pnpmScript('client-route-resolution', 'verify-client-route-resolution', { label: 'client route resolution' }),
     pnpmScript('no-bare-dispatcher', 'verify-no-bare-dispatcher', { label: 'proxy-aware dispatchers' }),
+    pnpmScript('typescript-compiler', 'verify-typescript-compiler', { label: 'TypeScript compiler entry and versions' }),
     pnpmScript('plugin-record-callers', 'verify-plugin-record-callers', { label: 'plugin record callers' }),
     pnpmScript('no-unknown-casts', 'verify-no-unknown-casts', { label: 'no new unknown casts' }),
+    pnpmScript('no-nested-ternary', 'verify-no-nested-ternary', { label: 'no new nested conditionals' }),
     pnpmScript('empty-catch', 'verify-empty-catch', { label: 'no new silent catches' }),
     pnpmScript('css-selectors', 'verify-css-selectors', { label: 'bucketed CSS selectors' }),
     pnpmScript('theme-attributes', 'verify-theme-attributes', { label: 'no theme attributes in feature plugins' }),
@@ -890,7 +892,8 @@ function coverageExemptHeavyGate(workerArgs: readonly string[]): Gate {
 // One CI file shard of the instrumented inventory (DSH_COVERAGE_SHARD); the
 // coordinator writes coverage/shard/ and the report job merges and applies
 // thresholds. The first shard also runs the uninstrumented heavy suites with
-// the coverage lane's usual worker split. Sharding needs the partition
+// the coverage lane's usual worker split. Native Windows shards provision the
+// Electron binary their instrumented suites load. Sharding needs the partition
 // coordinator, so a missing count is a misconfiguration rather than a
 // whole-inventory fallback.
 function coverageShardGates(): Gate[] {
@@ -902,9 +905,14 @@ function coverageShardGates(): Gate[] {
   if (partitions === undefined) {
     throw new Error(`run-gates: ci-coverage-shard requires ${COVERAGE_PARTITIONS_ENV} or a coverage worker budget of at least 2.`)
   }
+  const electron = process.platform === 'win32' ? [electronInstallGate()] : []
   return [
     pnpmScript('native-system', 'build:native-system'),
-    { ...partitionedCoverageGate(partitions), needs: ['native-system'] },
+    ...electron,
+    {
+      ...partitionedCoverageGate(partitions),
+      needs: ['native-system', ...electron.map(gate => gate.id)],
+    },
     ...shard.index === 1 ? [coverageExemptHeavyGate(coverageWorkerArgs().exempt)] : [],
   ]
 }

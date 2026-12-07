@@ -9,7 +9,8 @@ import { basename, delimiter, dirname, isAbsolute, join, relative, sep } from 'n
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import ts from 'typescript'
-import { deriveEventMessage, foldSurface, SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session'
+import { deriveEventMessage, SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session'
+import { foldSurface } from '@deepseek-ai/dsh-session-store'
 import { releasedV0SessionFormatCodec } from '@deepseek-ai/dsh-session-format-v0-to-v1'
 import type { SessionFormatEvent, SessionFormatMigrationContext } from '@deepseek-ai/dsh-session-format'
 import { assertWorkspaceOutsideTemp, outsideTempWorkspaceParent } from '../../scripts/snapshot-workspace-parent.ts'
@@ -196,7 +197,17 @@ function contextOf(logs: readonly string[]): NormalizeContext {
   }
 }
 
-async function persistedSessions(cwd: string): Promise<SessionLog[]> {
+/**
+ * Read every persisted Session of a run, primary first. The primary is the
+ * root Session carrying `task`, the scenario's user task; a scenario that
+ * seeds other root Sessions before its conversation (the session-list tools)
+ * lists them after it as child roles in creation order. Without `task` the
+ * earliest root Session is the primary.
+ * @param cwd - the run's working directory.
+ * @param task - the scenario task text that identifies the primary Session.
+ * @returns the persisted logs in fixture-role order.
+ */
+async function persistedSessions(cwd: string, task?: string): Promise<SessionLog[]> {
   const root = join(cwd, '.dsh', 'sessions')
   const files = latestPersistedSessionPaths(await readdir(root, { recursive: true }))
   const logs = await Promise.all(files.map(async (file): Promise<SessionLog> => {
@@ -220,6 +231,9 @@ async function persistedSessions(cwd: string): Promise<SessionLog[]> {
       const childOrder = (catalogOrder?.get(left.header.id) ?? Infinity) - (catalogOrder?.get(right.header.id) ?? Infinity)
       if (childOrder) return childOrder
     }
+    const leftPrimary = task !== undefined && taskFromSession(left.content) === task
+    const rightPrimary = task !== undefined && taskFromSession(right.content) === task
+    if (leftPrimary !== rightPrimary) return leftPrimary ? -1 : 1
     return Number(left.header.createdAt) - Number(right.header.createdAt)
   })
 }
@@ -517,7 +531,11 @@ const workspaceSetups: Record<string, (cwd: string) => Promise<void>> = {
     await cp(join(source, face), join(target, face), { recursive: true })
     await copyFile(join(source, 'package.json'), join(target, 'package.json'))
     await symlink(join(source, 'node_modules'), join(target, 'node_modules'), 'dir')
-    await copyFile(join(repoRoot, `packages/experimental/cua-macos/${guidanceDirectory}/guidance.${extension}`), join(target, `guidance.${extension}`))
+    const macos = join(repoRoot, 'packages/experimental/cua-macos', guidanceDirectory)
+    for (const module of ['guidance', 'input-gap']) {
+      const filename = `${module}.${extension}`
+      await copyFile(join(macos, filename), join(target, filename))
+    }
   },
   async 'dsh-doc-resources'(cwd) {
     await cp(join(repoRoot, 'packages/preset/agent-preset/skills/dsh-doc'), join(cwd, '.dsh/skills/dsh-doc'), { recursive: true })
@@ -661,7 +679,7 @@ function sessionReferenceSpillExpected(actual: readonly JsonObject[], expectedLo
   const expected = records(expectedLog)
   const actualReference = spillReferenceSource(actual, 'actual session-reference-spill')
   const expectedReference = spillReferenceSource(expected, 'expected session-reference-spill')
-  // source-session.ts creates reference-source anew with Session.create() for each run.
+  // source-session.ts builds reference-source anew through Session data for each run.
   expect(actualReference.capturedFormatVersion, 'fresh reference-source generation').toBe(SESSION_FORMAT_VERSION)
   expect(expectedReference.capturedFormatVersion, 'recorded reference-source generation').toBe(recordedVersion)
   expectedReference.capturedFormatVersion = SESSION_FORMAT_VERSION
@@ -1514,7 +1532,7 @@ describe('headless recorded-session snapshots', () => {
             })
           },
           inspect: async (cwd) => {
-            actualLogs = await persistedSessions(cwd)
+            actualLogs = await persistedSessions(cwd, task)
             if (scenario.name === 'empty-response-retry-current') {
               const events = parseSessionLog(actualLogs[0]!.content)
               expect(events.filter(event => event.type === 'assistant/attempt' || event.type === 'llm/retry'

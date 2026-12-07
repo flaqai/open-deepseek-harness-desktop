@@ -15,8 +15,8 @@
  * below remain necessary.
  */
 import { MenuItemButton, MenuSurface } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { Children, useEffect, useId, useLayoutEffect, useRef } from 'react'
-import type { ReactNode } from 'react'
+import { Children, useCallback, useEffect, useId, useLayoutEffect, useRef } from 'react'
+import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { focusWithoutRing, modalSelector, observeComposition } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { DockLabels } from '../contract/adapter.ts'
@@ -40,6 +40,9 @@ export interface TabMenuProps {
 export function TabMenu({ labels, anchor, onClose, onDismiss, extras }: TabMenuProps): ReactNode {
   const self = useRef<HTMLDivElement | null>(null)
   const hasItems = onClose !== undefined || Children.toArray(extras).some(item => item !== '')
+  const stopPointerDown = useCallback((event: ReactPointerEvent) => { event.stopPropagation() }, [])
+  const stopClick = useCallback((event: ReactMouseEvent) => { event.stopPropagation() }, [])
+  const stopAuxClick = useCallback((event: ReactMouseEvent) => { event.stopPropagation() }, [])
 
   const id = useId()
   const anchorName = `--dsh-tab-menu-${id.replaceAll(':', '')}`
@@ -97,9 +100,9 @@ export function TabMenu({ labels, anchor, onClose, onDismiss, extras }: TabMenuP
       style={{ positionAnchor: anchorName }}
       // Portal events reach the owning chip: a press would start its drag,
       // a click would focus it, and a middle click would close it.
-      onPointerDown={(event) => { event.stopPropagation() }}
-      onClick={(event) => { event.stopPropagation() }}
-      onAuxClick={(event) => { event.stopPropagation() }}
+      onPointerDown={stopPointerDown}
+      onClick={stopClick}
+      onAuxClick={stopAuxClick}
     >
       <div className={css.menuViewport} role="presentation">
         {onClose !== undefined && (

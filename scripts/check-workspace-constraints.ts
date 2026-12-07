@@ -44,6 +44,7 @@ const vendoredPackages = new Set([
   '@deepseek-ai/cordis-plugin-im-core',
   '@deepseek-ai/cordis-plugin-im-adapter-lark',
   '@deepseek-ai/cordis-plugin-im-adapter-qq',
+  '@deepseek-ai/cordis-plugin-im-adapter-telegram',
   '@deepseek-ai/cordis-plugin-im-markdown',
   '@deepseek-ai/satori-element',
   '@deepseek-ai/cordis-element',
@@ -93,11 +94,11 @@ const standardReleaseMemberDirectory = new RegExp(
 const desktopApplicationDirectory = 'apps/desktop'
 const localArtifactDirs = new Set(['node_modules'])
 const appPackageFiles: Readonly<Record<string, readonly string[]>> = {
-  // Only `prepack` stages `docs`; every other reader of this directory sees
-  // whatever the checkout holds.
+  // Only a complete build stages `docs`; every other reader of this directory
+  // sees whatever the checkout holds.
   '@deepseek-ai/dsh': ['lib/*.js', 'lib/*.js.map', 'lib/types/*.d.ts', 'lib/types/*.d.ts.map', 'docs', 'src'],
   '@deepseek-ai/dsh-desktop-host': [
-    'lib/index.js', 'lib/cli.js',
+    'lib/index.js', 'lib/cli.js', 'cordis.patch.yml',
   ],
   // The worker-preview surface (dist/preview.html and dist/preview/) backs
   // opt-in experimental packages and is not published.
@@ -221,6 +222,8 @@ const packageFileExtras: Readonly<Record<string, readonly string[]>> = {
   // Owned Worker bundles import this public bootstrap before their business entry.
   '@deepseek-ai/dsh-app-boot': ['lib/worker/profile-resolution-bootstrap.js'],
   '@deepseek-ai/dsh-client-ui-primitives': ['lib/client.*.js'],
+  // The providing row publishes one chunk file per module id its entry registration provides.
+  '@deepseek-ai/dsh-client-ui-react': ['lib/client.*.js'],
   '@deepseek-ai/dsh-client-ui-sidebar-documentpreview': ['lib/client.*.js'],
   '@deepseek-ai/dsh-client-ui-sidebar-terminal': ['lib/client.*.js'],
   // Community translations are redistributed with their source attribution.

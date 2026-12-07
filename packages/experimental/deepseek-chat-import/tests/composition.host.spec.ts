@@ -8,14 +8,19 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import Include from '@deepseek-ai/cordis-plugin-include'
+import * as AgentRegistry from '@deepseek-ai/dsh-agent'
+import type { Agent, AgentHandle, CreateAgentFromDataOptions } from '@deepseek-ai/dsh-agent'
 import type { ImageAttachmentRef, SaveImageAttachment } from '@deepseek-ai/dsh-attachment'
 import { AttachmentId } from '@deepseek-ai/dsh-attachment'
 import type { ConnectionFetchRoute } from '@deepseek-ai/dsh-client-connection'
-import * as SessionStore from '@deepseek-ai/dsh-session'
+import * as SessionStore from '@deepseek-ai/dsh-session-store'
+import type { SessionData } from '@deepseek-ai/dsh-session-data'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import * as JsonlPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'
+import * as SessionDataPersisted from '@deepseek-ai/dsh-session-data-persisted'
 import * as SessionProjection from '@deepseek-ai/dsh-session-projection'
 import * as SessionProjectionCache from '@deepseek-ai/dsh-session-projection-cache'
+import * as SessionTitle from '@deepseek-ai/dsh-session-title'
 import * as Storage from '@deepseek-ai/dsh-storage'
 import * as StorageDomain from '@deepseek-ai/dsh-storage-domain'
 import * as StorageJson from '@deepseek-ai/dsh-storage-json'
@@ -64,7 +69,7 @@ async function boot(saveImage: (input: SaveImageAttachment) => Promise<ImageAtta
   await mkdir(workspacePath)
   const configPath = join(root, 'cordis.yml')
   await writeFile(configPath, [
-    "- name: '@deepseek-ai/dsh-session'",
+    "- name: '@deepseek-ai/dsh-session-store'",
     "- name: '@deepseek-ai/dsh-session-persistence-jsonl'",
     '  config:',
     `    root: ${JSON.stringify(join(root, 'sessions'))}`,
@@ -76,7 +81,14 @@ async function boot(saveImage: (input: SaveImageAttachment) => Promise<ImageAtta
     '  config:',
     '    backend: json',
     "- name: '@deepseek-ai/dsh-workspace'",
+    "- name: '@deepseek-ai/dsh-session-data-persisted'",
+    "- name: '@deepseek-ai/dsh-agent'",
     "- name: '@deepseek-ai/dsh-session-projection'",
+    "- name: '@deepseek-ai/dsh-session-title'",
+    '  config:',
+    '    fallbackMaxWords: 8',
+    '    fallbackMaxBytes: 80',
+    '    maxTitleBytes: 80',
     "- name: '@deepseek-ai/dsh-session-projection-cache'",
     '  config:',
     '    writeEveryEvents: 1',
@@ -105,13 +117,16 @@ async function boot(saveImage: (input: SaveImageAttachment) => Promise<ImageAtta
   await context.plugin(Loader)
   context.loader.builtins.include = Include
   const modules = new Map<string, unknown>([
-    ['@deepseek-ai/dsh-session', SessionStore],
+    ['@deepseek-ai/dsh-session-store', SessionStore],
     ['@deepseek-ai/dsh-session-persistence-jsonl', JsonlPersistence],
     ['@deepseek-ai/dsh-storage', Storage],
     ['@deepseek-ai/dsh-storage-json', StorageJson],
     ['@deepseek-ai/dsh-storage-domain', StorageDomain],
     ['@deepseek-ai/dsh-workspace', Workspace],
+    ['@deepseek-ai/dsh-session-data-persisted', SessionDataPersisted],
+    ['@deepseek-ai/dsh-agent', AgentRegistry],
     ['@deepseek-ai/dsh-session-projection', SessionProjection],
+    ['@deepseek-ai/dsh-session-title', SessionTitle],
     ['@deepseek-ai/dsh-session-projection-cache', SessionProjectionCache],
     ['@deepseek-ai/dsh-typert-registry', TypertRegistry],
     ['@deepseek-ai/dsh-deepseek-chat-import', DeepseekChatImport],
@@ -127,6 +142,22 @@ async function boot(saveImage: (input: SaveImageAttachment) => Promise<ImageAtta
   await context.loader.await()
 
   const ctx = context
+  // Stands in for the agent loop: constructs, enters, and announces the Session the import hands over.
+  ctx.agents.setFactory({
+    createAgent: () => Promise.reject(new Error('the import creates Agents from data only')),
+    resume: () => Promise.reject(new Error('the import creates Agents from data only')),
+    createFromData: async (ownerCtx: Context, data: SessionData, options: CreateAgentFromDataOptions): Promise<AgentHandle> => {
+      const session = ctx.sessions.prepare(data, { mode: options.mode })
+      // As the agent loop does: store the seed and markers before the Session enters the store.
+      await data.flush()
+      const leave = ctx.sessions.enter(session)
+      ctx.sessions.announce(session)
+      const agent = {} as Agent
+      Object.assign(agent, { id: session.id, session, status: 'idle', ctx: ownerCtx })
+      await ctx.agents.register(agent)
+      return { agent, dispose: async () => { leave(); await data.close() } }
+    },
+  })
   const workspace = await ctx.workspaceRegistry.create(workspacePath)
   const post = (body: Uint8Array): Promise<Response> => {
     const route = routes.get(UPLOAD_PATH)
@@ -190,11 +221,14 @@ it('imports an uploaded archive through the registered route into a chosen Works
   const stored = await ctx.sessionPersistence.list()
   expect(stored.map(snapshot => [snapshot.header.id, snapshot.header.cwd, snapshot.header.createdAt]))
     .toEqual([[sessionId, workspacePath, BASE + 1_999]])
+  // The Agent created on the imported data announced the Session, so the cache wrote its rows and the cold list reads the title.
+  expect(ctx.sessions.get(sessionId)).toBeUndefined()
+  expect(ctx.sessionProjectionCache.cachedSnapshot(stored[0]!.header, ['title'])?.values).toEqual({ title: 'title new' })
   const handle = await ctx.sessionPersistence.open(sessionId, 'read')
   try {
     const { events } = await handle.read()
     expect(events.map(event => event.type)).toEqual([
-      'turn/start', 'step/start', 'system/message', 'user/message', 'assistant/message', 'step/end', 'turn/end', 'session/title',
+      'turn/start', 'step/start', 'system/message', 'user/message', 'assistant/message', 'step/end', 'turn/end', 'session/title', 'session/end-seed',
     ])
     expect(JSON.stringify(events)).toContain('answer new')
   } finally {

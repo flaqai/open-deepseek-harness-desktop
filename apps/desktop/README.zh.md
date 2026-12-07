@@ -76,7 +76,7 @@ Web Profile 内置 Schedule 服务与任务页面，提醒工具属于 `standard
 
 启动预装集合还包含原始 `@weibaohui/skills-management` 归档。其技能市场可管理本机发现的 coding agent 技能，并浏览在线技能目录。插件默认在启动后于后台同步目录，此后每天再次同步；用户可在插件设置中关闭这些同步选项。`@dsh-plugins/mcp-panel` 归档提供 MCP 服务设置面板；这个私有 workspace 包尚未发布到 npm，因此归档由[固定的 dsh-pluginHive 源码](https://github.com/seanchen88/dsh-pluginHive/tree/0998f5ac4e730d6c709e0638441892dab172c57e/packages/mcp-panel)构建。归档元数据补齐了上游 `files` 清单遗漏的生成 Host 文件，未改动插件运行源码。随包提供插件归档不等于把在线技能目录或普通传递依赖也一并预装。
 
-预装的 `dsh-better-sidebar` 0.24.1 支持 DSH 0.2.0。[上游发布说明](https://github.com/omdsh-dev/DSH-better-sidebar/releases/tag/v0.24.1)指出，其文件路由不再把访问范围限制在所选工作区，而是受当前操作系统用户的权限约束。不要把所选工作区视为该插件的文件访问范围上限。
+alpha.4 开发版暂停预装 Better Sidebar。已核对的 0.32.1 和 0.33.0 仍引用已移除的 `@deepseek-ai/dsh-session/surface` 入口。已有 Profile 继续使用现有插件恢复流程。[Better Sidebar 项目](https://github.com/omdsh-dev/DSH-better-sidebar)。
 
 <a id="application-menus"></a>
 恢复页的插件列表分别显示安装文件是否存在和启动是否已验证。Profile 暂停时，插件标为未启动；保留的诊断记录仅作为历史证据，不直接认定当前仍然失败。归档缺失证据分别指出来源不可用的依赖和被阻断的安装操作。对于匹配的预装插件，“修复安装来源”要求确认替换版本，再准备候选环境并验证启动。导出的恢复诊断包含有长度限制且经过脱敏的错误原因和操作身份；不能仅凭 Host 已就绪认定某个插件已激活。

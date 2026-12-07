@@ -556,7 +556,8 @@ describe('profile composition inspection', () => {
 
   it('attributes a removed exported subpath to its Loader and preserves unrelated bundles', () => {
     const { anchor } = stageHarness()
-    const coreName = '@deepseek-ai/dsh-subagent'
+    // A fixture name keeps pnpm's ambient NODE_PATH from supplying the real workspace package.
+    const coreName = '@fixture/removed-host-subpath'
     const coreDir = join(dirname(anchor), 'node_modules', coreName)
     const hostManifest = JSON.parse(readFileSync(anchor, 'utf8')) as { dependencies: Record<string, string> }
     hostManifest.dependencies[coreName] = '1.0.0'

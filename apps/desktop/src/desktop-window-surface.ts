@@ -50,6 +50,7 @@ function createNativeSurface(options: DesktopWindowSurfaceOptions): DesktopWindo
       vibrancy: 'sidebar' as const,
       visualEffectState: 'active' as const,
       backgroundColor: '#00000000',
+      acceptFirstMouse: true,
     } : {}),
     webPreferences: options.rendererPreferences,
   })

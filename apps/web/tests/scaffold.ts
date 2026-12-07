@@ -645,6 +645,7 @@ export async function launchWebScaffold(options: LaunchOptions = {}): Promise<We
             processor: { scheduledDelayMillis: options.telemetryScheduledDelayMillis },
           }),
           shutdownTimeoutMillis: 1_000,
+          recordFormat: 'per-batch',
         },
       },
     // Use an ephemeral port while preserving the shipped compression policy;
@@ -662,29 +663,23 @@ export async function launchWebScaffold(options: LaunchOptions = {}): Promise<We
     // Preserve the composed surface-context choice because a patch replaces
     // the row's complete config.
     { id: 'web-runtime', config: { surfaceContext, openBrowser: false, printUrl: false } },
-    ...publicHost === undefined && options.remoteAuthority === undefined
-      ? []
-      : [{
-        id: 'connection',
-        config: {
-          trustedHosts: [
-            ...publicHost === undefined ? [] : [publicHost],
-            ...options.remoteAuthority === undefined ? [] : [options.remoteAuthority],
-          ],
-        },
-      }],
+    {
+      id: 'connection',
+      config: {
+        trustedHosts: [
+          ...publicHost === undefined ? [] : [publicHost],
+          ...options.remoteAuthority === undefined ? [] : [options.remoteAuthority],
+          // The shipped adaptive directory picker resolves browse whenever the
+          // deployment trusts a non-loopback authority. The lane's goldens are
+          // interaction-specific (workspace-management drives the in-app browse
+          // dialog a Playwright page can drive), so this test-only trusted host
+          // makes every host resolve browse deterministically. It authorizes no
+          // real browser origin; loopback pages keep their normal trust path.
+          'directory-picker.preview.invalid',
+        ],
+      },
+    },
     { id: 'credentials', config: { dshHome: harnessHome } },
-    // The shipped directory-picker row is the -auto chooser, which resolves
-    // the interaction from the RUNNING host (display, SSH launch, bind). The
-    // lane's goldens are interaction-specific (workspace-management drives
-    // the in-app browse dialog), so pin -browse deterministically on every
-    // host: patch `name` is an assertion, not an override, hence the
-    // disable+insert pair.
-    { id: 'directory-picker', disabled: true },
-    { insert: [
-      { id: 'directory-picker-browse', name: '@deepseek-ai/dsh-host-directory-picker-browse' },
-      { id: 'ui-directory-picker-browse', name: '@deepseek-ai/dsh-client-ui-directory-picker-browse' },
-    ] },
     // Ordinary scenarios exclude host-dependent application discovery. The
     // Open In scenario supplies launch facts that suppress every native probe.
     { id: 'open-in-app', disabled: options.openInAppEnvironment === undefined },
@@ -1684,6 +1679,24 @@ export async function captureStableAria(
 }
 
 /**
+ * Scroll the conversation to its tail and wait until the transcript follows it.
+ * Expansion and collapse change the transcript height, and a capture taken while
+ * the scrollport still sits above the tail includes the "Back to bottom" control.
+ * @param page - the page whose conversation must rest at its tail.
+ */
+export async function settleConversationTail(page: Page): Promise<void> {
+  const backToBottom = page.getByRole('button', { name: 'Back to bottom', exact: true })
+  const scroll = page.locator('[data-conversation-scroll]')
+  await expect.poll(async () => {
+    const distanceFromBottom = await scroll.evaluate((host) => {
+      host.scrollTop = host.scrollHeight
+      return host.scrollHeight - host.clientHeight - host.scrollTop
+    })
+    return Math.abs(distanceFromBottom) <= 1 && await backToBottom.count() === 0
+  }, { timeout: 10_000 }).toBe(true)
+}
+
+/**
  * Capture stable aria with every eligible Turn process and secondary group expanded,
  * then restore the controls that were closed before the capture.
  * @param page - the page under test.
@@ -1710,17 +1723,7 @@ export async function captureExpandedTurnProcessAria(
   }
   await expandProgramCalls(page)
   try {
-    if (options.scrollToBottom === true) {
-      const backToBottom = page.getByRole('button', { name: 'Back to bottom', exact: true })
-      const scroll = page.locator('[data-conversation-scroll]')
-      await expect.poll(async () => {
-        const distanceFromBottom = await scroll.evaluate((host) => {
-          host.scrollTop = host.scrollHeight
-          return host.scrollHeight - host.clientHeight - host.scrollTop
-        })
-        return Math.abs(distanceFromBottom) <= 1 && await backToBottom.count() === 0
-      }, { timeout: 10_000 }).toBe(true)
-    }
+    if (options.scrollToBottom === true) await settleConversationTail(page)
     return await captureStableAria(page, selector, workspaceCwd)
   } finally {
     for (const index of opened.reverse()) {

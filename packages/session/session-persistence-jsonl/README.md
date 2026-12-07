@@ -34,7 +34,7 @@ Choose this backend when consumers benefit from one artifact per session — nav
 ### Minimal configuration
 
 ```yaml
-- name: '@deepseek-ai/dsh-session'
+- name: '@deepseek-ai/dsh-session-store'
 - name: '@deepseek-ai/dsh-session-persistence-jsonl'
   config:
     root: /absolute/path/to/session-logs
@@ -82,7 +82,7 @@ The current-generation scanner applies the current codec owner’s structural ad
 
 Unloading the backend waits for the consumer unloads it triggers through `sessionPersistence` injection before removing live-event listeners and draining and closing remaining handles. Consumers must register cleanup in that injecting scope; unrelated scopes and explicit Session or handle closure have their own lifetimes. Programmatic mounting uses the plugin namespace (`import * as JsonlSessionPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'`) with `ctx.plugin`; access storage through `ctx.sessionPersistence`.
 
-Each list request reuses one selected-generation scan and one physical identity per selected file; historical fingerprints still include files whose headers cannot be read. Root encoding validation remains a separate one-time check. Debug-level `session-list.storage` diagnostics report encoding, discovery, header and identity durations, total time, and counts without recording paths or Session contents.
+Each list request reuses one selected-generation scan and one physical identity per selected file; historical fingerprints still include files whose headers cannot be read. The cold listing reuses the one-time root encoding validation traversal. Debug-level `session-list.storage` diagnostics report discovery, header and identity durations, total time, and counts without recording paths or Session contents.
 
 ### Reading the logs
 

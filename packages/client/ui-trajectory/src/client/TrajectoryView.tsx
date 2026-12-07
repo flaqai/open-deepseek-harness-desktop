@@ -500,16 +500,16 @@ export function TrajectoryView({
   const allSubCallsCollapsed = collapsibleToolIds.length > 0
     && collapsibleToolIds.every(id => collapsedTools.has(id))
 
-  const toggleTurn = (turn: number) => {
+  const toggleTurn = useCallback((turn: number) => {
     setCollapsedTurns((current) => {
       const collapsed = new Set(current)
       if (collapsed.has(turn)) collapsed.delete(turn)
       else collapsed.add(turn)
       return collapsed
     })
-  }
+  }, [])
 
-  const toggleAllTurns = () => {
+  const toggleAllTurns = useCallback(() => {
     setCollapsedTurns((current) => {
       const collapsed = new Set(current)
       if (allTurnsCollapsed) {
@@ -519,18 +519,18 @@ export function TrajectoryView({
       }
       return collapsed
     })
-  }
+  }, [allTurnsCollapsed, collapsibleTurnIds])
 
-  const toggleAssistant = (id: string) => {
+  const toggleAssistant = useCallback((id: string) => {
     setCollapsedAssistants((current) => {
       const collapsed = new Set(current)
       if (collapsed.has(id)) collapsed.delete(id)
       else collapsed.add(id)
       return collapsed
     })
-  }
+  }, [])
 
-  const toggleAllAssistants = () => {
+  const toggleAllAssistants = useCallback(() => {
     setCollapsedAssistants((current) => {
       const collapsed = new Set(current)
       if (allAssistantsCollapsed) {
@@ -540,18 +540,18 @@ export function TrajectoryView({
       }
       return collapsed
     })
-  }
+  }, [allAssistantsCollapsed, collapsibleAssistantIds])
 
-  const toggleTool = (id: string) => {
+  const toggleTool = useCallback((id: string) => {
     setCollapsedTools((current) => {
       const collapsed = new Set(current)
       if (collapsed.has(id)) collapsed.delete(id)
       else collapsed.add(id)
       return collapsed
     })
-  }
+  }, [])
 
-  const toggleAllSubCalls = () => {
+  const toggleAllSubCalls = useCallback(() => {
     setCollapsedTools((current) => {
       const collapsed = new Set(current)
       if (allSubCallsCollapsed) {
@@ -561,7 +561,19 @@ export function TrajectoryView({
       }
       return collapsed
     })
-  }
+  }, [allSubCallsCollapsed, collapsibleToolIds])
+
+  const handleActualDurationChange = useCallback((next: boolean) => {
+    setActualDuration(next)
+    setTimelineSelection(null)
+  }, [setActualDuration])
+
+  const handleActualTimeChange = useCallback((next: boolean) => {
+    setActualTime(next)
+    setTimelineSelection(null)
+  }, [])
+
+  const clearTimelineSelection = useCallback(() => { setTimelineSelection(null) }, [])
 
   const loadEarlierHistory = useCallback(async () => {
     if (!hasResidentOlderHistory && !await loadOlder()) return false
@@ -589,15 +601,9 @@ export function TrajectoryView({
       </section>
       <TrajectoryToolbar
         actualDuration={actualDuration}
-        onActualDurationChange={(nextActualDuration) => {
-          setActualDuration(nextActualDuration)
-          setTimelineSelection(null)
-        }}
+        onActualDurationChange={handleActualDurationChange}
         actualTime={actualTime}
-        onActualTimeChange={(nextActualTime) => {
-          setActualTime(nextActualTime)
-          setTimelineSelection(null)
-        }}
+        onActualTimeChange={handleActualTimeChange}
         allTurnsCollapsed={allTurnsCollapsed}
         onToggleAllTurns={toggleAllTurns}
         allAssistantsCollapsed={allAssistantsCollapsed}
@@ -645,7 +651,7 @@ export function TrajectoryView({
           historyStartSeq={historyBaseSeq}
           hasOlderRecords={hasOlderHistory}
           onLoadOlder={loadEarlierHistory}
-          onClearSelection={() => { setTimelineSelection(null) }}
+          onClearSelection={clearTimelineSelection}
           collapsedTurns={collapsedTurns}
           onToggleTurn={toggleTurn}
           collapsedAssistants={collapsedAssistants}

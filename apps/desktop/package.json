@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-desktop",
   "description": "Cross-platform Electron host for the DeepSeek Harness Web GUI",
-  "version": "0.2.3-alpha.3",
+  "version": "0.2.3-alpha.4",
   "private": true,
   "homepage": "https://github.com/flaqai/open-deepseek-harness-desktop",
   "author": {
@@ -28,7 +28,7 @@
     "@deepseek-ai/dsh-browser-use": "workspace:*"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && pnpm --config.verifyDepsBeforeRun=false exec tsdown --config tsdown.preload.config.ts && node scripts/copy-assets.mjs && node scripts/build-welcome.mjs",
+    "build": "tsc-compat -p tsconfig.json && pnpm --config.verifyDepsBeforeRun=false exec tsdown --config tsdown.preload.config.ts && node scripts/copy-assets.mjs && node scripts/build-welcome.mjs",
     "dev": "node scripts/dev-watch.mjs",
     "dev:once": "pnpm run build && node scripts/start-electron.mjs",
     "package:win:x64": "node ../../tools/windows-install-repair/generate-launchers.mjs --check && pnpm --dir ../.. run prepare:desktop:bundled-plugins && pnpm --dir ../.. run build:community-desktop && pnpm exec tsx scripts/prepare-workspace-runtime.ts win-x64 && node scripts/prepare-windows-runtime.mjs && node node_modules/electron-builder/out/cli/cli.js --win nsis zip --x64 --publish never",

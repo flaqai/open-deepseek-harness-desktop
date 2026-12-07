@@ -34,7 +34,7 @@ kind: "package-reference"
 ### 最小配置
 
 ```yaml
-- name: '@deepseek-ai/dsh-session'
+- name: '@deepseek-ai/dsh-session-store'
 - name: '@deepseek-ai/dsh-session-persistence-jsonl'
   config:
     root: /absolute/path/to/session-logs
@@ -82,7 +82,7 @@ JSONL fork 创建会把提供的子会话历史复制到子文件，再返回写
 
 卸载后端时，会先等待经由 `sessionPersistence` 注入所触发的消费者卸载，再移除实时事件监听器、排空并关闭剩余句柄。消费者必须在该注入作用域中注册清理；无依赖关系的作用域，以及显式关闭的 Session 或句柄，各自遵循其生命周期。通过代码挂载时，使用插件命名空间（`import * as JsonlSessionPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'`）调用 `ctx.plugin`，并通过 `ctx.sessionPersistence` 访问存储。
 
-每次列表请求复用一次所选代际扫描及各所选文件的物理状态；历史指纹仍包含无法读取头部的文件。根目录编码验证仍是单独的一次性检查。调试级别的 `session-list.storage` 诊断记录编码检查、目录发现、头部读取、文件状态读取、总耗时及数量，不记录路径或会话内容。
+每次列表请求复用一次所选代际扫描及各所选文件的物理状态；历史指纹仍包含无法读取头部的文件。首次列表读取复用一次性根目录编码验证的扫描结果。调试级别的 `session-list.storage` 诊断记录目录发现、头部读取、文件状态读取、总耗时及数量，不记录路径或会话内容。
 
 ### 读取日志
 
