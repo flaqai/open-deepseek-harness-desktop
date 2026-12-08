@@ -1,3 +1,5 @@
+[Repositorio espejo en CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop)
+
 <p align="center"><img src="../../apps/desktop/src/icon.png" width="112" alt="Icono de Open DeepSeek Harness Desktop"></p>
 
 # Open DeepSeek Harness Desktop

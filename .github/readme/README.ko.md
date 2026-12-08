@@ -1,3 +1,5 @@
+[CNB 미러](https://cnb.cool/hecoococ/open-deepseek-harness-desktop)
+
 <p align="center"><img src="../../apps/desktop/src/icon.png" width="112" alt="Open DeepSeek Harness Desktop 아이콘"></p>
 
 # Open DeepSeek Harness Desktop

@@ -1,3 +1,5 @@
+[CNB-Spiegel](https://cnb.cool/hecoococ/open-deepseek-harness-desktop)
+
 <p align="center"><img src="../../apps/desktop/src/icon.png" width="112" alt="Open DeepSeek Harness Desktop Symbol"></p>
 
 # Open DeepSeek Harness Desktop
