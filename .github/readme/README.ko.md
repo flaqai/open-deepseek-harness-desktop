@@ -10,9 +10,9 @@
 
 > [!IMPORTANT]
 >
-> **[v0.2.3-alpha.3 출시](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.2.3-alpha.3)** · [CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/odsh-v0.2.3-alpha.3) · [SHA256SUMS](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.3/SHA256SUMS)
+> **[v0.2.3-alpha.4 출시](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.2.3-alpha.4)** · [CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/odsh-v0.2.3-alpha.4) · [SHA256SUMS](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.4/SHA256SUMS)
 >
-> [DeepSeek Harness `dsh-v0.2.3-alpha.3`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.3) · DeepSeek 4.1-1017(DeepSeek-V4.1-Flash, 1017 업데이트)을 지원합니다.
+> [DeepSeek Harness `dsh-v0.2.3-alpha.4`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.4) · DeepSeek 4.1-1017(DeepSeek-V4.1-Flash, 1017 업데이트)을 지원합니다.
 
 Open DeepSeek Harness Desktop는 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)를 기반으로 하는 독립적인 커뮤니티 배포판입니다. 설치 프로그램에 Node.js, pnpm, Harness 런타임이 포함되어 모델 설정, 코딩 세션, 실행 기록, 플러그인과 Skill, 외부 코딩 도구 및 IM 봇을 별도 개발 환경 없이 사용할 수 있습니다.
 
@@ -20,11 +20,11 @@ Open DeepSeek Harness Desktop는 [DeepSeek Harness](https://github.com/deepseek-
 >
 > 이 저장소는 DeepSeek의 공식 제품이 아닙니다. 현재 프리뷰 단계이므로 데이터 형식, 플러그인 호환 정책, 설치 방식이 계속 변경될 수 있습니다.
 
-## 0.2.3-alpha.3의 새로운 기능
+## 0.2.3-alpha.4의 새로운 기능
 
-- 진단 모드에서 각 플러그인의 파일과 설정을 유지한 채 개별적으로 비활성화할 수 있습니다.
-- 오프라인 Office 미리보기에는 내장 Python이 유지됩니다. 사용자 프리셋의 기존 `office_*` 도구 이름을 업데이트하세요.
-- 관리 대상으로 확인된 기본 플러그인은 데스크톱 앱과 함께 업데이트됩니다. `dshmarket` 1.85.1 · `dsh-better-sidebar` 0.32.1 · `dsh-context` 0.89.0
+- 시작 및 대화 로딩 속도가 개선되었으며, 작업 공간 메뉴에 모든 대화 보관 기능이 추가되었습니다.
+- 인용문 옆의 줄바꿈을 보존하고 응답의 마지막 문단도 인용할 수 있습니다. macOS에서는 비활성 작업 공간 창을 처음 클릭할 때 해당 동작이 실행됩니다.
+- Better Sidebar는 폐기된 세션 API를 사용하므로 기본 제공 목록에서 잠시 제외되었습니다. 기존 프로필이 시작되지 않으면 진단 모드에서 플러그인을 비활성화한 뒤 다시 시도하세요.
 
 ## 현재 주요 기능
 
@@ -160,11 +160,11 @@ Cordis Context, Service, Symbol은 버전 번호뿐 아니라 물리 모듈의 �
 
 ### 프리셋 플러그인
 
-설치 프로그램에는 무결성을 확인한 로컬 아카이브로 Plugin Marketplace, dsh-im, Better Sidebar, `dsh-pocket`, `@agents-anywhere/dsh-bridge-next`, `@ychris12138/dsh-usage-stats`, `dsh-mermaid`, `dsh-whale-widget`, `@weibaohui/skills-management`, `@dsh-plugins/mcp-panel`, `dsh-context`의 11개 시작 프리셋이 포함됩니다. Agents Anywhere는 사용자가 명시적으로 활성화하기 전까지 꺼져 있습니다. Smooth Stream은 시작 프리셋에 포함되지 않습니다. `dsh-font`는 진단 연습 샘플로만 제공됩니다. 사용자가 프리셋을 제거하면 클라이언트가 자동으로 다시 설치하지 않습니다.
+설치 프로그램에는 무결성을 확인한 로컬 아카이브로 Plugin Marketplace, dsh-im, `dsh-pocket`, `@agents-anywhere/dsh-bridge-next`, `@ychris12138/dsh-usage-stats`, `dsh-mermaid`, `dsh-whale-widget`, `@weibaohui/skills-management`, `@dsh-plugins/mcp-panel`, `dsh-context`의 10개 시작 프리셋이 포함됩니다. Agents Anywhere는 사용자가 명시적으로 활성화하기 전까지 꺼져 있습니다. Smooth Stream은 시작 프리셋에 포함되지 않습니다. `dsh-font`는 진단 연습 샘플로만 제공됩니다. 사용자가 프리셋을 제거하면 클라이언트가 자동으로 다시 설치하지 않습니다.
 
 #### 프리셋 플러그인 감사
 
-현재 11개 시작 프리셋의 제작자와 유지관리자에게 감사드립니다: [`dshmarket`](https://github.com/dsh-market/dsh-market), [`@xmanrui/dsh-im`](https://github.com/xmanrui/dsh-im), [`dsh-better-sidebar`](https://github.com/omdsh-dev/DSH-better-sidebar), [`dsh-pocket`](https://github.com/shaobeichen/dsh-pocket), [`@agents-anywhere/dsh-bridge-next`](https://github.com/anywhere-labs/Agents-Anywhere/tree/main/dsh-bridge-next), [`@ychris12138/dsh-usage-stats`](https://github.com/Ychris12138/dsh-usage-stats), [`dsh-mermaid`](https://github.com/MrmoLabs/dsh-mermaid), [`dsh-whale-widget`](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget), [`@weibaohui/skills-management`](https://github.com/weibaohui/skills-management), [`@dsh-plugins/mcp-panel`](https://github.com/seanchen88/dsh-pluginHive/tree/0998f5ac4e730d6c709e0638441892dab172c57e/packages/mcp-panel), [`dsh-context`](https://github.com/bowenliang123/dsh-context). MCP 패널은 dsh-pluginHive의 MCP 하위 패키지입니다. 이 프로젝트는 데스크톱 통합과 무결성이 검증된 배포를 담당하며 코드, 자산, 라이선스 및 유지관리는 각 프로젝트에 귀속됩니다. 조작 기능의 번들 의존성을 제공하는 Playwright MCP, Chrome DevTools MCP 및 Cua Driver 유지관리자에게도 감사드립니다. DSH Smooth Stream은 현재 시작 프리셋에는 포함되지 않지만 이전 기여에 감사드립니다.
+현재 10개 시작 프리셋의 제작자와 유지관리자에게 감사드립니다: [`dshmarket`](https://github.com/dsh-market/dsh-market), [`@xmanrui/dsh-im`](https://github.com/xmanrui/dsh-im), [`dsh-pocket`](https://github.com/shaobeichen/dsh-pocket), [`@agents-anywhere/dsh-bridge-next`](https://github.com/anywhere-labs/Agents-Anywhere/tree/main/dsh-bridge-next), [`@ychris12138/dsh-usage-stats`](https://github.com/Ychris12138/dsh-usage-stats), [`dsh-mermaid`](https://github.com/MrmoLabs/dsh-mermaid), [`dsh-whale-widget`](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget), [`@weibaohui/skills-management`](https://github.com/weibaohui/skills-management), [`@dsh-plugins/mcp-panel`](https://github.com/seanchen88/dsh-pluginHive/tree/0998f5ac4e730d6c709e0638441892dab172c57e/packages/mcp-panel), [`dsh-context`](https://github.com/bowenliang123/dsh-context). MCP 패널은 dsh-pluginHive의 MCP 하위 패키지입니다. 이 프로젝트는 데스크톱 통합과 무결성이 검증된 배포를 담당하며 코드, 자산, 라이선스 및 유지관리는 각 프로젝트에 귀속됩니다. 조작 기능의 번들 의존성을 제공하는 Playwright MCP, Chrome DevTools MCP 및 Cua Driver 유지관리자에게도 감사드립니다. DSH Smooth Stream은 현재 시작 프리셋에는 포함되지 않지만 이전 기여에 감사드립니다.
 
 기존 Pocket 설치와 설정은 업그레이드 후에도 유지되며 플러그인 관리에서 직접 제거할 수 있습니다.
 
@@ -192,7 +192,7 @@ Cordis Context, Service, Symbol은 버전 번호뿐 아니라 물리 모듈의 �
 
 ## 다운로드 및 설치
 
-[GitHub Releases](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.2.3-alpha.3)에서 운영체제에 맞는 파일을 다운로드하세요.
+[GitHub Releases](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.2.3-alpha.4)에서 운영체제에 맞는 파일을 다운로드하세요.
 
 | 운영체제 | 아키텍처 | 패키지 |
 | --- | --- | --- |

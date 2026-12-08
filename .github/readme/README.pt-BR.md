@@ -10,9 +10,9 @@ Idiomas: [简体中文](../../README.md) · [English](README.en.md) · [日本�
 
 > [!IMPORTANT]
 >
-> **[v0.2.3-alpha.3 já está disponível](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.2.3-alpha.3)** · [CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/odsh-v0.2.3-alpha.3) · [SHA256SUMS](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.3/SHA256SUMS)
+> **[v0.2.3-alpha.4 já está disponível](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.2.3-alpha.4)** · [CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/odsh-v0.2.3-alpha.4) · [SHA256SUMS](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.4/SHA256SUMS)
 >
-> [DeepSeek Harness `dsh-v0.2.3-alpha.3`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.3) · Compatível com DeepSeek 4.1-1017 (DeepSeek-V4.1-Flash, atualização 1017).
+> [DeepSeek Harness `dsh-v0.2.3-alpha.4`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.4) · Compatível com DeepSeek 4.1-1017 (DeepSeek-V4.1-Flash, atualização 1017).
 
 Open DeepSeek Harness Desktop é uma distribuição independente e mantida pela comunidade do [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Os instaladores incluem Node.js, pnpm e o runtime Harness, permitindo configurar modelos, executar sessões de código, revisar a execução, gerenciar plugins e Skills e conectar ferramentas externas ou bots IM sem preparar um ambiente de desenvolvimento.
 
@@ -20,11 +20,11 @@ Open DeepSeek Harness Desktop é uma distribuição independente e mantida pela 
 >
 > Este repositório não é um produto oficial da DeepSeek. Ele continua em prévia; formatos de dados, políticas de compatibilidade e instalação ainda podem evoluir.
 
-## Novidades da versão 0.2.3-alpha.3
+## Novidades da versão 0.2.3-alpha.4
 
-- O diagnóstico pode desativar plugins individualmente e preservar seus arquivos e configurações.
-- A pré-visualização offline do Office mantém o Python integrado. Atualize os nomes antigos de ferramentas `office_*` nas predefinições personalizadas.
-- Plugins pré-instalados reconhecidos são atualizados com o aplicativo. `dshmarket` 1.85.1 · `dsh-better-sidebar` 0.32.1 · `dsh-context` 0.89.0
+- A inicialização e o carregamento de conversas estão mais rápidos. O menu do espaço de trabalho permite arquivar todas as conversas desse espaço.
+- As quebras de linha ao lado das citações são preservadas e o último parágrafo de uma resposta pode ser citado. No macOS, o primeiro clique em uma janela inativa executa a ação escolhida.
+- O Better Sidebar foi removido temporariamente dos presets porque usa uma API de sessão descontinuada. Se um perfil existente não iniciar, desative o plugin no modo de diagnóstico e tente novamente.
 
 ## Principais recursos atuais
 
@@ -158,11 +158,11 @@ Campos editáveis têm um menu próprio com desfazer, refazer, recortar, copiar,
 
 ### Plugins predefinidos
 
-O instalador contém onze presets de inicialização como arquivos locais com integridade verificada: Plugin Marketplace, dsh-im, Better Sidebar, `dsh-pocket`, `@agents-anywhere/dsh-bridge-next`, `@ychris12138/dsh-usage-stats`, `dsh-mermaid`, `dsh-whale-widget`, `@weibaohui/skills-management`, `@dsh-plugins/mcp-panel` e `dsh-context`. Agents Anywhere fica desativado até o usuário ativá-lo explicitamente. Smooth Stream não faz parte dos presets de inicialização. `dsh-font` é fornecido apenas como exemplo para exercícios de diagnóstico. Se o usuário desinstalar um preset, o cliente não o reinstala automaticamente.
+O instalador contém dez presets de inicialização como arquivos locais com integridade verificada: Plugin Marketplace, dsh-im, `dsh-pocket`, `@agents-anywhere/dsh-bridge-next`, `@ychris12138/dsh-usage-stats`, `dsh-mermaid`, `dsh-whale-widget`, `@weibaohui/skills-management`, `@dsh-plugins/mcp-panel` e `dsh-context`. Agents Anywhere fica desativado até o usuário ativá-lo explicitamente. Smooth Stream não faz parte dos presets de inicialização. `dsh-font` é fornecido apenas como exemplo para exercícios de diagnóstico. Se o usuário desinstalar um preset, o cliente não o reinstala automaticamente.
 
 #### Agradecimentos aos plugins predefinidos
 
-Agradecemos aos autores e mantenedores dos onze presets de inicialização atuais: [`dshmarket`](https://github.com/dsh-market/dsh-market), [`@xmanrui/dsh-im`](https://github.com/xmanrui/dsh-im), [`dsh-better-sidebar`](https://github.com/omdsh-dev/DSH-better-sidebar), [`dsh-pocket`](https://github.com/shaobeichen/dsh-pocket), [`@agents-anywhere/dsh-bridge-next`](https://github.com/anywhere-labs/Agents-Anywhere/tree/main/dsh-bridge-next), [`@ychris12138/dsh-usage-stats`](https://github.com/Ychris12138/dsh-usage-stats), [`dsh-mermaid`](https://github.com/MrmoLabs/dsh-mermaid), [`dsh-whale-widget`](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget), [`@weibaohui/skills-management`](https://github.com/weibaohui/skills-management), [`@dsh-plugins/mcp-panel`](https://github.com/seanchen88/dsh-pluginHive/tree/0998f5ac4e730d6c709e0638441892dab172c57e/packages/mcp-panel), [`dsh-context`](https://github.com/bowenliang123/dsh-context). O painel MCP vem do subpacote MCP de dsh-pluginHive; Bridge aponta para o subdiretório correspondente de Agents Anywhere. Este projeto oferece integração desktop e distribuição com verificação de integridade; código, recursos, licenças e manutenção pertencem aos projetos originais. Também agradecemos aos mantenedores de Playwright MCP, Chrome DevTools MCP e Cua Driver pelas dependências incluídas.
+Agradecemos aos autores e mantenedores dos dez presets de inicialização atuais: [`dshmarket`](https://github.com/dsh-market/dsh-market), [`@xmanrui/dsh-im`](https://github.com/xmanrui/dsh-im), [`dsh-pocket`](https://github.com/shaobeichen/dsh-pocket), [`@agents-anywhere/dsh-bridge-next`](https://github.com/anywhere-labs/Agents-Anywhere/tree/main/dsh-bridge-next), [`@ychris12138/dsh-usage-stats`](https://github.com/Ychris12138/dsh-usage-stats), [`dsh-mermaid`](https://github.com/MrmoLabs/dsh-mermaid), [`dsh-whale-widget`](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget), [`@weibaohui/skills-management`](https://github.com/weibaohui/skills-management), [`@dsh-plugins/mcp-panel`](https://github.com/seanchen88/dsh-pluginHive/tree/0998f5ac4e730d6c709e0638441892dab172c57e/packages/mcp-panel), [`dsh-context`](https://github.com/bowenliang123/dsh-context). O painel MCP vem do subpacote MCP de dsh-pluginHive; Bridge aponta para o subdiretório correspondente de Agents Anywhere. Este projeto oferece integração desktop e distribuição com verificação de integridade; código, recursos, licenças e manutenção pertencem aos projetos originais. Também agradecemos aos mantenedores de Playwright MCP, Chrome DevTools MCP e Cua Driver pelas dependências incluídas.
 
 As instalações e configurações existentes do Pocket são preservadas na atualização; o Pocket pode ser desinstalado manualmente pelo gerenciamento de plugins.
 
@@ -186,7 +186,7 @@ Suporta sistema, claro, escuro e oito temas de produto, oito ilustrações integ
 
 ## Download e instalação
 
-Baixe o pacote adequado em [GitHub Releases](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.2.3-alpha.3).
+Baixe o pacote adequado em [GitHub Releases](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.2.3-alpha.4).
 
 | Sistema | Arquitetura | Pacote |
 | --- | --- | --- |
@@ -226,7 +226,7 @@ Open DeepSeek Harness Desktop é disponibilizado sob a [Licença MIT](../../LICE
 
 ## Agradecimentos
 
-Os onze presets de inicialização atuais e seus links estão em “Agradecimentos aos plugins predefinidos” acima. DSH Smooth Stream não é mais um preset de inicialização atual; também agradecemos ao autor pela contribuição anterior. Agradecemos ainda aos [mantenedores de DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) e aos projetos [OpenAI Codex](https://github.com/openai/codex) e [Claude Code](https://github.com/anthropics/claude-code).
+Os dez presets de inicialização atuais e seus links estão em “Agradecimentos aos plugins predefinidos” acima. DSH Smooth Stream não é mais um preset de inicialização atual; também agradecemos ao autor pela contribuição anterior. Agradecemos ainda aos [mantenedores de DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) e aos projetos [OpenAI Codex](https://github.com/openai/codex) e [Claude Code](https://github.com/anthropics/claude-code).
 
 ## Friends
 

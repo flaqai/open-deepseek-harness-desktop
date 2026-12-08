@@ -12,9 +12,9 @@
 
 > [!IMPORTANT]
 >
-> **[v0.2.3-alpha.3 已发布](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.2.3-alpha.3)** · [CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/odsh-v0.2.3-alpha.3) · [SHA256SUMS](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.3/SHA256SUMS)
+> **[v0.2.3-alpha.4 已发布](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.2.3-alpha.4)** · [CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/odsh-v0.2.3-alpha.4) · [SHA256SUMS](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.4/SHA256SUMS)
 >
-> [DeepSeek Harness `dsh-v0.2.3-alpha.3`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.3) · 支持 DeepSeek 4.1-1017（DeepSeek-V4.1-Flash，1017 更新）。
+> [DeepSeek Harness `dsh-v0.2.3-alpha.4`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.4) · 支持 DeepSeek 4.1-1017（DeepSeek-V4.1-Flash，1017 更新）。
 
 <p align="center">
   <a href="https://github.com/flaqai/open-deepseek-harness-desktop/releases"><img src="https://img.shields.io/github/downloads/flaqai/open-deepseek-harness-desktop/total.svg?style=flat" alt="下载量"></a>
@@ -30,11 +30,11 @@ Open DeepSeek Harness Desktop 是由社区独立维护的 [DeepSeek Harness](htt
 >
 > 本仓库并非 DeepSeek 官方产品，而是基于 DeepSeek Harness 的社区开源项目。项目仍处于预览阶段，本地数据结构、插件兼容策略和安装方式可能继续演进。
 
-## 0.2.3-alpha.3 本版新增
+## 0.2.3-alpha.4 本版新增
 
-- 诊断模式可单独禁用插件，并保留其安装文件和配置。
-- 离线 Office 预览保留内置 Python。自定义预设中的旧 `office_*` 工具名需要更新。
-- 已识别的预装插件随桌面升级。 `dshmarket` 1.85.1 · `dsh-better-sidebar` 0.32.1 · `dsh-context` 0.89.0
+- 启动及会话加载更快，工作区菜单新增「归档所有会话」。
+- 修复引用旁换行丢失、助手回复末段无法引用，以及 macOS 非活动窗口首次点击不执行操作的问题。
+- Better Sidebar 因旧会话接口暂时移出预装。已有配置若启动报错，可在诊断模式禁用该插件后重试。
 
 ## 当前功能亮点
 
@@ -310,11 +310,11 @@ Codex 与 Claude Code 不再随安装包捆绑，以减小下载体积并避免�
 
 ### 预设插件
 
-安装包携带十一个启动预设的完整性校验归档及按平台预构建的完整 Profile，其中包括插件市场、`dsh-im`、Better Sidebar、`dsh-pocket`、`@agents-anywhere/dsh-bridge-next` 和用于上下文组成、Token 用量洞察及 `/context` 命令的 `dsh-context`。Agents Anywhere 默认关闭；在“工具 → 远程控制”主动启用后，可选择 AA Cloud 或自建服务，登录并连接手机。它只连接本机 Profile。首次准备优先部署完整模板，不需要临时联网或逐个运行插件安装；包内归档仍用于维修和兼容回退。普通传递依赖继续由 Profile 的 pnpm 解析规则管理。
+安装包携带十个启动预设的完整性校验归档及按平台预构建的完整 Profile，其中包括插件市场、`dsh-im`、`dsh-pocket`、`@agents-anywhere/dsh-bridge-next` 和用于上下文组成、Token 用量洞察及 `/context` 命令的 `dsh-context`。Agents Anywhere 默认关闭；在“工具 → 远程控制”主动启用后，可选择 AA Cloud 或自建服务，登录并连接手机。它只连接本机 Profile。首次准备优先部署完整模板，不需要临时联网或逐个运行插件安装；包内归档仍用于维修和兼容回退。普通传递依赖继续由 Profile 的 pnpm 解析规则管理。
 
 #### 预设插件致谢
 
-感谢当前 11 个启动预装插件的作者与维护者：[`dshmarket`](https://github.com/dsh-market/dsh-market)、[`@xmanrui/dsh-im`](https://github.com/xmanrui/dsh-im)、[`dsh-better-sidebar`](https://github.com/omdsh-dev/DSH-better-sidebar)、[`dsh-pocket`](https://github.com/shaobeichen/dsh-pocket)、[`@agents-anywhere/dsh-bridge-next`](https://github.com/anywhere-labs/Agents-Anywhere/tree/main/dsh-bridge-next)、[`@ychris12138/dsh-usage-stats`](https://github.com/Ychris12138/dsh-usage-stats)、[`dsh-mermaid`](https://github.com/MrmoLabs/dsh-mermaid)、[`dsh-whale-widget`](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget)、[`@weibaohui/skills-management`](https://github.com/weibaohui/skills-management)、[`@dsh-plugins/mcp-panel`](https://github.com/seanchen88/dsh-pluginHive/tree/0998f5ac4e730d6c709e0638441892dab172c57e/packages/mcp-panel)、[`dsh-context`](https://github.com/bowenliang123/dsh-context)。MCP 面板来自 dsh-pluginHive 的 MCP 子包。项目提供桌面集成和完整性校验分发，插件代码、素材、许可与维护归各原项目所有。另感谢 Playwright MCP、Chrome DevTools MCP 与 Cua Driver 的维护者提供预装能力依赖。
+感谢当前 10 个启动预装插件的作者与维护者：[`dshmarket`](https://github.com/dsh-market/dsh-market)、[`@xmanrui/dsh-im`](https://github.com/xmanrui/dsh-im)、[`dsh-pocket`](https://github.com/shaobeichen/dsh-pocket)、[`@agents-anywhere/dsh-bridge-next`](https://github.com/anywhere-labs/Agents-Anywhere/tree/main/dsh-bridge-next)、[`@ychris12138/dsh-usage-stats`](https://github.com/Ychris12138/dsh-usage-stats)、[`dsh-mermaid`](https://github.com/MrmoLabs/dsh-mermaid)、[`dsh-whale-widget`](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget)、[`@weibaohui/skills-management`](https://github.com/weibaohui/skills-management)、[`@dsh-plugins/mcp-panel`](https://github.com/seanchen88/dsh-pluginHive/tree/0998f5ac4e730d6c709e0638441892dab172c57e/packages/mcp-panel)、[`dsh-context`](https://github.com/bowenliang123/dsh-context)。MCP 面板来自 dsh-pluginHive 的 MCP 子包。项目提供桌面集成和完整性校验分发，插件代码、素材、许可与维护归各原项目所有。另感谢 Playwright MCP、Chrome DevTools MCP 与 Cua Driver 的维护者提供预装能力依赖。
 
 旧版 Pocket 的安装与配置在升级后继续保留，可在插件管理中手动卸载。
 
@@ -351,23 +351,23 @@ Codex 与 Claude Code 不再随安装包捆绑，以减小下载体积并避免�
   </tr>
 </table>
 
-## 同步 DeepSeek Harness 0.2.3-alpha.3
+## 同步 DeepSeek Harness 0.2.3-alpha.4
 
-当前社区 Release 以官方 [`dsh-v0.2.3-alpha.3`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.3) 为核心基线。升级前可从旧版导出重要会话并备份工作区。
+当前社区 Release 以官方 [`dsh-v0.2.3-alpha.4`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.4) 为核心基线。升级前可从旧版导出重要会话并备份工作区。
 
 ## 下载安装
 
-请只从本项目的 [`v0.2.3-alpha.3` Release](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.2.3-alpha.3) 页面下载安装包：
+请只从本项目的 [`v0.2.3-alpha.4` Release](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.2.3-alpha.4) 页面下载安装包：
 
 | 平台 | 架构 | 发行包 | 状态 |
 | --- | --- | --- | --- |
-| macOS | Apple Silicon（`arm64`） | [`DeepSeek-Harness-macos-arm64.dmg`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.3/DeepSeek-Harness-macos-arm64.dmg) / [`.zip`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.3/DeepSeek-Harness-macos-arm64.zip) | 已提供 |
-| macOS | Intel（`x64`） | [`DeepSeek-Harness-macos-x64.dmg`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.3/DeepSeek-Harness-macos-x64.dmg) / [`.zip`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.3/DeepSeek-Harness-macos-x64.zip) | 已提供 |
-| Windows | `x64` | [`DeepSeek-Harness-windows-x64.exe`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.3/DeepSeek-Harness-windows-x64.exe) / [`.zip`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.3/DeepSeek-Harness-windows-x64.zip) | 已提供 |
-| Linux | Debian / Ubuntu（`x64`） | [`DeepSeek-Harness-linux-x64.deb`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.3/DeepSeek-Harness-linux-x64.deb) | 已提供 |
-| Linux | Fedora / RHEL（`x64`） | [`DeepSeek-Harness-linux-x64.rpm`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.3/DeepSeek-Harness-linux-x64.rpm) | 已提供 |
+| macOS | Apple Silicon（`arm64`） | [`DeepSeek-Harness-macos-arm64.dmg`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.4/DeepSeek-Harness-macos-arm64.dmg) / [`.zip`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.4/DeepSeek-Harness-macos-arm64.zip) | 已提供 |
+| macOS | Intel（`x64`） | [`DeepSeek-Harness-macos-x64.dmg`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.4/DeepSeek-Harness-macos-x64.dmg) / [`.zip`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.4/DeepSeek-Harness-macos-x64.zip) | 已提供 |
+| Windows | `x64` | [`DeepSeek-Harness-windows-x64.exe`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.4/DeepSeek-Harness-windows-x64.exe) / [`.zip`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.4/DeepSeek-Harness-windows-x64.zip) | 已提供 |
+| Linux | Debian / Ubuntu（`x64`） | [`DeepSeek-Harness-linux-x64.deb`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.4/DeepSeek-Harness-linux-x64.deb) | 已提供 |
+| Linux | Fedora / RHEL（`x64`） | [`DeepSeek-Harness-linux-x64.rpm`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.4/DeepSeek-Harness-linux-x64.rpm) | 已提供 |
 
-Release 同时提供 [`SHA256SUMS`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.3/SHA256SUMS)。安装前建议校验下载文件；只有实际出现在本项目 Releases 页面中的文件才属于公开发行产物。
+Release 同时提供 [`SHA256SUMS`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.4/SHA256SUMS)。安装前建议校验下载文件；只有实际出现在本项目 Releases 页面中的文件才属于公开发行产物。
 
 ### macOS
 

@@ -14,9 +14,9 @@
 
 > [!IMPORTANT]
 >
-> **[v0.2.3-alpha.3 を公開しました](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.2.3-alpha.3)** · [CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/odsh-v0.2.3-alpha.3) · [SHA256SUMS](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.3/SHA256SUMS)
+> **[v0.2.3-alpha.4 を公開しました](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.2.3-alpha.4)** · [CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/odsh-v0.2.3-alpha.4) · [SHA256SUMS](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.4/SHA256SUMS)
 >
-> [DeepSeek Harness `dsh-v0.2.3-alpha.3`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.3) · DeepSeek 4.1-1017（DeepSeek-V4.1-Flash、1017 更新）に対応。
+> [DeepSeek Harness `dsh-v0.2.3-alpha.4`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.4) · DeepSeek 4.1-1017（DeepSeek-V4.1-Flash、1017 更新）に対応。
 
 Open DeepSeek Harness Desktop は、[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) を基盤とする、コミュニティ運営の独立したデスクトップ配布版です。Node.js、pnpm、Harness ランタイムをインストーラーに同梱し、モデル設定、コーディングセッション、実行履歴、プラグイン、Skill、外部コーディングツール、IM ボットを一つのアプリで扱えます。
 
@@ -24,11 +24,11 @@ Open DeepSeek Harness Desktop は、[DeepSeek Harness](https://github.com/deepse
 >
 > 本リポジトリは DeepSeek の公式製品ではありません。現在もプレビュー段階であり、データ形式、互換性ポリシー、インストール方法は今後変更される可能性があります。
 
-## 0.2.3-alpha.3 の新機能
+## 0.2.3-alpha.4 の新機能
 
-- 診断モードでは、ファイルと設定を保持したままプラグインを個別に無効化できます。
-- Office のオフラインプレビューには引き続き内蔵 Python を使います。カスタムプリセットの旧 `office_*` ツール名は更新してください。
-- 識別できる同梱プラグインはデスクトップ版とともに更新されます。 `dshmarket` 1.85.1 · `dsh-better-sidebar` 0.32.1 · `dsh-context` 0.89.0
+- 起動と会話の読み込みが速くなり、ワークスペースメニューにすべての会話をアーカイブする項目が加わりました。
+- 引用の前後に入力した改行が保持され、返信の最後の段落も引用できます。macOS では非アクティブなワークスペースウィンドウの初回クリックで操作が実行されます。
+- Better Sidebar は廃止された会話 API を使用するため、一時的に同梱対象から外れました。既存のプロファイルで起動できない場合は、診断モードでプラグインを無効にして再試行してください。
 
 ## 現在の主な機能
 
@@ -167,11 +167,11 @@ Cordis の Context、Service、Symbol はバージョン番号だけでなく物
 
 ### プリセットプラグイン
 
-インストーラーには、Plugin Marketplace、dsh-im、Better Sidebar、`dsh-pocket`、`@agents-anywhere/dsh-bridge-next`、`@ychris12138/dsh-usage-stats`、`dsh-mermaid`、`dsh-whale-widget`、`@weibaohui/skills-management`、`@dsh-plugins/mcp-panel`、`dsh-context` の 11 個の起動プリセットが、整合性を検証したローカルアーカイブとして含まれます。Agents Anywhere はユーザーが明示的に有効にするまで無効です。Smooth Stream は起動プリセットに含まれません。`dsh-font` は診断演習用のサンプルとしてのみ同梱します。ユーザーがプリセットをアンインストールした場合、クライアントは自動で再インストールしません。
+インストーラーには、Plugin Marketplace、dsh-im、`dsh-pocket`、`@agents-anywhere/dsh-bridge-next`、`@ychris12138/dsh-usage-stats`、`dsh-mermaid`、`dsh-whale-widget`、`@weibaohui/skills-management`、`@dsh-plugins/mcp-panel`、`dsh-context` の 10 個の起動プリセットが、整合性を検証したローカルアーカイブとして含まれます。Agents Anywhere はユーザーが明示的に有効にするまで無効です。Smooth Stream は起動プリセットに含まれません。`dsh-font` は診断演習用のサンプルとしてのみ同梱します。ユーザーがプリセットをアンインストールした場合、クライアントは自動で再インストールしません。
 
 #### プリセットプラグインへの謝辞
 
-現在の 11 個の起動プリセットの作者とメンテナーに感謝します：[`dshmarket`](https://github.com/dsh-market/dsh-market), [`@xmanrui/dsh-im`](https://github.com/xmanrui/dsh-im), [`dsh-better-sidebar`](https://github.com/omdsh-dev/DSH-better-sidebar), [`dsh-pocket`](https://github.com/shaobeichen/dsh-pocket), [`@agents-anywhere/dsh-bridge-next`](https://github.com/anywhere-labs/Agents-Anywhere/tree/main/dsh-bridge-next), [`@ychris12138/dsh-usage-stats`](https://github.com/Ychris12138/dsh-usage-stats), [`dsh-mermaid`](https://github.com/MrmoLabs/dsh-mermaid), [`dsh-whale-widget`](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget), [`@weibaohui/skills-management`](https://github.com/weibaohui/skills-management), [`@dsh-plugins/mcp-panel`](https://github.com/seanchen88/dsh-pluginHive/tree/0998f5ac4e730d6c709e0638441892dab172c57e/packages/mcp-panel), [`dsh-context`](https://github.com/bowenliang123/dsh-context)。MCP パネルは dsh-pluginHive の MCP サブパッケージです。本プロジェクトはデスクトップ統合と整合性を検証した配布を担当し、コード、素材、ライセンスと保守は各プロジェクトに帰属します。同梱する操作機能の依存関係を提供する Playwright MCP、Chrome DevTools MCP、Cua Driver のメンテナーにも感謝します。DSH Smooth Stream は現在の起動プリセットではありませんが、これまでの貢献に感謝します。
+現在の 10 個の起動プリセットの作者とメンテナーに感謝します：[`dshmarket`](https://github.com/dsh-market/dsh-market), [`@xmanrui/dsh-im`](https://github.com/xmanrui/dsh-im), [`dsh-pocket`](https://github.com/shaobeichen/dsh-pocket), [`@agents-anywhere/dsh-bridge-next`](https://github.com/anywhere-labs/Agents-Anywhere/tree/main/dsh-bridge-next), [`@ychris12138/dsh-usage-stats`](https://github.com/Ychris12138/dsh-usage-stats), [`dsh-mermaid`](https://github.com/MrmoLabs/dsh-mermaid), [`dsh-whale-widget`](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget), [`@weibaohui/skills-management`](https://github.com/weibaohui/skills-management), [`@dsh-plugins/mcp-panel`](https://github.com/seanchen88/dsh-pluginHive/tree/0998f5ac4e730d6c709e0638441892dab172c57e/packages/mcp-panel), [`dsh-context`](https://github.com/bowenliang123/dsh-context)。MCP パネルは dsh-pluginHive の MCP サブパッケージです。本プロジェクトはデスクトップ統合と整合性を検証した配布を担当し、コード、素材、ライセンスと保守は各プロジェクトに帰属します。同梱する操作機能の依存関係を提供する Playwright MCP、Chrome DevTools MCP、Cua Driver のメンテナーにも感謝します。DSH Smooth Stream は現在の起動プリセットではありませんが、これまでの貢献に感謝します。
 
 既存の Pocket のインストールと設定はアップグレード後も保持され、プラグイン管理から手動でアンインストールできます。
 
@@ -205,7 +205,7 @@ Cordis の Context、Service、Symbol はバージョン番号だけでなく物
 
 ## ダウンロードとインストール
 
-[GitHub Releases](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.2.3-alpha.3) から対象パッケージを入手してください。
+[GitHub Releases](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.2.3-alpha.4) から対象パッケージを入手してください。
 
 | OS | アーキテクチャ | パッケージ |
 | --- | --- | --- |
