@@ -8,7 +8,6 @@ import LocalFileSystem from '@deepseek-ai/dsh-fs-local'
 import WorkingDirectory from '@deepseek-ai/dsh-working-directory'
 import { createLiveSession, mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '@deepseek-ai/dsh-agent-loop-testkit'
 import type { Session, SessionId } from '@deepseek-ai/dsh-session'
-import { renderContextSnapshot } from '@deepseek-ai/dsh-system-prompt'
 import { brandString } from '@deepseek-ai/dsh-brand'
 
 async function fixture() {
@@ -36,7 +35,7 @@ async function fixture() {
           id: brandString<SessionId>(`replayed-${sessions++}`),
           ...session.header.cwd === undefined ? {} : { meta: { cwd: session.header.cwd } }, seed: session.snapshotEvents(),
         })
-        const observed = ctx.sessionProjections.snapshot(session).values.workingDirectory
+        const observed = ctx.sessionProjections.getProjections(session).values.workingDirectory
         return [ctx.workingDirectory.get(session), ctx.workingDirectory.get(replayed), observed]
       },
       async [Symbol.asyncDispose]() {
@@ -59,9 +58,6 @@ describe('stored working-directory/change events', () => {
       agent.session.append('working-directory/change', { cwd: stored })
       expect(await f.directories(agent.session)).toEqual([f.project, f.project, f.project])
     }
-    // The next request tells the model, whose history still names the stored directory.
-    expect(renderContextSnapshot(await f.ctx.systemPrompt.assemble({ agent, scope: agent })))
-      .toContain(`Current working directory: ${JSON.stringify(f.project)}.`)
   })
 
   it('follows Host moves in a log that also holds stored changes', async () => {
@@ -82,7 +78,7 @@ describe('stored working-directory/change events', () => {
     await using f = await fixture()
     const stored = await f.stored({})
     stored.append('working-directory/change', { cwd: f.inside })
-    expect(f.ctx.sessionProjections.snapshot(stored).values.workingDirectory).toBeNull()
+    expect(f.ctx.sessionProjections.getProjections(stored).values.workingDirectory).toBeNull()
     expect(f.ctx.workingDirectory.get(stored)).toBe(f.ctx.workingDirectory.defaultDirectory)
 
     const agent = await f.harness.create(brandString<SessionId>('without-origin'))

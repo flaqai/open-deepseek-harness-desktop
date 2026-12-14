@@ -12,7 +12,7 @@ import { HarnessError } from '@deepseek-ai/dsh-error'
 import { createToolResultMessage, createUserMessage, type ToolCallId, type ToolSchema, type UserMessage } from '@deepseek-ai/dsh-llm'
 import { type SessionId, SESSION_FORMAT_VERSION, TOOL_OUTCOME_UNKNOWN } from '@deepseek-ai/dsh-session'
 import type { Session as SessionInterface } from '@deepseek-ai/dsh-session'
-import { createUnpublishedSession, MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { checkpointRowsOf, createDetachedSession, createUnpublishedSession, MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
 import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 
@@ -400,13 +400,19 @@ interface LiveAgent extends Agent {
   queuedMessages: UserMessage[]
 }
 
-async function liveAgent(id: string): Promise<LiveAgent> {
+/**
+ * A stub Agent with a real Session. The Session lives on `ctx` when a test reads the Session's
+ * registered state (`checkpointRowsOf`), which the `sessionData` service that created the data serves.
+ */
+async function liveAgent(id: string, ctx?: Context): Promise<LiveAgent> {
   const queuedTurns: UserMessage[] = []
   const queuedMessages: UserMessage[] = []
   const steer = vi.fn<(message: UserMessage) => void>((message) => { queuedMessages.push(message) })
   const inject = vi.fn<(message: UserMessage) => void>()
   return Object.assign(await stubAgent(id), {
-    session: await createUnpublishedSession(await memoryFixtureContext(), { id: brandString<SessionId>(id) }),
+    session: ctx === undefined
+      ? await createUnpublishedSession(await memoryFixtureContext(), { id: brandString<SessionId>(id) })
+      : await createDetachedSession(ctx, { id: brandString<SessionId>(id) }),
     inbox: { nextTurn: queuedTurns, nextStep: queuedMessages },
     steer,
     inject,
@@ -915,7 +921,7 @@ describe('late replies', () => {
   it('leaves a blocking approval ask unanswerable, however that ask settles', async () => {
     const ctx = await timedContext()
     onTestFinished(async () => { await ctx.fiber.dispose() })
-    const agent = await liveAgent('approval-blocking')
+    const agent = await liveAgent('approval-blocking', ctx)
     ctx.agents.enter(agent)
     const answers = [{ id: 'scope', selected: ['Tool only'] }]
     // The plan-review and CUA approvals reach `ctx.userQuestions.ask` with no wait
@@ -926,7 +932,7 @@ describe('late replies', () => {
       .toEqual({ answers })
     // The call is recorded, but a blocking ask writes no tool result of its own, so
     // the projection keeps it `open` and never makes it a continued, answerable one.
-    expect(ctx.sessionProjections.checkpoint(agent.session).userQuestions?.val)
+    expect(checkpointRowsOf(ctx, agent.session).userQuestions?.val)
       .toMatchObject({ questions: { active: [{ callId: timedCallId, state: 'open' }], settled: [] } })
     expect(ctx.userQuestions.answer(agent, timedCallId, { answers })).toBe(false)
     expect(agent.steer).not.toHaveBeenCalled()
@@ -946,7 +952,7 @@ describe('late replies', () => {
       .rejects.toMatchObject({ code: 'ASK_ABORTED' })
     // The cancelled approval's own result, when the turn records one, is an error result
     // or an abort before dispatch, neither of which the fold reads as continued.
-    expect(ctx.sessionProjections.checkpoint(agent.session).userQuestions?.val).toMatchObject({
+    expect(checkpointRowsOf(ctx, agent.session).userQuestions?.val).toMatchObject({
       questions: { active: [{}, { callId, state: 'open' }], settled: [] },
     })
     expect(ctx.userQuestions.answer(agent, callId, { answers })).toBe(false)
@@ -955,7 +961,7 @@ describe('late replies', () => {
 
   it('never lists a call the blocking legacy tool made, even one the process never finished', async () => {
     const ctx = await timedContext()
-    const agent = await liveAgent('legacy-interrupted')
+    const agent = await liveAgent('legacy-interrupted', ctx)
     ctx.agents.enter(agent)
     const legacySchema: ToolSchema = { ...timedToolSchema, parameters: { type: 'object', properties: { questions: { type: 'array' } } } }
     askInLog(agent, timedCallId, [legacySchema])
@@ -967,7 +973,7 @@ describe('late replies', () => {
       error: { name: 'SessionFormatError', code: TOOL_OUTCOME_UNKNOWN },
     }, { surfaceOp: 'append' })
 
-    expect(ctx.sessionProjections.checkpoint(agent.session).userQuestions?.val).toMatchObject({ questions: { active: [], settled: [] } })
+    expect(checkpointRowsOf(ctx, agent.session).userQuestions?.val).toMatchObject({ questions: { active: [], settled: [] } })
     expect(ctx.userQuestions.answer(agent, timedCallId, { answers: [{ id: 'scope', selected: [] }] })).toBe(false)
     expect(agent.steer).not.toHaveBeenCalled()
     await ctx.fiber.dispose()
@@ -976,13 +982,14 @@ describe('late replies', () => {
 
 describe('fixed approval presentation', () => {
   const question = { id: 'access', question: 'Allow access?', detail: 'Scope of access',
-    options: [{ label: 'Task' }, { label: 'Deny' }, { label: 'Always' }],
-    intent: { kind: 'approval' as const, approve: 'Task', reject: 'Deny', always: 'Always' } }
-  it.each([true, false])('preserves fixed choices with persistent action offered=%s', async (persistent) => {
+    options: [{ label: 'Task' }, { label: 'Deny' }, { label: 'Always allow' }, { label: 'Always deny' }],
+    intent: { kind: 'approval' as const, approve: 'Task', reject: 'Deny',
+      remember: { approve: 'Always allow', reject: 'Always deny' } } }
+  it.each([true, false])('preserves fixed choices with persistent actions offered=%s', async (persistent) => {
     const ctx = new Context()
     onTestFinished(() => ctx.fiber.dispose())
     await ctx.plugin(UserQuestionService)
-    const selected = persistent ? 'Always' : 'Task'
+    const selected = persistent ? 'Always deny' : 'Task'
     const p = provider(selected)
     registerAnswerer(ctx, p)
     const item = persistent ? question : { ...question, options: question.options.slice(0, 2),
@@ -992,8 +999,8 @@ describe('fixed approval presentation', () => {
   })
   it.each([
     ['unoffered', 'question access declares intent approval whose action label "Unknown" names none of its options'],
-    ['duplicate', 'approval question access requires distinct action labels; received ["Task","Deny","Task"]'],
-    ['extra', 'approval question access requires 3 options matching its actions; received 4'],
+    ['duplicate', 'approval question access requires distinct action labels; received ["Task","Deny","Task","Always deny"]'],
+    ['extra', 'approval question access requires 4 options matching its actions; received 5'],
     ['multiple', 'approval presentation requires one question; received 2'],
     ['multiselect', 'approval question access does not support multiSelect'],
     ['timed', 'approval question access requires a blocking request without wait'],
@@ -1006,7 +1013,7 @@ describe('fixed approval presentation', () => {
     registerAnswerer(ctx, p)
     const item = structuredClone(question)
     if (kind === 'unoffered') item.intent.approve = 'Unknown'
-    if (kind === 'duplicate') item.intent.always = 'Task'
+    if (kind === 'duplicate') item.intent.remember.approve = 'Task'
     if (kind === 'extra') item.options.push({ label: 'Something else' })
     const { detail: _detail, ...withoutDetail } = item
     const questions = kind === 'multiple' ? [item, { ...item, id: 'other' }]

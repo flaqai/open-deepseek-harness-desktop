@@ -49,7 +49,9 @@ const authorization = await ctx.deepseekAuth.authorize({
   destination: { path: '/v1/tools/search' },
 }, signal)
 if (authorization === undefined) throw new Error('no DeepSeek credential is configured')
-await fetch(authorization.endpoint, { method: 'POST', headers: authorization.headers, signal })
+await fetch(authorization.endpoint, {
+  method: 'POST', redirect: 'error', headers: authorization.headers, signal,
+})
 ```
 
 `accepts` lists the kinds the destination API accepts; a kind outside it is never tried. When an API starts to accept another kind, its consumer adds that kind to `accepts`, and nothing else changes. `billing` is `api-key`, `account`, or `auto`, which follows the model route of the conversation:
@@ -66,7 +68,7 @@ A route belongs to the first two `auto` rows only while the plugin that register
 
 `destination` is a path appended to the origin of the chosen kind's deployment, or one absolute `url`. A kind serves an absolute URL only when the URL is under the origin of that kind's deployment and embeds no credentials, so a key is never sent to another origin.
 
-An authorization carries the `kind`, the `endpoint`, and the request `headers`. An API key is sent as `Authorization: Bearer` unless `apiKeyHeaders` names `x-api-key` or both; the account sign-in is sent in the header the account service chooses. `reject()`, present for the account sign-in, invalidates the credential after the destination answered HTTP 401. `revoked`, also present for the account sign-in, aborts when the account signs out: the consumer ends the request it authenticated and reports that end as its own failure, not as the caller's cancellation.
+An authorization carries `kind`, `endpoint`, and `headers` ready to send. An API key is sent as `Authorization: Bearer` unless `apiKeyHeaders` specifies `x-api-key` or both headers. For DSH account-token requests, the authentication service returns the account service's `headers` and optional `credentialHeaders` unchanged. Use `credentialHeaders ?? headers` to compute credential fingerprints without client metadata. For account authorization, call `reject()` after an HTTP 401 to invalidate the credential. When `revoked` aborts on sign-out, stop the request and report a request failure, not caller cancellation.
 
 `candidates(request)` returns the same kinds in the same order without reading a credential. Each candidate answers `configured()` for readiness checks and `resolve(signal)` for the credential, and names its `endpoint` and, for an API key, its `reference` for diagnostics. `routeKind(route)` names the kind a mounted model route plugin connected under that route id, and `undefined` for every other route.
 
@@ -143,7 +145,6 @@ The service holds only the connections model route plugins registered; each disp
 - [Account package map](../README.md) — the account service and this service.
 - [DeepSeek account subsystem](../../../docs/subsystems/account.md) — the account sign-in and the request credentials this service releases.
 - [Credential-reference seam](../../credentials/credentials/README.md) — how a key reference is read and checked.
-- [DeepSeek request authentication](../../../.agents/notes/implemented/architecture/2026-11-10-deepseek-request-authentication.md) — the decision and its rejected alternatives.
 
 -----
 
@@ -172,7 +173,7 @@ These limits define when this package is a poor fit or needs special care. They 
 <details>
 <summary>Working context for maintainers — click to expand</summary>
 
-This Dev Note is working context for maintainers: open questions and undecided directions. It is explicitly non-authoritative — shipped behavior, limits, and accepted rationale live in the sections above, the package code, and the linked Agent Note.
+This Dev Note is working context for maintainers: open questions and undecided directions. It is explicitly non-authoritative — shipped behavior, limits, and accepted rationale live in the sections above and the package code.
 
 The speech and document APIs under `/v1/tools/` accept only the API key today. Their consumers declare `accepts: ['api-key']` and add `account` when the server accepts the account sign-in.
 

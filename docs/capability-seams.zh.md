@@ -9,6 +9,8 @@
 
 ```mermaid
 flowchart LR
+  pkg_device_hub["device-hub"]
+  svc_deviceHub["ctx.deviceHub<br/>Device directory"]
   pkg_remote_config["remote-config"]
   svc_remoteConfig["ctx.remoteConfig<br/>Remote configuration"]
   pkg_client_remote_connection["client-remote-connection"]
@@ -52,9 +54,9 @@ flowchart LR
   svc_cliAccounts["ctx.cliAccounts<br/>Vendor CLIs and accounts of CLI app plugins"]
   pkg_client_ui_connectors["client-ui-connectors"]
   svc_connectors["ctx.connectors<br/>Custom MCP servers on the Connectors tab"]
-  pkg_client_ui_environment["client-ui-environment"]
-  svc_environmentOption["ctx.environmentOption<br/>Execution environment a Session's tool calls run in"]
-  pkg_tool_environment["tool-environment"]
+  pkg_client_ui_exec_host["client-ui-exec-host"]
+  svc_execHostOption["ctx.execHostOption<br/>Execution host a Session's tool calls run on"]
+  pkg_tool_exec_host["tool-exec-host"]
   pkg_plugin_market["plugin-market"]
   svc_pluginMarket["ctx.pluginMarket<br/>Plugin market index reader"]
   pkg_client_ui_plugin_market["client-ui-plugin-market"]
@@ -77,27 +79,30 @@ flowchart LR
   pkg_experimental_worktree["experimental-worktree"]
   svc_worktrees["ctx.worktrees<br/>Git worktree creation"]
   pkg_experimental_tool_worktree["experimental-tool-worktree"]
-  pkg_environment["environment"]
-  svc_environments["ctx.environments<br/>Execution environments"]
-  pkg_environment_ssh["environment-ssh"]
-  pkg_environment_ssh_config["environment-ssh-config"]
-  pkg_environment_local["environment-local"]
-  svc_toolEnvironments["ctx.toolEnvironments<br/>Tool call host selection"]
+  pkg_exec_host["exec-host"]
+  svc_execHosts["ctx.execHosts<br/>Execution hosts"]
+  pkg_exec_host_ssh["exec-host-ssh"]
+  pkg_exec_host_ssh_config["exec-host-ssh-config"]
+  pkg_exec_host_local["exec-host-local"]
+  svc_toolExecHosts["ctx.toolExecHosts<br/>Tool call host selection"]
   pkg_tool_fs["tool-fs"]
   pkg_tool_bash["tool-bash"]
   pkg_tool_fs_search["tool-fs-search"]
+  pkg_agent_instructions["agent-instructions"]
+  pkg_tool_skill["tool-skill"]
+  pkg_skill_filesystem["skill-filesystem"]
+  pkg_sandbox_policy["sandbox-policy"]
+  pkg_harness_dev_context["harness-dev-context"]
+  pkg_working_directory_context["working-directory-context"]
   pkg_working_directory["working-directory"]
   svc_workingDirectory["ctx.workingDirectory<br/>Session working directory"]
   pkg_tool_pwsh["tool-pwsh"]
   pkg_subagent["subagent"]
   pkg_sdk_jsonrpc_server["sdk-jsonrpc-server"]
-  pkg_sandbox_policy["sandbox-policy"]
   pkg_api_workspace_files["api-workspace-files"]
   pkg_api_terminal_controller["api-terminal-controller"]
   pkg_workspace_changes["workspace-changes"]
   pkg_file_reference_local["file-reference-local"]
-  pkg_tool_skill["tool-skill"]
-  pkg_agent_instructions["agent-instructions"]
   pkg_tool_lsp["tool-lsp"]
   pkg_mcp_resources["mcp-resources"]
   svc_mcpResources["ctx.mcpResources<br/>Scoped MCP resource access"]
@@ -115,6 +120,9 @@ flowchart LR
   svc_cuaAccess["ctx.cuaAccess<br/>Computer Use permission controls"]
   svc_cuaPrograms["ctx.cuaPrograms<br/>Computer Use program environments"]
   pkg_cua_mcp["cua-mcp"]
+  svc_cuaCompanionLauncher["ctx.cuaCompanionLauncher<br/>Computer Use companion launch"]
+  pkg_cua_macos["cua-macos"]
+  pkg_app_cast["app-cast"]
   pkg_shared_texture["shared-texture"]
   svc_sharedTexture["ctx.sharedTexture<br/>Shared-texture presentation"]
   pkg_frame_forwarding["frame-forwarding"]
@@ -188,6 +196,9 @@ flowchart LR
   pkg_hooks_codex["hooks-codex"]
   pkg_session_data["session-data"]
   svc_sessionData["ctx.sessionData<br/>Session data seam"]
+  pkg_session_projection["session-projection"]
+  pkg_session_projection_cache["session-projection-cache"]
+  pkg_session_store["session-store"]
   pkg_config_editor["config-editor"]
   svc_configEditor["ctx.configEditor<br/>Profile configuration edits"]
   pkg_settings["settings"]
@@ -255,15 +266,12 @@ flowchart LR
   svc_agentPresets["ctx.agentPresets<br/>Per-session agent composition"]
   pkg_commands["commands"]
   svc_commands["ctx.commands<br/>Human command registry"]
-  pkg_session_projection["session-projection"]
   svc_sessionProjections["ctx.sessionProjections<br/>Session projection units"]
-  pkg_session_projection_cache["session-projection-cache"]
   svc_sessionProjectionCache["ctx.sessionProjectionCache<br/>Persisted projection cache"]
   pkg_skill["skill"]
   svc_skills["ctx.skills<br/>Skill provider registry"]
   pkg_sandbox_windows_acl["sandbox-windows-acl"]
   pkg_skill_badge["skill-badge"]
-  pkg_skill_filesystem["skill-filesystem"]
   pkg_skill_office["skill-office"]
   pkg_upstream_skills["upstream-skills"]
   svc_upstreamSkills["ctx.upstreamSkills<br/>Upstream skills of CLI app plugins"]
@@ -365,7 +373,6 @@ flowchart LR
   pkg_client_hmr["client-hmr"]
   pkg_web_app["web-app"]
   svc_webApp["ctx.webApp<br/>Served Web GUI"]
-  pkg_harness_dev_context["harness-dev-context"]
   pkg_client_config["client-config"]
   svc_config["ctx.config<br/>Browser synced configuration lookup"]
   svc_clientModules["ctx.clientModules<br/>Client plugin graph host"]
@@ -419,7 +426,7 @@ flowchart LR
   pkg_client_remote_connection --> svc_remoteConnection
   pkg_client_ui_connector_account --> svc_connectorAccounts
   pkg_client_ui_connectors --> svc_connectors
-  pkg_client_ui_environment --> svc_environmentOption
+  pkg_client_ui_exec_host --> svc_execHostOption
   pkg_client_ui_im_connector --> svc_imConnectorController
   pkg_client_ui_plugin_manager --> svc_pluginRegistryProbe
   pkg_client_ui_session_status --> svc_sessionStatus
@@ -436,15 +443,18 @@ flowchart LR
   pkg_credentials --> svc_credentials
   pkg_credentials_local --> svc_credentials
   pkg_cua --> svc_cuaAccess
+  pkg_cua --> svc_cuaCompanionLauncher
   pkg_cua --> svc_cuaPrograms
+  pkg_cua_macos --> svc_cuaCompanionLauncher
   pkg_deepseek_account --> svc_deepseekAccount
   pkg_deepseek_auth --> svc_deepseekAuth
   pkg_deepseek_chat_import --> svc_deepseekChatImport
   pkg_deepseek_llm_api_extensions --> svc_deepseekLlmApiExtensions
-  pkg_environment --> svc_environments
-  pkg_environment_local --> svc_environments
-  pkg_environment_ssh --> svc_environments
-  pkg_environment_ssh_config --> svc_environments
+  pkg_device_hub --> svc_deviceHub
+  pkg_exec_host --> svc_execHosts
+  pkg_exec_host_local --> svc_execHosts
+  pkg_exec_host_ssh --> svc_execHosts
+  pkg_exec_host_ssh_config --> svc_execHosts
   pkg_experimental_api_speech_to_text --> svc_speechController
   pkg_experimental_browser_use_chrome_devtools_mcp --> svc_browserUse
   pkg_experimental_browser_use_playwright_mcp --> svc_browserUse
@@ -566,7 +576,7 @@ flowchart LR
   pkg_text_to_speech --> svc_textToSpeech
   pkg_text_to_speech_deepseek --> svc_textToSpeech
   pkg_token_meter --> svc_tokenMeter
-  pkg_tool_environment --> svc_toolEnvironments
+  pkg_tool_exec_host --> svc_toolExecHosts
   pkg_tool_subagent --> svc_subagentModelSelection
   pkg_tools --> svc_tools
   pkg_typert_registry --> svc_typert
@@ -619,6 +629,7 @@ flowchart LR
   svc_credentials --> pkg_deepseek_auth
   svc_credentials --> pkg_llm_pi_ai
   svc_cuaAccess --> pkg_cua
+  svc_cuaCompanionLauncher --> pkg_app_cast
   svc_cuaPrograms --> pkg_cua_mcp
   svc_deepseekAccount --> pkg_deepseek_auth
   svc_deepseekAccount --> pkg_llm_deepseek_account
@@ -629,7 +640,7 @@ flowchart LR
   svc_deepseekLlmApiExtensions --> pkg_llm_deepseek
   svc_directoryPicker --> pkg_api_workspace_controller
   svc_dynamicCordisRunner --> pkg_tool_cordis
-  svc_environmentOption --> pkg_tool_environment
+  svc_execHostOption --> pkg_tool_exec_host
   svc_fileUploads --> pkg_api_session_controller
   svc_forge --> pkg_experimental_client_ui_forge
   svc_forge --> pkg_experimental_forge_session
@@ -676,7 +687,10 @@ flowchart LR
   svc_sandboxPolicy --> pkg_terminal_bash
   svc_sandboxPolicy --> pkg_terminal_panel
   svc_sessionData --> pkg_agent_loop
+  svc_sessionData --> pkg_session_projection
+  svc_sessionData --> pkg_session_projection_cache
   svc_sessionData --> pkg_session_query
+  svc_sessionData --> pkg_session_store
   svc_sessionPersistence --> pkg_agent_loop
   svc_sessionPersistence --> pkg_hooks_claude_code
   svc_sessionPersistence --> pkg_hooks_codex
@@ -685,9 +699,7 @@ flowchart LR
   svc_sessionPersistence --> pkg_session_query
   svc_sessionPersistence --> pkg_session_query_sqlite
   svc_sessionPersistence --> pkg_tool_bash
-  svc_sessionProjectionCache --> pkg_api_session_controller
-  svc_sessionProjectionCache --> pkg_session_query
-  svc_sessionProjectionCache --> pkg_session_reference
+  svc_sessionProjectionCache --> pkg_session_data_persisted
   svc_sessionProjections --> pkg_api_session_controller
   svc_sessionProjections --> pkg_session_title
   svc_sessionProjections --> pkg_tool_todo
@@ -737,9 +749,16 @@ flowchart LR
   svc_terminals --> pkg_tool_terminal
   svc_textToSpeech --> pkg_read_aloud
   svc_tokenMeter --> pkg_compaction_basic
-  svc_toolEnvironments --> pkg_tool_bash
-  svc_toolEnvironments --> pkg_tool_fs
-  svc_toolEnvironments --> pkg_tool_fs_search
+  svc_toolExecHosts --> pkg_agent_instructions
+  svc_toolExecHosts --> pkg_cli_account
+  svc_toolExecHosts --> pkg_harness_dev_context
+  svc_toolExecHosts --> pkg_sandbox_policy
+  svc_toolExecHosts --> pkg_skill_filesystem
+  svc_toolExecHosts --> pkg_tool_bash
+  svc_toolExecHosts --> pkg_tool_fs
+  svc_toolExecHosts --> pkg_tool_fs_search
+  svc_toolExecHosts --> pkg_tool_skill
+  svc_toolExecHosts --> pkg_working_directory_context
   svc_toolResultPruner --> pkg_compaction_basic
   svc_tools --> pkg_agent_loop
   svc_tools --> pkg_tool_ask_user
@@ -766,7 +785,9 @@ flowchart LR
   svc_workingDirectory --> pkg_agent_instructions
   svc_workingDirectory --> pkg_api_terminal_controller
   svc_workingDirectory --> pkg_api_workspace_files
+  svc_workingDirectory --> pkg_cli_account
   svc_workingDirectory --> pkg_file_reference_local
+  svc_workingDirectory --> pkg_harness_dev_context
   svc_workingDirectory --> pkg_sandbox_policy
   svc_workingDirectory --> pkg_sdk_jsonrpc_server
   svc_workingDirectory --> pkg_subagent
@@ -775,6 +796,7 @@ flowchart LR
   svc_workingDirectory --> pkg_tool_lsp
   svc_workingDirectory --> pkg_tool_pwsh
   svc_workingDirectory --> pkg_tool_skill
+  svc_workingDirectory --> pkg_working_directory_context
   svc_workingDirectory --> pkg_workspace_changes
   svc_workspaceRegistry --> pkg_api_session_controller
   svc_workspaceRegistry --> pkg_api_workspace_controller
@@ -784,11 +806,12 @@ flowchart LR
 
 | ctx 键 | 角色 | 所属包 | 实现 | 直接消费方 | 配套插件 | 说明 |
 | --- | --- | --- | --- | --- | --- | --- |
+| `ctx.deviceHub` | `service` | [`device-hub`](../packages/host/device-hub) | - | - | - | 将已认证的 Peer 与设备身份绑定，统计各设备的在线浏览器流，供所有者查看设备列表。 |
 | `ctx.remoteConfig` | `core` | [`remote-config`](../packages/boot/remote-config) | - | - | - | 在 Desktop 上默认获取并持久保存已校验的配置；消费者负责由此产生的产品行为。 |
 | `ctx.remoteConnection` | `service` | [`client-remote-connection`](../packages/client/remote-connection) | - | - | - | 管理二维码邀请、获批的配对申请、Remote 浏览器凭据和匿名登录文档；Client 提供审批控件及独立的 Token 链接入口。 |
 | `ctx.actionCards` | `service` | [`action-cards`](../packages/interaction/action-cards) | - | [`creation-recommendations`](../packages/extensions/creation-recommendations), [`client-ui-action-cards`](../packages/client/ui-action-cards) | - | 负责卡片状态、用户操作和状态通知；各卡片种类注册自己的动作和处理器。 |
 | `ctx.pluginRecommendations` | `service` | [`plugin-recommendations`](../packages/extensions/plugin-recommendations) | - | [`client-ui-plugin-recommendations`](../packages/client/ui-plugin-recommendations) | - | 读取官方插件卡片的当前目录文本，并在用户点击后通过配置插件管理器启用该插件。 |
-| `ctx.deepseekChatImport` | `service` | [`deepseek-chat-import`](../packages/experimental/deepseek-chat-import) | - | - | - | 提供仅 owner 可用的上传路由，把 DeepSeek 会话导出的每个对话导入为一个会话，并提供浏览器先行检查的上传上限。 |
+| `ctx.deepseekChatImport` | `service` | [`deepseek-chat-import`](../packages/account/deepseek-chat-import) | - | - | - | 提供仅 owner 可用的导入路由，把 DeepSeek 会话导出的每个对话导入为一个会话，来源是上传的文件或已登录的账号；并提供浏览器先读取的限制。 |
 | `ctx.sessionAutoResume` | `service` | [`session-auto-resume`](../packages/experimental/session-auto-resume) | - | - | - | 继续上一次 Host 进程中断的会话，并提供恢复卡片的视图与决定。 |
 | `ctx.headlessStartup` | `core` | [`headless`](../packages/bundle/headless) | - | [`headless`](../packages/bundle/headless) | - | 将解析后的任务和运行选项提供给无界面运行器及其 sandbox-policy 配置。 |
 | `ctx.im` | `service` | [`im`](../packages/experimental/im) | - | [`im-session-commands`](../packages/experimental/im-session-commands), [`im-connector`](../packages/experimental/im-connector), [`client-ui-im-connector`](../packages/experimental/client-ui-im-connector) | - | Owns durable intake, the hosted sessions of every admitted chat, and explicitly authorized reads and publications. |
@@ -802,7 +825,7 @@ flowchart LR
 | `ctx.connectorAccounts` | `service` | [`client-ui-connector-account`](../packages/client/ui-connector-account) | - | - | - | 保存 CLI 应用插件和 MCP 连接器注册的账号，并通过一个 Remote 把 Host 算好的展示内容提供给插件页；授权页和提示只出现在发起操作的浏览器中。 |
 | `ctx.cliAccounts` | `service` | [`cli-account`](../packages/connector/cli-account) | - | - | - | 保存每个 CLI 应用插件注册的内容：把 CLI 的绝对路径加入必需的运行时上下文，通过有时限的命令让插件的账号操作一次只执行一个，并在 `ctx.connectorAccounts` 这个注册表已加载时把账号注册进去。 |
 | `ctx.connectors` | `service` | [`client-ui-connectors`](../packages/experimental/client-ui-connectors) | - | - | - | 把 profile 组合中的 MCP 服务器行以流的形式提供给“连接器”标签，并把每次保存、删除和开关作为一次 Host 操作，依次经过配置编辑器、插件管理器、凭据服务和 MCP 管理器；在 `ctx.mcpAccounts` 这个服务已加载时，把每个已开启的 OAuth 服务器行的账号注册进去。 |
-| `ctx.environmentOption` | `service` | [`client-ui-environment`](../packages/experimental/client-ui-environment) | - | [`tool-environment`](../packages/experimental/tool-environment) | - | 向新建会话选项提供已注册的执行环境列表、某个执行环境的目录浏览，并通过 `ctx.toolEnvironments` 记录会话的执行环境与目录；该服务负责 `workspace-root/change` 记录和在该环境中校验目录。 |
+| `ctx.execHostOption` | `service` | [`client-ui-exec-host`](../packages/experimental/client-ui-exec-host) | - | [`tool-exec-host`](../packages/experimental/tool-exec-host) | - | 向新建会话选项提供已注册的执行主机列表、某个执行主机的目录浏览，并通过 `ctx.toolExecHosts` 记录会话的执行主机与目录；该服务负责 `workspace-root/change` 记录和在该主机上校验目录。 |
 | `ctx.pluginMarket` | `core` | [`plugin-market`](../packages/boot/plugin-market) | - | [`client-ui-plugin-market`](../packages/client/ui-plugin-market), [`plugin-market`](../packages/boot/plugin-market) | - | 获取并校验用户配置的索引源；安装通过插件管理器完成。 |
 | `ctx.profileContext` | `core` | [`app-boot`](../packages/boot/app-boot) | - | [`plugin-manager`](../packages/boot/plugin-manager) | - | dsh launcher 提供纯数据形式的 profile 位置与组合输入；重载调度由 dsh-hmr 负责。 |
 | `ctx.connection` | `core` | [`client-connection`](../packages/client/connection) | - | [`api-gateway`](../packages/api/gateway), [`host-frontend-static`](../packages/host/frontend-static) | - | 执行来源策略与共享 HTTP 请求分发；凭据验证归 ConnectionAuthentication，API 适配器注册端点和流。 |
@@ -811,15 +834,16 @@ flowchart LR
 | `ctx.forgeSession` | `service` | [`experimental-forge-session`](../packages/experimental/forge-session) | - | [`experimental-client-ui-forge`](../packages/experimental/client-ui-forge) | - | Session 投影从 shell 结果与绑定记录派生绑定，并把不含状态的 URL 发布给客户端；推送结果触发按 head 分支的发现，Session 监听方通过 forge 注册表轮询已绑定的变更请求。 |
 | `ctx.forgePanel` | `service` | [`experimental-client-ui-forge`](../packages/experimental/client-ui-forge) | - | - | - | 为每个被跟随的 Session 推送一份面板状态：使用 Session 权限进行的 Git 检查、识别出的代码托管平台及其登录状态，以及带轮询状态的已绑定变更请求。 |
 | `ctx.worktrees` | `seam` | [`experimental-worktree`](../packages/experimental/worktree) | [`experimental-worktree`](../packages/experimental/worktree) | [`experimental-tool-worktree`](../packages/experimental/tool-worktree) | - | 显式实验组合从固定的本地提交创建工作树。检出目录与共享 Git 元数据受现有写权限约束；工作目录服务拥有创建后的 Session 目录。 |
-| `ctx.environments` | `seam` | [`environment`](../packages/experimental/environment) | [`environment-ssh`](../packages/experimental/environment-ssh), [`environment-ssh-config`](../packages/experimental/environment-ssh-config), [`environment-local`](../packages/experimental/environment-local) | - | - | 提供方提供稳定的句柄、显示名称和传输方式。注册表通过选定句柄，使用同一套协议执行每次运行。 |
-| `ctx.toolEnvironments` | `service` | [`tool-environment`](../packages/experimental/tool-environment) | [`tool-environment`](../packages/experimental/tool-environment) | [`tool-fs`](../packages/fs/tool-fs), [`tool-bash`](../packages/shell/tool-bash), [`tool-fs-search`](../packages/fs/tool-fs-search) | - | Host 插件读取可选主机，并记录 Session 工具调用所在的主机；同一选择决定环境注册表提供哪些条目，以及绑定调用在哪里运行。 |
-| `ctx.workingDirectory` | `seam` | [`working-directory`](../packages/session/working-directory) | [`working-directory`](../packages/session/working-directory) | [`tool-fs`](../packages/fs/tool-fs), [`tool-bash`](../packages/shell/tool-bash), [`tool-pwsh`](../packages/shell/tool-pwsh), [`subagent`](../packages/subagent/subagent), [`sdk-jsonrpc-server`](../packages/sdk/server), [`sandbox-policy`](../packages/sandbox/sandbox-policy), [`api-workspace-files`](../packages/api/workspace-files), [`api-terminal-controller`](../packages/api/terminal-controller), [`workspace-changes`](../packages/deliverables/workspace-changes), [`file-reference-local`](../packages/context/file-reference-local), [`tool-skill`](../packages/skill/tool-skill), [`agent-instructions`](../packages/context/agent-instructions), [`tool-lsp`](../packages/lsp/tool-lsp) | - | 一个 Session 投影维护当前执行目录，只有 Host 操作能移动它。文件系统验证变更，用户上下文报告变更。模型工具基于当前目录解析路径，沙箱边界、文件视图和文件发现也随目录更新。原始元数据保持不变。 |
+| `ctx.execHosts` | `seam` | [`exec-host`](../packages/experimental/exec-host) | [`exec-host-ssh`](../packages/experimental/exec-host-ssh), [`exec-host-ssh-config`](../packages/experimental/exec-host-ssh-config), [`exec-host-local`](../packages/experimental/exec-host-local) | - | - | 提供方提供稳定的句柄、显示名称和传输方式。注册表通过选定句柄，使用同一套协议执行每次运行。 |
+| `ctx.toolExecHosts` | `service` | [`tool-exec-host`](../packages/experimental/tool-exec-host) | [`tool-exec-host`](../packages/experimental/tool-exec-host) | [`tool-fs`](../packages/fs/tool-fs), [`tool-bash`](../packages/shell/tool-bash), [`tool-fs-search`](../packages/fs/tool-fs-search), [`agent-instructions`](../packages/context/agent-instructions), [`tool-skill`](../packages/skill/tool-skill), [`skill-filesystem`](../packages/skill/skill-filesystem), [`sandbox-policy`](../packages/sandbox/sandbox-policy), [`harness-dev-context`](../packages/context/harness-dev-context), [`cli-account`](../packages/connector/cli-account), [`working-directory-context`](../packages/context/working-directory-context) | - | Host 插件读取可选主机，并记录 Session 工具调用所在的主机；同一选择决定执行主机注册表提供哪些条目，以及绑定调用在哪里运行。构建模型上下文的插件从该服务读取模型能否切换主机。 |
+| `ctx.workingDirectory` | `seam` | [`working-directory`](../packages/session/working-directory) | [`working-directory`](../packages/session/working-directory) | [`tool-fs`](../packages/fs/tool-fs), [`tool-bash`](../packages/shell/tool-bash), [`tool-pwsh`](../packages/shell/tool-pwsh), [`subagent`](../packages/subagent/subagent), [`sdk-jsonrpc-server`](../packages/sdk/server), [`sandbox-policy`](../packages/sandbox/sandbox-policy), [`api-workspace-files`](../packages/api/workspace-files), [`api-terminal-controller`](../packages/api/terminal-controller), [`workspace-changes`](../packages/deliverables/workspace-changes), [`file-reference-local`](../packages/context/file-reference-local), [`tool-skill`](../packages/skill/tool-skill), [`agent-instructions`](../packages/context/agent-instructions), [`tool-lsp`](../packages/lsp/tool-lsp), [`working-directory-context`](../packages/context/working-directory-context), [`harness-dev-context`](../packages/context/harness-dev-context), [`cli-account`](../packages/connector/cli-account) | - | 一个 Session 投影维护当前执行目录，只有 Host 操作能移动它。文件系统验证变更，用户上下文报告变更。模型工具基于当前目录解析路径，沙箱边界、文件视图和文件发现也随目录更新。原始元数据保持不变。 |
 | `ctx.mcpResources` | `seam` | [`mcp-resources`](../packages/mcp/mcp-resources) | [`mcp-client`](../packages/mcp/mcp-client) | [`mcp-resources`](../packages/mcp/mcp-resources) | - | 连接所有者提供的操作在调用 agent 的作用域内服务于共享资源工具。 |
 | `ctx.browserUse` | `seam` | [`browser-use`](../packages/browser-use/browser-use) | [`experimental-browser-use-playwright-mcp`](../packages/experimental/browser-use-playwright-mcp), [`experimental-browser-use-chrome-devtools-mcp`](../packages/experimental/browser-use-chrome-devtools-mcp), [`experimental-browser-use-stagehand-native`](../packages/experimental/browser-use-stagehand-native) | [`experimental-browser-use-playwright-mcp`](../packages/experimental/browser-use-playwright-mcp), [`experimental-browser-use-chrome-devtools-mcp`](../packages/experimental/browser-use-chrome-devtools-mcp), [`experimental-browser-use-stagehand-native`](../packages/experimental/browser-use-stagehand-native) | - | 每个服务实例注册一个提供方拥有的名称。提供方按实时 Session 拥有自己的工具与浏览器资源；共享服务不提供浏览器操作 API。 |
 | `ctx.computerUse` | `seam` | [`computer-use`](../packages/computer-use/computer-use) | [`experimental-computer-use-cua-driver-mcp`](../packages/experimental/computer-use-cua-driver-mcp), [`experimental-computer-use-cua-driver-native`](../packages/experimental/computer-use-cua-driver-native) | [`experimental-computer-use-cua-driver-mcp`](../packages/experimental/computer-use-cua-driver-mcp), [`experimental-computer-use-cua-driver-native`](../packages/experimental/computer-use-cua-driver-native) | - | 每个服务实例只注册一个提供方自定的名称。各提供方也拥有自己的模型工具；服务不提供通用操作 API、运行时选择或 Session 流程锁。 |
-| `ctx.cuaAccess` | `core` | [`cua`](../packages/experimental/cua) | - | [`cua`](../packages/experimental/cua) | - | 原生 provider 负责应用授权和取消操作；可选的 Client 权限页面通过 Remote 查询和修改授权。 |
-| `ctx.cuaPrograms` | `core` | [`cua`](../packages/experimental/cua) | - | [`cua-mcp`](../packages/experimental/cua-mcp) | - | 提供方持有保留的 cua_run_code 运行时；没有模型的宿主通过它释放单个 Agent 的环境，并读取已配置的截图请求目标。 |
-| `ctx.sharedTexture` | `seam` | [`shared-texture`](../packages/shared-texture/shared-texture) | - | [`frame-forwarding`](../packages/experimental/frame-forwarding) | - | Desktop Host 实现独占的 Host 认领，把基于 GPU 的帧提交给 Desktop；本包的 Client 半边把 Desktop preload 桥接提供为 Client 服务。使用方不接触 Mach 端口、Win32 句柄或 Electron。 |
+| `ctx.cuaAccess` | `core` | [`cua`](../packages/computer-use/cua) | - | [`cua`](../packages/computer-use/cua) | - | 原生 provider 负责应用授权和取消操作；可选的 Client 权限页面通过 Remote 查询和修改授权。 |
+| `ctx.cuaPrograms` | `core` | [`cua`](../packages/computer-use/cua) | - | [`cua-mcp`](../packages/computer-use/cua-mcp) | - | 提供方持有保留的 cua_run_code 运行时；没有模型的宿主通过它释放单个 Agent 的环境，并读取已配置的截图请求目标。 |
+| `ctx.cuaCompanionLauncher` | `seam` | [`cua`](../packages/computer-use/cua) | [`cua-macos`](../packages/computer-use/cua-macos) | [`app-cast`](../packages/computer-use/app-cast) | - | macOS helper 应用启动内置的 app-cast 伴随进程，使预览沿用该应用的屏幕录制授权。 |
+| `ctx.sharedTexture` | `seam` | [`shared-texture`](../packages/shared-texture/shared-texture) | - | [`frame-forwarding`](../packages/shared-texture/frame-forwarding) | - | Desktop Host 实现独占的 Host 认领，把基于 GPU 的帧提交给 Desktop；本包的 Client 半边把 Desktop preload 桥接提供为 Client 服务。使用方不接触 Mach 端口、Win32 句柄或 Electron。 |
 | `ctx.officeKit` | `core` | [`office-kit`](../packages/document/office-kit) | - | [`client-ui-sidebar-documentpreview`](../packages/client/ui-sidebar-documentpreview), [`tool-document`](../packages/document/tool-document) | - | 已授权的 Office 字节在宿主上使用已声明的原生目标引擎渲染为 PDF 或图片、转换或重算；未声明原生目标时使用 Node WASM。 |
 | `ctx.attachments` | `seam` | [`attachment`](../packages/attachment/attachment) | [`attachment-local`](../packages/attachment/attachment-local) | [`api-session-controller`](../packages/api/session-controller), [`tool-fs`](../packages/fs/tool-fs), [`llm-pi-ai`](../packages/llm/llm-pi-ai), [`llm-deepseek`](../packages/llm/llm-deepseek) | - | 宿主会在会话事件之前提交已接受的图片；提供方适配器将已授权的持久引用解析为提供方原生内容。 |
 | `ctx.fileUploads` | `core` | [`client-file-upload`](../packages/client/file-upload) | - | [`api-session-controller`](../packages/api/session-controller) | - | 负责流式接收、持久存储和暂存回执生命周期；Session Controller 将回执绑定到已接受的提交。 |
@@ -850,7 +874,7 @@ flowchart LR
 | `ctx.typertGateway` | `core` | [`api-gateway`](../packages/api/gateway) | - | - | - | 将生成的 Remote 描述符与实时 Cordis 服务关联，解析已注册的身份，并通过共享的 Connection RPC 载体提供一元调用。 |
 | `ctx.remoteAccess` | `core` | [`api-remote-access`](../packages/api/remote-access) | - | [`api-gateway`](../packages/api/gateway), [`api-session-controller`](../packages/api/session-controller), [`api-workspace-controller`](../packages/api/workspace-controller) | - | 通过业务方注册的基于 role 的 policy 判定非 owner Peer 可调用哪些 Remote 方法，过滤列表结果，并为每个 Peer 推送访问快照。 |
 | `ctx.sessionPersistence` | `seam` | [`session-persistence`](../packages/session/session-persistence) | [`session-persistence-jsonl`](../packages/session/session-persistence-jsonl) | [`agent-loop`](../packages/core/agent-loop), [`session-data-persisted`](../packages/session/session-data-persisted), [`tool-bash`](../packages/shell/tool-bash), [`hooks-claude-code`](../packages/experimental/hooks-claude-code), [`hooks-codex`](../packages/experimental/hooks-codex), [`session-query`](../packages/session-query/session-query), [`session-query-sqlite`](../packages/session-query/session-query-sqlite), [`message-feedback`](../packages/feedback/message-feedback) | - | JSONL backend 把 SessionEvent 词汇持久化为每个 Session 一份产物。 |
-| `ctx.sessionData` | `seam` | [`session-data`](../packages/core/session-data) | [`session-data-persisted`](../packages/session/session-data-persisted) | [`agent-loop`](../packages/core/agent-loop), [`session-query`](../packages/session-query/session-query) | - | 创建、以写或读的方式打开并 fork 会话和冷观察所依据的事件数据。 |
+| `ctx.sessionData` | `seam` | [`session-data`](../packages/core/session-data) | [`session-data-persisted`](../packages/session/session-data-persisted) | [`agent-loop`](../packages/core/agent-loop), [`session-projection`](../packages/session/session-projection), [`session-projection-cache`](../packages/session/session-projection-cache), [`session-query`](../packages/session-query/session-query), [`session-store`](../packages/core/session-store) | - | 创建、以读或写模式打开并 fork 构成 Session 与冷观察的事件数据，并持有 State Map：注册在每条日志上折叠的状态，按 key 读取，从 checkpoint 行解码与恢复。 |
 | `ctx.configEditor` | `core` | [`config-editor`](../packages/boot/config-editor) | - | [`settings`](../packages/settings/settings), [`agent-default-model`](../packages/core/agent-default-model) | - | Persists profile config patches under the application file lock and HMR queue, then reconciles Loader entries. |
 | `ctx.settings` | `core` | [`settings`](../packages/settings/settings) | - | [`api-settings-controller`](../packages/api/settings-controller) | - | Forms project volatile Config fields from active profile entries and delegate validated edits to config-editor. Plugins consume their own Config references. |
 | `ctx.subagentModelSelection` | `core` | [`tool-subagent`](../packages/subagent/tool-subagent) | - | [`tool-subagent`](../packages/subagent/tool-subagent) | - | 拥有默认关闭的设置命名空间；Agent 作用域的委派工具会在组合新顶层 Session 时读取它。 |
@@ -877,8 +901,8 @@ flowchart LR
 | `ctx.planMode` | `core` | [`plan-mode`](../packages/plan/plan-mode) | - | - | - | 折叠已记录的计划／模式状态，在轮次边界刷新用户选择，渲染由部署方拥有的指导信息，注册 /plan，并在状态转换期间保持计划退出 schema 稳定。 |
 | `ctx.agentPresets` | `core` | [`agent-preset-registry`](../packages/preset/agent-preset-registry) | - | - | - | 立即挂载 YAML 声明的 preset 版本，把 Agent 和冷读取绑定到作用域内的贡献，并保留已替换的版本，直到最后一个使用者释放它。 |
 | `ctx.commands` | `core` | [`commands`](../packages/interaction/commands) | - | - | - | 插件注册直接面向人的命令，而不会把调用发送给模型。 |
-| `ctx.sessionProjections` | `core` | [`session-projection`](../packages/session/session-projection) | - | [`api-session-controller`](../packages/api/session-controller), [`tool-todo`](../packages/todo/tool-todo), [`session-title`](../packages/session/session-title) | - | 各领域注册由状态驱动的折叠单元；主动驱动过程维护每个会话的水位状态，Session controller 提供 baseline 并推送发生变化的值。 |
-| `ctx.sessionProjectionCache` | `core` | [`session-projection-cache`](../packages/session/session-projection-cache) | - | [`api-session-controller`](../packages/api/session-controller), [`session-query`](../packages/session-query/session-query), [`session-reference`](../packages/context/session-reference) | - | 按会话持久保存投影单元状态的检查点（节流检查点，以及轮次／结束／分离时的必选检查点），提供缓存投影视图，并加速 prepared Session 的投影恢复。 |
+| `ctx.sessionProjections` | `core` | [`session-projection`](../packages/session/session-projection) | - | [`api-session-controller`](../packages/api/session-controller), [`tool-todo`](../packages/todo/tool-todo), [`session-title`](../packages/session/session-title) | - | 领域注册状态驱动的折叠单元，其状态在 sessionData 上；视图阶段把状态映射为客户端视图，Session 控制器提供基线并推送变化的值。 |
+| `ctx.sessionProjectionCache` | `core` | [`session-projection-cache`](../packages/session/session-projection-cache) | - | [`session-data-persisted`](../packages/session/session-data-persisted) | - | 按 Session 持久化已注册状态的 checkpoint（节流 + turn/end/detach 强制点），并提供经身份校验的行供读打开恢复、零 I/O 读取解码。 |
 | `ctx.skills` | `seam` | [`skill`](../packages/skill/skill) | [`sandbox-windows-acl`](../packages/sandbox/sandbox-windows-acl), [`skill-badge`](../packages/experimental/skill-badge), [`skill-filesystem`](../packages/skill/skill-filesystem), [`skill-office`](../packages/skill/skill-office) | [`tool-skill`](../packages/skill/tool-skill) | - | 合并提供方的 skill（技能）目录；tool-skill 渲染会话前缀目录，并加载完整的 skill 正文。 |
 | `ctx.upstreamSkills` | `service` | [`upstream-skills`](../packages/connector/upstream-skills) | - | - | - | 保存每个 CLI 应用插件注册的内容：从厂商 GitHub 仓库下载其入口技能索引的固定上游文件，校验并缓存，文件就位后通过 `ctx.skills` 列出入口技能。 |
 | `ctx.agents` | `core` | [`agent`](../packages/core/agent) | - | [`agent-loop`](../packages/core/agent-loop), [`acp`](../packages/acp/acp), [`subagent`](../packages/subagent/subagent) | - | 拥有实时 Agent 句柄、创建／恢复工厂 seam，以及进程本地的发起方传播。 |

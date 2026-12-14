@@ -165,7 +165,7 @@ describe('bundled plugin seed', () => {
       ['dshmarket', 'startup'],
       ['@xmanrui/dsh-im', 'startup'],
       ['dsh-pocket', 'startup'],
-      ['@agents-anywhere/dsh-bridge-next', 'startup'],
+      ['@agents-anywhere/dsh-bridge-next', 'manual'],
       ['@ychris12138/dsh-usage-stats', 'startup'],
       ['dsh-mermaid', 'startup'],
       ['dsh-whale-widget', 'startup'],
@@ -281,7 +281,7 @@ describe('bundled plugin seed', () => {
     const pocket = manifest.plugins.find(entry => entry.packageName === 'dsh-pocket')
     expect(pocket).toMatchObject({ version: '2.12.0', installPolicy: 'startup', managedUpgradeFrom: ['1.14.5', '2.10.6'] })
     expect(manifest.plugins.find(entry => entry.packageName === '@agents-anywhere/dsh-bridge-next'))
-      .toMatchObject({ version: '2.0.2', installPolicy: 'startup' })
+      .toMatchObject({ version: '2.0.2', installPolicy: 'manual' })
     const paths = new Set<string>()
     let metadata = ''
     await list({

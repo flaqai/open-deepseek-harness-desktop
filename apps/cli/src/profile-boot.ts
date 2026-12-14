@@ -45,6 +45,7 @@ import {
   inspectUnresolvableProfileBundleEntries,
   quarantineProfilePluginAfterLoadFailure,
   repairProfileDependencies,
+  resolveProfileLoaderModule,
   resolveProfileDir,
   PROFILE_PATCH_FILENAME,
   writeProfileDiagnosticReport,
@@ -399,9 +400,16 @@ async function composeProfile(
       { id: 'attachment-local', config: { dshHome: diagnosticRuntime.root } },
     ]
   const bundlePatches = profile.layers.flatMap(layer => layer.patches)
+  const installationPackages = new Map(resolution.entries
+    .filter(entry => entry.scope === 'installation')
+    .map(entry => [entry.name, entry.packageDir] as const))
   const staleLoaderQuarantine = diagnosticMode
     ? []
-    : quarantineStaleInBoxLoaderEntries(bundlePatches, [...profile.patches, ...homePatches], profile.dir)
+    : quarantineStaleInBoxLoaderEntries(bundlePatches, [...profile.patches, ...homePatches], profile.dir, (name) => {
+      if (resolveProfileLoaderModule(profile.dir, name, installationPackages) === undefined) {
+        throw new Error(`Unresolvable Loader module: ${name}`)
+      }
+    })
   const duplicateSingletonQuarantine = diagnosticMode
     ? []
     : quarantineDuplicateSingletonLoaderEntries([

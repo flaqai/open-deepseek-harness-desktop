@@ -62,18 +62,17 @@ export interface ResolvedConfig extends ResolvedDiscoveryConfig {
 }
 
 /**
- * Identify the discovery, precedence, and budget semantics of one baseline.
+ * Identify the discovery, precedence, and budget semantics of one baseline. It covers neither the absolute directory
+ * nor the host of the checkout, so a baseline stays valid in another checkout with the same relative project root.
  * @param config - normalized plugin configuration.
  * @param cwd - absolute session working directory.
  * @param projectRoot - project root selected for the current baseline.
- * @param environment - handle of the non-local tool environment whose checkout holds `cwd`; undefined for the host's.
  * @returns stable serialized identity for compatibility checks on resume.
  */
 export function workspaceBaselineIdentity(
   config: ResolvedConfig,
   cwd: string,
   projectRoot: string,
-  environment?: string,
 ): string {
   return JSON.stringify({
     projectRoot: relative(cwd, projectRoot),
@@ -82,7 +81,6 @@ export function workspaceBaselineIdentity(
     maxSourceBytes: config.maxSourceBytes,
     instructionFileCandidates: config.instructionFileCandidates,
     localInstructionFileCandidates: config.localInstructionFileCandidates,
-    ...environment === undefined ? {} : { environment },
   })
 }
 

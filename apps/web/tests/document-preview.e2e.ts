@@ -165,7 +165,7 @@ async function expectExcelLayout(excel: Locator): Promise<void> {
       Math.abs(scroller.left - tabs.left), scroller.right - controls[0]!.left,
       ...controls.map((control, index) => control.right - (controls[index + 1]?.left ?? tabs.right)))
   })).toBeLessThanOrEqual(1)
-  expect(await excel.locator('.fortune-sheettab-scroll, .fortune-zoom-button').evaluateAll(controls => controls.every((control) => {
+  await expect.poll(() => excel.locator('.fortune-sheettab-scroll, .fortune-zoom-button').evaluateAll(controls => controls.every((control) => {
     const rect = control.getBoundingClientRect()
     return control.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
   }))).toBe(true)
@@ -611,7 +611,7 @@ else process.exit(1);
       await saveFailureShot(page, `screenshots/0908-document-preview/smoke-${process.pid}`)
     })
     await page.locator('[data-slot="conversation.hero.agentPreset"]').getByRole('button', { name: 'Standard mode', exact: true }).click()
-    await expect.poll(() => page.getByRole('menuitem').count()).toBe(2)
+    await expect.poll(() => page.getByRole('menuitem').count()).toBe(3)
     expect(await page.getByRole('menuitem', { name: /^PTC mode|^Minimal mode/ }).count()).toBe(0)
     await page.keyboard.press('Escape')
     expect(scaffold.ctx.settings.describe().find(row => row.ns === 'ui-settings')?.value).toEqual({ enabled: false })

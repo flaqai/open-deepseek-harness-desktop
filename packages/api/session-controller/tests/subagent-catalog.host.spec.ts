@@ -152,8 +152,8 @@ describe('SessionController subagent catalog', () => {
       mode: 'one-shot',
       label: 'live worker',
     })
-    const snapshot = vi.spyOn(ctx.sessionProjections, 'snapshot')
-    const hydrate = vi.spyOn(ctx.sessionProjections, 'hydrate')
+    const snapshot = vi.spyOn(ctx.sessionProjections, 'getProjections')
+    const cached = vi.spyOn(ctx.sessionProjections, 'getProjectionsFromCache')
 
     const result = await controller.projections({ sessionId: PARENT }, new AbortController().signal)
     expect(result).toMatchObject({ kind: 'sequenced', values: { subagentCatalog: [{
@@ -162,7 +162,7 @@ describe('SessionController subagent catalog', () => {
       label: 'live worker',
     }] } })
     expect(snapshot).toHaveBeenCalledWith(parent)
-    expect(hydrate).not.toHaveBeenCalled()
+    expect(cached).not.toHaveBeenCalled()
   })
 
   it('reports Agent availability through Session summaries independently of projections', async () => {
@@ -220,10 +220,10 @@ describe('SessionController subagent catalog', () => {
     await installSessionReadTestServices(ctx)
     const controller = await createSessionTestController(ctx, defaults)
     const session = await createLiveSession(ctx, { id: PARENT, meta: { cwd: '/workspace' } })
-    const expected = ctx.sessionProjections.snapshot(session)
-    expect(expected.values.subagentCatalog).toBeUndefined()
+    const { asOfSeq, values } = ctx.sessionProjections.getProjections(session)
+    expect(values.subagentCatalog).toBeUndefined()
     await expect(controller.projections({ sessionId: PARENT }, new AbortController().signal))
-      .resolves.toEqual({ kind: 'sequenced', ...expected })
+      .resolves.toEqual({ kind: 'sequenced', asOfSeq, values })
     expect(ctx.agents.get(PARENT)).toBeUndefined()
   })
 
@@ -245,7 +245,7 @@ describe('SessionController subagent catalog', () => {
     const { ctx, controller } = await bench({ stored: false })
     const parent = await createLiveSession(ctx, { id: PARENT, meta: { cwd: '/workspace' } })
     const failure = new Error('projection snapshot failed')
-    const snapshot = vi.spyOn(ctx.sessionProjections, 'snapshot').mockImplementationOnce(() => {
+    const snapshot = vi.spyOn(ctx.sessionProjections, 'getProjections').mockImplementationOnce(() => {
       throw failure
     })
     const stat = vi.spyOn(ctx.sessionPersistence, 'stat')

@@ -1,6 +1,6 @@
 /** Array-backed Session data and its integration with Session construction. */
 import { prepareStoredSession, createLiveSession, createUnpublishedSession, MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
-import { Context } from '@deepseek-ai/cordis'
+import { Context, symbols } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { buildSessionHeader, checkSessionLog, SessionLogOffset, SessionSeq } from '@deepseek-ai/dsh-session'
@@ -20,8 +20,11 @@ function turn(seq: number, closed = true): SessionEvent[] {
   return [start, { type: 'turn/end', seq: SessionSeq(seq + 1), time: seq + 1, data: { turn: 1, reason: { kind: 'completed' } } }]
 }
 
-function detached(raw: string, events: SessionEvent[] = turn(0)): ArraySessionData {
-  return new ArraySessionData(checkSessionLog(id(raw), buildSessionHeader(id(raw)), events, undefined, 'snapshot'))
+/** The Memory `sessionData` service that the detached data of this file binds. */
+const bound = new MemorySessionDataService(new Context())
+
+function detached(raw: string, events: SessionEvent[] = turn(0), service: SessionDataService = bound): ArraySessionData {
+  return new ArraySessionData(checkSessionLog(id(raw), buildSessionHeader(id(raw)), events, undefined, 'snapshot'), service)
 }
 
 const countEvents: SessionStateDefinition<'eventCount', number> = {
@@ -30,11 +33,37 @@ const countEvents: SessionStateDefinition<'eventCount', number> = {
   apply: (state, _event) => state + 1,
 }
 
+/** A context whose Memory `sessionData` service has `countEvents` registered. */
+async function countingContext(): Promise<Context> {
+  const ctx = new Context()
+  onTestFinished(() => ctx.fiber.dispose())
+  await ctx.plugin(MemorySessionDataService)
+  await ctx.sessionData.register(countEvents)
+  return ctx
+}
+
+/** The registered event count of `data`, read by key. */
+function eventCount(data: ReadonlySessionData): number | undefined {
+  return data.getState('eventCount')?.value as number | undefined
+}
+
 /** Read-only data that reports how many of its events storage holds, as data opened for reading does. */
 class StoredReadonlyData extends ReadonlyArraySessionData {
   constructor(log: CheckSessionLogResult, readonly persistedEventCount: SessionLogOffset) {
-    super(log)
+    super(log, bound)
   }
+}
+
+/** Array data that exposes the service it bound at construction. */
+class BoundData extends ArraySessionData {
+  get boundService(): SessionDataService {
+    return this.service
+  }
+}
+
+/** The service instance behind a Cordis service proxy, which differs per access. */
+function original(service: SessionDataService): SessionDataService {
+  return (service as SessionDataService & { readonly [symbols.original]?: SessionDataService })[symbols.original] ?? service
 }
 
 /** A `sessionData` double with no storage. */
@@ -51,7 +80,7 @@ class UnusedDataService extends SessionDataService {
 describe('ArraySessionData', () => {
   it('exposes the checked header, inherited cut, and events without copying them', () => {
     const log = checkSessionLog(id('array-data'), buildSessionHeader(id('array-data'), { isSeeded: true }), turn(0), SessionLogOffset(2), 'snapshot')
-    const data: ReadonlySessionData = new ArraySessionData(log)
+    const data: ReadonlySessionData = new ArraySessionData(log, bound)
     expect(data.header).toBe(log.header)
     expect(data.inheritedEventCount).toBe(2)
     expect(data.seq).toBe(2)
@@ -59,6 +88,70 @@ describe('ArraySessionData', () => {
     expect(data.eventAt(SessionSeq(1))).toBe(log.events[1])
     expect(data.eventAt(SessionSeq(2))).toBeUndefined()
     expect(data.persistedEventCount).toBeUndefined()
+  })
+
+  it('refuses to create or open once its plugin unloaded, before creating anything', async () => {
+    const ctx = new Context()
+    await ctx.plugin(MemorySessionDataService)
+    const service = ctx.sessionData
+    await ctx.fiber.dispose()
+    expect(ctx.get('sessionData')).toBeUndefined()
+    // The retained instance still answers, but it has expired with its plugin.
+    const expired = {
+      name: 'HarnessError',
+      code: SESSION_DATA_SERVICE_UNAVAILABLE,
+      message: 'session "unresolved" data needs a live "sessionData" service; this one has unloaded',
+    }
+    await expect(service.create(id('unresolved'))).rejects.toMatchObject(expired)
+    await expect(service.open(id('unresolved'), { mode: 'read' })).rejects.toMatchObject(expired)
+    expect(() => (service as MemorySessionDataService).replayDecodedLog({
+      header: buildSessionHeader(id('unresolved')), events: [], inheritedEventCount: SessionLogOffset(0), eventState: 'detached',
+    })).toThrow(expect.objectContaining(expired))
+  })
+
+  it('expires with an in-place restart of its plugin, while the restarted instance creates', async () => {
+    const ctx = new Context()
+    const fiber = await ctx.plugin(MemorySessionDataService)
+    const first = ctx.sessionData
+    await fiber.restart()
+    expect(original(ctx.sessionData)).not.toBe(original(first))
+    await expect(first.create(id('restarted'))).rejects.toMatchObject({ code: SESSION_DATA_SERVICE_UNAVAILABLE })
+    const data = await ctx.sessionData.create(id('restarted'))
+    expect(data).toBeInstanceOf(ArraySessionData)
+    await ctx.fiber.dispose()
+  })
+
+  it('binds the service it is constructed with, and a service mounted later never adopts it', async () => {
+    const ctx = new Context()
+    await ctx.plugin(MemorySessionDataService)
+    await ctx.sessionData.register(countEvents)
+    const service = original(ctx.sessionData)
+    const data = new BoundData(checkSessionLog(id('service-unloaded'), undefined, turn(0), undefined, 'snapshot'), ctx.sessionData)
+    expect(original(data.boundService)).toBe(service)
+    expect(eventCount(data)).toBe(2)
+    await ctx.fiber.dispose()
+    expect(original(data.boundService)).toBe(service)
+    // The unloaded service keeps the released generation's cell readable without advancing it.
+    data.append(turn(2))
+    expect(data.getState('eventCount')).toEqual({ value: 2, meta: { seq: 1, stateVersion: undefined, registered: false, error: false } })
+    const replacement = new Context()
+    await replacement.plugin(MemorySessionDataService)
+    await replacement.sessionData.register(countEvents)
+    const fresh = new BoundData(checkSessionLog(id('service-fresh'), undefined, turn(0), undefined, 'snapshot'), replacement.sessionData)
+    expect(original(fresh.boundService)).toBe(original(replacement.sessionData))
+    expect(original(fresh.boundService)).not.toBe(service)
+    expect(original(data.boundService)).toBe(service)
+    expect(fresh.getState('eventCount')?.meta.registered).toBe(true)
+    expect(data.getState('eventCount')?.meta.registered).toBe(false)
+    await replacement.fiber.dispose()
+  })
+
+  it('serves no state while its service has none registered', () => {
+    const data = detached('unregistered')
+    expect(data.getState('eventCount')).toBeUndefined()
+    expect(data.readonlyView().getState('eventCount')).toBeUndefined()
+    expect(data.getStates()).toEqual({ asOfSeq: 1, states: {}, meta: {} })
+    expect(data.readonlyView().getStates(['eventCount'])).toEqual({ asOfSeq: 1, states: {}, meta: {} })
   })
 
   it('reports that it holds no event until the first append, also through its view', () => {
@@ -87,27 +180,28 @@ describe('ArraySessionData', () => {
     await expect(data.close()).resolves.toBeUndefined()
   })
 
-  it('rejects forks, which need a service the array data does not hold', async () => {
+  it('rejects forks, which the array data does not implement', async () => {
     const data = detached('no-services')
     await expect(data.fork(id('child'), { at: SessionSeq(1) })).rejects.toMatchObject({
       code: SESSION_DATA_SERVICE_UNAVAILABLE,
-      message: 'session "no-services" data is not backed by a session data service; forking is unavailable',
+      message: 'session "no-services" array data does not implement fork',
     })
-    const readonly = new ReadonlyArraySessionData(checkSessionLog(id('no-services-readonly'), undefined, turn(0), undefined, 'snapshot'))
+    const readonly = new ReadonlyArraySessionData(checkSessionLog(id('no-services-readonly'), undefined, turn(0), undefined, 'snapshot'), bound)
     await expect(readonly.fork(id('child'), { at: SessionSeq(1) })).rejects.toMatchObject({ code: SESSION_DATA_SERVICE_UNAVAILABLE })
   })
 
-  it('rejects an append to a read-only instance and leaves its log and folds unchanged', async () => {
-    const readonly = new ReadonlyArraySessionData(checkSessionLog(id('read-only'), undefined, turn(0), undefined, 'snapshot'))
+  it('rejects an append to a read-only instance and leaves its log and states unchanged', async () => {
+    const ctx = await countingContext()
+    const readonly = new ReadonlyArraySessionData(checkSessionLog(id('read-only'), undefined, turn(0), undefined, 'snapshot'), ctx.sessionData)
     const full = readonly.snapshotEvents()
-    expect(readonly.evaluateState(countEvents)).toBe(2)
+    expect(eventCount(readonly)).toBe(2)
     expect(() => { readonly.append(turn(2)) }).toThrow(expect.objectContaining({
       name: 'HarnessError', code: SESSION_DATA_READONLY, message: 'session "read-only" data is read-only',
     }))
     expect(() => { readonly.append([]) }).toThrow(expect.objectContaining({ code: SESSION_DATA_READONLY }))
     expect(readonly.seq).toBe(2)
     expect(readonly.snapshotEvents()).toBe(full)
-    expect(readonly.evaluateState(countEvents)).toBe(2)
+    expect(eventCount(readonly)).toBe(2)
     expect(readonly.readonlyView().seq).toBe(2)
     expect(readonly.readonlyView()).toBe(readonly)
     await expect(readonly.flush()).resolves.toBeUndefined()
@@ -121,18 +215,19 @@ describe('ArraySessionData', () => {
         return true
       }
     }
+    const ctx = await countingContext()
     const log = (raw: string): CheckSessionLogResult => checkSessionLog(id(raw), undefined, turn(0), undefined, 'snapshot')
-    const flagOnly = new FlagOnlyWritableData(log('flag-only'))
-    const writable = new ArraySessionData(log('writable'))
+    const flagOnly = new FlagOnlyWritableData(log('flag-only'), ctx.sessionData)
+    const writable = new ArraySessionData(log('writable'), ctx.sessionData)
     expect(writable).toBeInstanceOf(ReadonlyArraySessionData)
     for (const data of [flagOnly, writable]) {
       const full = data.snapshotEvents()
-      expect(data.evaluateState(countEvents)).toBe(2)
+      expect(eventCount(data)).toBe(2)
       data.append(turn(2))
       expect(data.seq).toBe(4)
       expect(data.snapshotEvents()).not.toBe(full)
       expect(data.readonlyView().seq).toBe(4)
-      expect(data.evaluateState(countEvents)).toBe(4)
+      expect(eventCount(data)).toBe(4)
       await expect(data.flush()).resolves.toBeUndefined()
       await expect(data.close()).resolves.toBeUndefined()
     }
@@ -140,7 +235,8 @@ describe('ArraySessionData', () => {
   })
 
   it('derives one view that forwards every read to its source', async () => {
-    const data = detached('viewed')
+    const ctx = await countingContext()
+    const data = detached('viewed', turn(0), ctx.sessionData)
     const view = data.readonlyView()
     expect(data.readonlyView()).toBe(view)
     expect(view).not.toBe(data)
@@ -149,8 +245,9 @@ describe('ArraySessionData', () => {
     expect([view.inheritedEventCount, view.seq, view.isEmpty]).toEqual([0, 2, false])
     expect(view.eventAt(SessionSeq(1))).toBe(data.eventAt(SessionSeq(1)))
     const full = view.snapshotEvents()
-    expect(view.evaluateState(countEvents)).toBe(2)
-    expect(data.evaluateState(countEvents)).toBe(2)
+    expect(eventCount(view)).toBe(2)
+    expect(eventCount(data)).toBe(2)
+    expect(view.getStates(['eventCount'])).toEqual(data.getStates(['eventCount']))
     data.append(turn(2))
     expect(data.readonlyView()).toBe(view)
     expect(view.seq).toBe(4)
@@ -161,8 +258,8 @@ describe('ArraySessionData', () => {
     expect(readEvents).toHaveBeenCalledExactlyOnceWith(SessionLogOffset(2), SessionLogOffset(4))
     expect(view.snapshotEvents()).not.toBe(full)
     expect(view.snapshotEvents()).toBe(data.snapshotEvents())
-    expect(view.evaluateState(countEvents)).toBe(4)
-    expect(data.evaluateState(countEvents)).toBe(4)
+    expect(eventCount(view)).toBe(4)
+    expect(eventCount(data)).toBe(4)
     const child = detached('view-child')
     const fork = vi.spyOn(data, 'fork').mockResolvedValue(child)
     const options = { at: SessionSeq(1) }
@@ -203,7 +300,7 @@ describe('buildForkCreation', () => {
       open,
       undefined,
       'snapshot',
-    ))
+    ), bound)
     const inherited = buildForkCreation(source, id('fork-meta-child'), { at: SessionSeq(1) })
     expect(inherited.header).toMatchObject({ cwd: '/source', isSeeded: true })
     expect(inherited.header.parentSession).toBeUndefined()
@@ -239,7 +336,7 @@ describe('buildForkCreation', () => {
       name: 'SessionForkError', code: 'INVALID_BOUNDARY', message: 'fork boundary 0 does not exist in session "fork-empty" (last seq: none)',
     }))
     const events = turn(0)
-    const corrupt = new ArraySessionData({ header: buildSessionHeader(id('fork-corrupt')), inheritedEventCount: SessionLogOffset(0), events })
+    const corrupt = new ArraySessionData({ header: buildSessionHeader(id('fork-corrupt')), inheritedEventCount: SessionLogOffset(0), events }, bound)
     events[1] = { ...events[1]!, seq: SessionSeq(7) }
     expect(() => buildForkCreation(corrupt, id('mismatch'), { at: SessionSeq(1) })).toThrow(expect.objectContaining({
       name: 'SessionForkError', code: 'INVALID_BOUNDARY', message: 'fork boundary 1 does not match a contiguous event seq in session "fork-corrupt"',
@@ -282,14 +379,15 @@ describe('Session over SessionData', () => {
     expect(seeded.snapshotEvents().map(event => event.type)).toEqual(['turn/start', 'turn/end'])
   })
 
-  it('reads events, folded state, and views through its data', async () => {
-    const data = detached('session-over-data')
+  it('reads events, registered state, and views through its data', async () => {
+    const ctx = await countingContext()
+    const data = detached('session-over-data', turn(0), ctx.sessionData)
     const session = Session.fromData(data, { mode: 'restore' })
     const readEvents = vi.spyOn(data, 'readEvents')
     expect(await session.readEvents(SessionLogOffset(0), SessionLogOffset(2)))
       .toEqual(data.snapshotEvents(SessionLogOffset(0), SessionLogOffset(2)))
     expect(readEvents).toHaveBeenCalledExactlyOnceWith(SessionLogOffset(0), SessionLogOffset(2))
-    expect(session.readonlyView().evaluateState(countEvents)).toBe(data.seq)
+    expect(eventCount(session.readonlyView())).toBe(data.seq)
     expect(session.readonlyView()).toBe(data.readonlyView())
   })
 

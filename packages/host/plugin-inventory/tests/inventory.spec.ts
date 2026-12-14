@@ -17,6 +17,7 @@ import type {
 import { remoteMethods } from '@deepseek-ai/dsh-typert-protocol'
 import { AgentPresetRegistry } from '@deepseek-ai/dsh-agent-preset-registry'
 import type { ExternalToolProjector } from '@deepseek-ai/dsh-agent-preset-registry'
+import { MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import * as ToolSubagent from '@deepseek-ai/dsh-tool-subagent'
 import PluginInventoryGateway, { readPluginInventory } from '../src/index.ts'
@@ -340,6 +341,7 @@ describe('PluginInventoryGateway', () => {
         return () => { unregister(); dispose() }
       }
     }
+    await ctx.plugin(MemorySessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
     ctx.provide('agents', { list: () => [] } as never)
     const presetFiber = ctx.plugin(TestAgentPresetRegistry, { default: 'standard' })

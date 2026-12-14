@@ -24,8 +24,8 @@
   en: cb34484323b15a8d
   zh: 2c71471a656acebb
 /deepseek-ai-dsh-session-store/use-this-package/exports:
-  en: 6be4244d9defd0f7
-  zh: b1c9eb963fded6dc
+  en: 4c412899436499df
+  zh: 29e60c5fcdb54062
 /deepseek-ai-dsh-session-store/use-this-package/create-and-inspect-sessions:
   en: 3154d51706eea404
   zh: f1f86c7f833cc021
@@ -36,17 +36,17 @@
   en: 26016510ed0e75b4
   zh: 76bd6be90a5f630f
 /deepseek-ai-dsh-session-store/use-this-package/append-and-derive:
-  en: e843ca72b4510b1a
-  zh: f520d4375cca7d1a
+  en: 6d6ee31bef17c81a
+  zh: 9fca8aa09c369b5d
 /deepseek-ai-dsh-session-store/use-this-package/read-the-log:
-  en: c03fe1d97817a10f
-  zh: 5c4829fc1e625313
+  en: 5d99dbe4918f12c7
+  zh: c2c0d2d74a729ec7
 /deepseek-ai-dsh-session-store/use-this-package/write-experimental-plugin-records:
   en: 2f61f52f0e50bdca
   zh: 2e6de2a84edb0c46
 /deepseek-ai-dsh-session-store/use-this-package/fork-a-session:
-  en: e430516d8c6e8d94
-  zh: 59ebddc22f8e0306
+  en: 6ba2134e5474192b
+  zh: 65092f8c639f7844
 /deepseek-ai-dsh-session-store/use-this-package/flush-durable-state:
   en: 70a7673145c851ad
   zh: 0dd1667d9518993d
@@ -69,8 +69,8 @@
   en: 62056d72ff5c78be
   zh: 2024bc62bc381bc1
 /deepseek-ai-dsh-session-store/further-exploration:
-  en: 86aadd261bc145d6
-  zh: 33547f0a45398038
+  en: 23bbe2a7b1853cb4
+  zh: 2bb9c86a8df57922
 /deepseek-ai-dsh-session-store/model-experience:
   en: 215e7ba838619b7b
   zh: a311da3843709f90
@@ -90,8 +90,8 @@
   en: 5397f067293a55cd
   zh: 1dcc30d0c214f175
 /deepseek-ai-dsh-session-store/model-experience/logged-request-header/what-the-model-sees:
-  en: 590cf70b9d581616
-  zh: c4d46853114cb3d9
+  en: a12dc8e1bf74f244
+  zh: 7f4a3d4ef8379925
 /deepseek-ai-dsh-session-store/model-experience/logged-request-header/token-effect:
   en: 310b8f36a86443e5
   zh: 906c4da8d03c5966

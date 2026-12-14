@@ -13,12 +13,13 @@ function fixture() {
   const files = {
     'package.json': JSON.stringify({ version: '1.0.0', packageManager: 'pnpm@11.28.5' }),
     'pnpm-lock.yaml': 'lockfileVersion: 9.0\n',
-    'packages/experimental/cua-macos/native/Package.swift': '// swift package\n',
-    'packages/experimental/cua-macos/native/Sources/Main.swift': 'print("one")\n',
-    'packages/experimental/cua-macos/native/Info.plist': 'application identity',
+    'packages/computer-use/cua-macos/native/Package.swift': '// swift package\n',
+    'packages/computer-use/cua-macos/native/Sources/Main.swift': 'print("one")\n',
+    'packages/computer-use/cua-macos/native/Info.plist': 'application identity',
+    'packages/computer-use/app-cast/native/macos/Main.swift': 'capture source',
     'scripts/cua-helper/payload.ts': 'build helper',
     'apps/desktop/scripts/notarize-macos.mjs': 'notarize helper',
-    '.github/workflows/macos-intel-package.yml': 'build configuration',
+    '.github/workflows/desktop-packages.yml': 'build configuration',
     '.github/workflows/release-publish.yml': 'publish configuration',
     'packages/client/unrelated/src/index.ts': 'unrelated feature',
   }
@@ -28,7 +29,7 @@ function fixture() {
   }
   git('init', '--quiet')
   git('add', '.')
-  return { root, git, source: join(root, 'packages/experimental/cua-macos/native/Sources/Main.swift') }
+  return { root, git, source: join(root, 'packages/computer-use/cua-macos/native/Sources/Main.swift') }
 }
 
 function copyHelperScripts(root: string): void {
@@ -49,17 +50,18 @@ it('keeps identical source bytes across product versions and unrelated package e
   expect(cuaHelperSourceDigest(f.root)).not.toBe(before)
 })
 
-it.each(['add', 'delete', 'rename', 'resource', 'dependency', 'script', 'workflow', 'package manager'])(
+it.each(['add', 'delete', 'rename', 'capture', 'resource', 'dependency', 'script', 'workflow', 'package manager'])(
   'invalidates %s changes', (change) => {
     const f = fixture()
     const before = cuaHelperSourceDigest(f.root)
     if (change === 'add') writeFileSync(join(dirname(f.source), 'Added.swift'), 'new source')
     if (change === 'delete') rmSync(f.source)
     if (change === 'rename') renameSync(f.source, join(dirname(f.source), 'Renamed.swift'))
-    if (change === 'resource') writeFileSync(join(f.root, 'packages/experimental/cua-macos/native/Info.plist'), 'changed identity')
+    if (change === 'capture') writeFileSync(join(f.root, 'packages/computer-use/app-cast/native/macos/Main.swift'), 'changed capture')
+    if (change === 'resource') writeFileSync(join(f.root, 'packages/computer-use/cua-macos/native/Info.plist'), 'changed identity')
     if (change === 'dependency') writeFileSync(join(f.root, 'pnpm-lock.yaml'), 'changed dependency')
     if (change === 'script') writeFileSync(join(f.root, 'apps/desktop/scripts/notarize-macos.mjs'), 'changed notarization')
-    if (change === 'workflow') writeFileSync(join(f.root, '.github/workflows/macos-intel-package.yml'), 'changed build configuration')
+    if (change === 'workflow') writeFileSync(join(f.root, '.github/workflows/desktop-packages.yml'), 'changed build configuration')
     if (change === 'package manager') writeFileSync(join(f.root, 'package.json'), JSON.stringify({ packageManager: 'pnpm@12.0.0' }))
     f.git('add', '-A')
     expect(cuaHelperSourceDigest(f.root)).not.toBe(before)
@@ -133,7 +135,7 @@ it.each(['helper workflow', 'publish workflow', 'packaging script', 'manifest li
     const f = fixture()
     const previous = producerSnapshot(f.root)
     const digest = cuaHelperSourceDigest(f.root)
-    if (change === 'helper workflow') writeFileSync(join(f.root, '.github/workflows/macos-intel-package.yml'), 'forged uploader')
+    if (change === 'helper workflow') writeFileSync(join(f.root, '.github/workflows/desktop-packages.yml'), 'forged uploader')
     if (change === 'publish workflow') writeFileSync(join(f.root, '.github/workflows/release-publish.yml'), 'forged caller')
     if (change === 'packaging script') writeFileSync(join(f.root, 'scripts/cua-helper/payload.ts'), 'forged metadata')
     if (change === 'manifest lifecycle') writeFileSync(join(f.root, 'package.json'), JSON.stringify({

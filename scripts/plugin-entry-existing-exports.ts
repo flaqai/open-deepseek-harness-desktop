@@ -16,7 +16,7 @@ export const EXISTING_PLUGIN_ENTRY_EXPORTS = {
   '@deepseek-ai/dsh-agent-instructions': [
     'discoverBaselineInstructionFiles', 'loadBaselineInstructions', 'renderAgentInstructions',
   ],
-  '@deepseek-ai/dsh-agent-loop': ['CONFIGURED_AGENT_IDENTITIES_KEY', 'DEFAULT_MAX_PARALLEL_TOOL_CALLS'],
+  '@deepseek-ai/dsh-agent-loop': ['DEFAULT_MAX_PARALLEL_TOOL_CALLS'],
   '@deepseek-ai/dsh-agent-preset-registry': [
     'agentPresetProjectionDefinition', 'auditRows', 'entryListProblem', 'leakedServices',
   ],
@@ -60,8 +60,8 @@ export const EXISTING_PLUGIN_ENTRY_EXPORTS = {
   ],
   '@deepseek-ai/dsh-cua': ['CuaConfig', 'installCua'],
   '@deepseek-ai/dsh-cua-macos': ['GUIDANCE'],
-  '@deepseek-ai/dsh-environment': [
-    'ENVIRONMENT_DAEMON_UPGRADE_REQUIRED', 'SANDBOX_DENIED', 'SANDBOX_UNAVAILABLE',
+  '@deepseek-ai/dsh-exec-host': [
+    'EXEC_HOST_DAEMON_UPGRADE_REQUIRED', 'SANDBOX_DENIED', 'SANDBOX_UNAVAILABLE',
   ],
   '@deepseek-ai/dsh-experimental-claude-code-mods': [
     'DEFAULT_TOOL_ALIASES', 'KNOWN_EVENTS', 'MODS_API_VERSION', 'SERVED_EVENTS', 'defineMod',
@@ -139,7 +139,7 @@ export const EXISTING_PLUGIN_ENTRY_EXPORTS = {
   ],
   '@deepseek-ai/dsh-session-persistence-jsonl': ['JsonlCompressionSchema'],
   '@deepseek-ai/dsh-session-projection-cache': [
-    'Config', 'checkpointIdentity', 'checkpointRecord', 'checkpointRow', 'projectionCacheDomainSpec',
+    'Config', 'checkpointIdentity', 'checkpointRecord', 'projectionCacheDomainSpec',
   ],
   '@deepseek-ai/dsh-session-query-sqlite': [
     'SESSION_QUERY_SQLITE_APPLICATION_ID', 'SESSION_QUERY_SQLITE_DEFAULT_LIMIT', 'SESSION_QUERY_SQLITE_MAX_LIMIT',

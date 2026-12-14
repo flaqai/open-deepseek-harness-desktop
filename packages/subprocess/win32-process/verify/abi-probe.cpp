@@ -41,6 +41,7 @@ int wmain()
   P((int)JobObjectExtendedLimitInformation);
   P(JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE);
   P(JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK);
+  P(JOB_OBJECT_LIMIT_BREAKAWAY_OK);
 
   static_assert(sizeof(STARTUPINFOW) == 104, "STARTUPINFOW size");
   static_assert(sizeof(PROCESS_INFORMATION) == 24, "PROCESS_INFORMATION size");
@@ -59,6 +60,7 @@ int wmain()
   static_assert(offsetof(JOBOBJECT_EXTENDED_LIMIT_INFORMATION, BasicLimitInformation) + offsetof(JOBOBJECT_BASIC_LIMIT_INFORMATION, LimitFlags) == 16, "job LimitFlags offset");
   static_assert(JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE == 0x2000, "kill on job close flag");
   static_assert(JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK == 0x1000, "silent breakaway flag");
+  static_assert(JOB_OBJECT_LIMIT_BREAKAWAY_OK == 0x800, "breakaway ok flag");
   static_assert(JobObjectExtendedLimitInformation == 9, "extended limit class");
   printf("\nstatic_asserts passed\n");
   return 0;

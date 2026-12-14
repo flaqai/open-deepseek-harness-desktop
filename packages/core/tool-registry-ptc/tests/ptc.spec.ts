@@ -417,7 +417,7 @@ describe('mode-aware wire contribution', () => {
     registry.mountRoot()
     const entry = registry.get(RUN_CODE_NAME)!
     const derived: ToolDefinition = { ...entry, origin: { ...entry, origin: entry } }
-    scope.ctx.tools.setEnvironments({
+    scope.ctx.tools.setHosts({
       register: () => () => {},
       include: () => () => {},
       get: name => name === RUN_CODE_NAME ? derived : undefined,
@@ -887,8 +887,8 @@ describe('mode-aware wire contribution', () => {
     const fiber = await ctx.plugin(ToolRuntime)
     await ctx.plugin(PtcRegistryPlugin)
     // The root entry's programs act on the machine its call runs on.
-    expect(ctx.tools.get(RUN_CODE_NAME)?.environment).toBe('bound')
-    expect(new PtcToolRegistry(ctx, { name: RUN_CODE_NAME, environment: 'explicit' }).get(RUN_CODE_NAME)?.environment).toBe('explicit')
+    expect(ctx.tools.get(RUN_CODE_NAME)?.host).toBe('bound')
+    expect(new PtcToolRegistry(ctx, { name: RUN_CODE_NAME, host: 'explicit' }).get(RUN_CODE_NAME)?.host).toBe('explicit')
     const agent = await stepAgent(ctx, 'ptc-registry-disposal')
     const session = agent.session
     await commitPrompt(ctx, session, agent)
@@ -1012,6 +1012,36 @@ describe('the per-program tool-call limit', () => {
       .toMatchObject([{ name: 'active', subCallId: 'call-1:ptc:1' }])
     expect(events.filter(event => event.type === 'tool/ptc-dispatch').map(event => event.data))
       .toMatchObject([{ name: 'active', subCallId: 'call-1:ptc:1', isError: true }])
+  })
+
+  it('aborts in-flight nested calls immediately when the binding signal aborts before runtime.run settles', async () => {
+    const { ctx, runtime } = await setup()
+    onTestFinished(() => ctx.fiber.dispose())
+    const entered = Promise.withResolvers<undefined>()
+    const aborted = Promise.withResolvers<undefined>()
+    ctx.tools.register(defineContentToolFixture({
+      name: 'slow', description: 'Wait for abort.', parameters: {},
+      async execute(_args, exec) {
+        exec.signal.addEventListener('abort', () => { aborted.resolve(undefined) }, { once: true })
+        entered.resolve(undefined)
+        await aborted.promise
+        return []
+      },
+    }))
+    runtime.behavior = async (request) => {
+      const evalController = new AbortController()
+      const slowCall = request.bindings[0]!.functions.slow!({}, evalController.signal)
+      const slowExpectation = expect(slowCall).rejects.toThrow('run is over')
+      await entered.promise
+      evalController.abort('execution timed out during execution (100ms)')
+      expect(request.signal?.aborted).toBe(true)
+      await aborted.promise
+      await slowExpectation
+      return { output: [], error: { kind: 'timeout', message: 'execution timed out during execution (100ms); retained variables were preserved' } }
+    }
+    const result = await runCode(ctx, 'program')
+    expect(result.error).toMatchObject({ info: { code: 'CODE_RUN_FAILED' } })
+    expect(result.error?.message).toContain('code run failed (timeout): execution timed out during execution (100ms); retained variables were preserved')
   })
 
   it.each([

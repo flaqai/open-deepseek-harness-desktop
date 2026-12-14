@@ -364,17 +364,30 @@ describe('gate graph validation', () => {
     }
   })
 
-  it('requires complete Session format references locally and in CI', () => {
+  it.each([
+    {
+      name: 'requires complete Session format references locally and in CI',
+      id: 'persistence-formats',
+      script: 'verify-persistence-formats',
+      command: 'tsx scripts/persistence-formats.ts',
+    },
+    {
+      name: 'checks documentation single-home ownership in doc-sync, doc-quick, and ci-static',
+      id: 'doc-ownership',
+      script: 'verify-doc-ownership',
+      command: 'tsx scripts/verify-doc-ownership.ts',
+    },
+  ])('$name', ({ id, script, command }) => {
     const { scripts } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
       scripts: Record<string, string>
     }
     for (const mode of ['doc-sync', 'doc-quick', 'ci-static'] as const) {
       expect(withPnpmEntrypoint(() => gatesForMode(mode))).toContainEqual(expect.objectContaining({
-        id: 'persistence-formats',
-        displayCommand: 'pnpm run verify-persistence-formats',
+        id,
+        displayCommand: `pnpm run ${script}`,
       }))
     }
-    expect(scripts['verify-persistence-formats']).toBe('tsx scripts/persistence-formats.ts')
+    expect(scripts[script]).toBe(command)
   })
 
   it('keeps package-group subsystem ownership in the documentation gate', () => {
@@ -396,13 +409,6 @@ describe('gate graph validation', () => {
     expect(quick).toEqual(full.filter(gate => gate.quick === true))
   })
 
-  it('checks the recorded npm dependency catalog in both documentation aggregates', () => {
-    for (const mode of ['doc-sync', 'doc-quick'] as const) {
-      expect(withPnpmEntrypoint(() => gatesForMode(mode).find(gate => gate.id === 'dependency-catalog')))
-        .toMatchObject({ args: ['/private/pnpm.cjs', 'run', 'verify-dependency-catalog'] })
-    }
-  })
-
   it('keeps the hygiene aggregate aligned with the package script checks', () => {
     const ids = withPnpmEntrypoint(() => gatesForMode('hygiene').map(subject => subject.id))
 
@@ -410,7 +416,9 @@ describe('gate graph validation', () => {
       'rescope-vendor', 'publint', 'constraints', 'default-product-isolation', 'product-use', 'official-bundle-catalog', 'provider-data', 'package-dependencies', 'lockfile-registry-portability', 'application-entrypoints',
       'dsh-package-licenses', 'node-next-types', 'client-package-consumer-types',
       'optional-dependency-imports', 'client-packages', 'installer-locales', 'locale-metadata', 'client-ui-i18n', 'client-route-resolution', 'no-bare-dispatcher',
-      'typescript-compiler', 'plugin-record-callers', 'no-unknown-casts', 'no-nested-ternary', 'empty-catch', 'css-selectors', 'theme-attributes', 'cordis-root', 'no-top-level-await', 'plugin-entry-exports',
+      'typescript-compiler', 'plugin-record-callers', 'exec-host-functions', 'no-unknown-casts',
+      'no-new-deprecated-api-uses', 'no-nested-ternary', 'empty-catch', 'typed-errors',
+      'css-selectors', 'theme-attributes', 'cordis-root', 'no-top-level-await', 'plugin-entry-exports',
       'cordis-config', 'runtime-closure',
     ])
   })
@@ -487,11 +495,31 @@ describe('gate graph validation', () => {
   )
 
   it.each(['ci-primary', 'ci-static', 'check-all', 'hygiene'] as const)(
+    'rejects new deprecated API uses in %s',
+    (mode) => {
+      const gate = withPnpmEntrypoint(() => gatesForMode(mode).find(subject => subject.id === 'no-new-deprecated-api-uses'))
+
+      expect(gate?.args).toContain('verify-no-new-deprecated-api-uses')
+      expect(gate?.allowFailure).not.toBe(true)
+    },
+  )
+
+  it.each(['ci-primary', 'ci-static', 'check-all', 'hygiene'] as const)(
     'rejects silent empty catches in %s',
     (mode) => {
       const gate = withPnpmEntrypoint(() => gatesForMode(mode).find(subject => subject.id === 'empty-catch'))
 
       expect(gate?.args).toContain('verify-empty-catch')
+      expect(gate?.allowFailure).not.toBe(true)
+    },
+  )
+
+  it.each(['ci-primary', 'ci-static', 'check-all', 'hygiene'] as const)(
+    'enforces typed error checks in %s',
+    (mode) => {
+      const gate = withPnpmEntrypoint(() => gatesForMode(mode).find(subject => subject.id === 'typed-errors'))
+
+      expect(gate?.args).toContain('verify-typed-errors')
       expect(gate?.allowFailure).not.toBe(true)
     },
   )

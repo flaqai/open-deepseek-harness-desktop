@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, it } from 'vitest'
-import { OPTIONAL_BUNDLES, ON_DEMAND_BUNDLES, PROFILE_TEMPLATES } from '@deepseek-ai/dsh-official-bundles'
+import { OPTIONAL_BUNDLES, ON_DEMAND_BUNDLES, PROFILE_TEMPLATES } from '@deepseek-ai/dsh-official-bundles/src/bundles.ts'
 import { parse } from 'yaml'
 
 const root = resolve(import.meta.dirname, '../../..')
@@ -34,8 +34,10 @@ it.each([
   for (const provider of providers.filter(name => name !== selected)) expect(JSON.stringify(patches)).not.toContain(provider)
 })
 
-it('declares the already-carried macOS CUA bundle as optional rather than an on-demand default dependency', () => {
-  expect(readPackage('apps/cli').dependencies?.['@deepseek-ai/dsh-cua-bundle']).toBe('workspace:*')
-  expect(OPTIONAL_BUNDLES).toContain('@deepseek-ai/dsh-cua-bundle')
-  expect(ON_DEMAND_BUNDLES).not.toContain('@deepseek-ai/dsh-cua-bundle')
+it('carries built-in Computer Use through Web and exposes its MCP server through a standalone CLI profile', () => {
+  expect(readPackage('packages/bundle/web-app').dependencies?.['@deepseek-ai/dsh-cua']).toBe('workspace:*')
+  expect(readPackage('apps/cli').dependencies?.['@deepseek-ai/dsh-cua-mcp']).toBe('workspace:*')
+  expect(PROFILE_TEMPLATES['cua-mcp']?.bundles).toEqual(['@deepseek-ai/dsh-cua-mcp'])
+  expect(OPTIONAL_BUNDLES).not.toContain('@deepseek-ai/dsh-cua-bundle')
+  expect(ON_DEMAND_BUNDLES).not.toContain('@deepseek-ai/dsh-cua-mcp')
 })

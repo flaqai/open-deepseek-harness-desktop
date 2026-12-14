@@ -18,9 +18,8 @@ export const PROTECTED_PLUGINS: ReadonlySet<string> = new Set([
 ])
 
 /**
- * Built-in profile bundles, the standalone worktree tool, the Computer Use MCP profile
- * bundle, and the execution environment option, which have no plugin manager page, also
- * while enabled. Their Host availability and activation stay intact, so a deployment's
+ * Built-in profile bundles, the standalone worktree tool, and the execution host option,
+ * which have no plugin manager page, also while enabled. Their Host availability and activation stay intact, so a deployment's
  * configuration still enables them.
  */
 export const HIDDEN_BUNDLES: ReadonlySet<string> = new Set([
@@ -29,11 +28,12 @@ export const HIDDEN_BUNDLES: ReadonlySet<string> = new Set([
   '@deepseek-ai/dsh-desktop-host',
   '@deepseek-ai/dsh-headless',
   '@deepseek-ai/dsh-sdk-app',
+  '@deepseek-ai/dsh-sdk-preset',
   '@deepseek-ai/dsh-acp-app',
   '@deepseek-ai/dsh-sdk-minimal',
-  '@deepseek-ai/dsh-experimental-tool-worktree',
   '@deepseek-ai/dsh-cua-mcp',
-  '@deepseek-ai/dsh-client-ui-environment',
+  '@deepseek-ai/dsh-experimental-tool-worktree',
+  '@deepseek-ai/dsh-client-ui-exec-host',
 ])
 
 /** Bundles whose plugin manager cards and details require the Desktop renderer. */
@@ -58,7 +58,6 @@ export const EXTENSION_BUNDLES: readonly string[] = [
  */
 export const MORE_BUNDLES: readonly string[] = [
   '@deepseek-ai/dsh-experimental-inspector-profile',
-  '@deepseek-ai/dsh-cua-bundle',
   '@deepseek-ai/dsh-timeline',
   '@deepseek-ai/dsh-experimental-terminal-bundle',
   '@deepseek-ai/dsh-experimental-cot-translation-bundle',
@@ -66,7 +65,6 @@ export const MORE_BUNDLES: readonly string[] = [
   '@deepseek-ai/dsh-experimental-session-titles-bundle',
   '@deepseek-ai/dsh-experimental-badge-skill-bundle',
   '@deepseek-ai/dsh-experimental-ralph-bundle',
-  '@deepseek-ai/dsh-deepseek-chat-import',
   '@deepseek-ai/dsh-office-frame-forwarding-bundle',
   '@deepseek-ai/dsh-session-auto-resume',
   '@deepseek-ai/dsh-subagent-codex',
@@ -75,8 +73,6 @@ export const MORE_BUNDLES: readonly string[] = [
 
 /** Official bundles the plugin manager marks with the Experimental badge. */
 export const EXPERIMENTAL_BUNDLES: ReadonlySet<string> = new Set([
-  '@deepseek-ai/dsh-cua-bundle',
-  '@deepseek-ai/dsh-cua-mcp',
   '@deepseek-ai/dsh-timeline',
   '@deepseek-ai/dsh-experimental-terminal-bundle',
   '@deepseek-ai/dsh-experimental-voice-input-bundle',
@@ -92,9 +88,8 @@ export const EXPERIMENTAL_BUNDLES: ReadonlySet<string> = new Set([
   '@deepseek-ai/dsh-experimental-ralph-bundle',
   '@deepseek-ai/dsh-experimental-plugin-market-bundle',
   '@deepseek-ai/dsh-experimental-liveshare',
-  '@deepseek-ai/dsh-deepseek-chat-import',
   '@deepseek-ai/dsh-session-auto-resume',
   '@deepseek-ai/dsh-client-ui-connectors',
-  '@deepseek-ai/dsh-client-ui-environment',
+  '@deepseek-ai/dsh-client-ui-exec-host',
   '@deepseek-ai/dsh-office-frame-forwarding-bundle',
 ])

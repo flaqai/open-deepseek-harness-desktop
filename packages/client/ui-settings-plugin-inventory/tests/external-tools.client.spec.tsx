@@ -71,6 +71,25 @@ function props(overrides: Partial<ExternalToolsSectionInjected> = {}): ExternalT
 }
 
 describe('ExternalToolsSection download progress', () => {
+  it.each([false, true])('keeps the old Computer Use card only for a configured legacy provider (%s)', async (legacy) => {
+    const list: ExternalToolsSectionInjected['list'] = async () => ({
+      entries: [
+        { entryId: 'ui-cua' as PluginEntryId, moduleName: '@deepseek-ai/dsh-cua', enabled: true, fiberPhase: 'active' },
+        ...(legacy ? [{
+          entryId: 'legacy-cua' as PluginEntryId,
+          moduleName: '@deepseek-ai/dsh-experimental-computer-use-cua-driver-mcp',
+          enabled: true,
+          fiberPhase: 'active' as const,
+        }] : []),
+      ],
+      dependencyHealth: { lastRepair: null, quarantined: [], issues: [], diagnosticMode: null },
+    })
+    render(<ExternalToolsSection {...props({ list })} />)
+
+    await screen.findByRole('heading', { name: 'Browser Use' })
+    expect(screen.queryByRole('heading', { name: 'Computer Use' }) !== null).toBe(legacy)
+  })
+
   it('renders the workspace-runtime download terminal with the shared localized labels', async () => {
     const startWorkspaceRuntime = vi.fn(async () => ({
       jobId: 'workspace-office-download',

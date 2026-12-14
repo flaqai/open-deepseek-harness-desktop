@@ -38,6 +38,8 @@ export const ERROR_NO_DATA = 232
 export const JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x00002000
 /** Let child processes leave an outer Desktop Job without an extra creation flag. */
 export const JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK = 0x00001000
+/** Job limit that lets a child created with CREATE_BREAKAWAY_FROM_JOB leave the Job. */
+export const JOB_OBJECT_LIMIT_BREAKAWAY_OK = 0x00000800
 /** QueryInformationJobObject class for basic accounting and active-process count. */
 export const JobObjectBasicAccountingInformation = 1
 /** SetInformationJobObject class for JOBOBJECT_EXTENDED_LIMIT_INFORMATION. */

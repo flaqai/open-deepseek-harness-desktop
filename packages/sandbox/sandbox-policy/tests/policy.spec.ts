@@ -14,10 +14,12 @@ import { SESSION_FORMAT_VERSION, type SessionId } from '@deepseek-ai/dsh-session
 import type { Session as SessionInterface } from '@deepseek-ai/dsh-session'
 import type { Session } from '@deepseek-ai/dsh-session-store'
 import SandboxPolicyService, { SANDBOX_MODES, setSandboxMode } from '@deepseek-ai/dsh-sandbox-policy'
-import { createUnpublishedSession, MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { checkpointRowsOf, createDetachedSession, createUnpublishedSession, MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
 import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt, { renderContextSnapshot, renderPrompt } from '@deepseek-ai/dsh-system-prompt'
+import type { ToolExecHostService } from '@deepseek-ai/dsh-tool-exec-host'
+import type { WorkingDirectoryService } from '@deepseek-ai/dsh-working-directory'
 import { brandString } from '@deepseek-ai/dsh-brand'
 
 async function mounted(config: { mode?: 'read-only' | 'workspace-write' | 'danger-full-access'; workspaceRoot?: string; additionalWritableRoots?: string[] } = {}) {
@@ -341,6 +343,21 @@ describe('sandbox:policy request context', () => {
     )
   })
 
+  it.each([
+    ['the model cannot switch hosts', false, { id: 'build', cwd: '/srv/app' }, '/srv/app'],
+    ['the model can switch hosts', true, { id: 'build', cwd: '/srv/app' }, '/projects/current'],
+    ['this machine is selected', false, undefined, '/projects/current'],
+    ['no tool-exec-host service reports the mode', undefined, { id: 'build', cwd: '/srv/app' }, '/projects/current'],
+  ] as const)('roots workspace-write at a selected execution host only while it is the only machine (%s)', async (name, allowHostSwitch, selected, root) => {
+    const ctx = await promptMounted({ mode: 'workspace-write', workspaceRoot: '/fallback', additionalWritableRoots: ['/projects/shared'] })
+    ctx.provide('workingDirectory', { get: () => '/projects/current', host: () => selected } satisfies Pick<WorkingDirectoryService, 'get' | 'host'>)
+    if (allowHostSwitch !== undefined) ctx.provide('toolExecHosts', { allowHostSwitch } satisfies Pick<ToolExecHostService, 'allowHostSwitch'>)
+    const text = await policyContext(ctx, await session(fixtureCtx, `sess-host-${name.replaceAll(' ', '-')}`, '/projects/current'))
+    expect(text).toContain(`may modify files under the session workspace: ${JSON.stringify(root)}.`)
+    // Calls on an execution host carry no extra writable directories of this machine.
+    expect(text?.includes('Additional writable directories')).toBe(root !== '/srv/app')
+  })
+
   it('keeps the complete rendered prompt byte-stable across TMPDIR changes', async () => {
     const ctx = await promptMounted({ mode: 'workspace-write' })
     const active = await session(fixtureCtx, 'sess-tmpdir-stability', '/projects/current')
@@ -394,11 +411,11 @@ describe('the sandbox/mode session kit', () => {
 
   it('the sandboxMode projection folds to the last switch, or null without one', async () => {
     const ctx = await mounted()
-    const session = await createUnpublishedSession(fixtureCtx, { id: brandString<SessionId>('sess-fold') })
-    expect(ctx.sessionProjections.checkpoint(session).sandboxMode?.val).toBeNull()
+    const session = await createDetachedSession(ctx, { id: brandString<SessionId>('sess-fold') })
+    expect(checkpointRowsOf(ctx, session).sandboxMode?.val).toBeNull()
     setSandboxMode(session, 'workspace-write')
     setSandboxMode(session, 'read-only')
-    expect(ctx.sessionProjections.checkpoint(session).sandboxMode?.val).toBe('read-only')
+    expect(checkpointRowsOf(ctx, session).sandboxMode?.val).toBe('read-only')
   })
 
   it('setSandboxMode appends exactly one sandbox/mode event per switch', async () => {

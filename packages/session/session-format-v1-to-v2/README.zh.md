@@ -80,7 +80,6 @@ ID 或名称为空的压缩工具调用增量会转换为带时间的 v2 原始 
 - [已发布 v0 到 v1 迁移边](../session-format-v0-to-v1/README.zh.md)——本包复用的源编解码器与冻结历史词表。
 - [静态目录](../session-format-catalog/README.zh.md)——构建拥有的编解码器与迁移顺序。
 - [Session 持久化子系统](../../../docs/subsystems/persistence.zh.md)——不可变 generation 选择与发布。
-- [嵌入式 Assistant stream 决策](../../../.agents/notes/implemented/architecture/2026-09-01-v2-embedded-assistant-streams.zh.md)——理由、替代方案与后果。
 
 -----
 

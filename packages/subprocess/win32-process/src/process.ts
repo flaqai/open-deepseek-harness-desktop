@@ -344,7 +344,7 @@ function createKillOnCloseJob(api: Win32ProcessBindings, allowChildBreakaway = f
   if (isNullPtr(job)) throwLastError(api, 'CreateJobObjectW')
   const information = Buffer.alloc(abi.JOBOBJECT_EXTENDED_LIMIT_SIZE)
   information.writeUInt32LE(
-    abi.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+    abi.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | abi.JOB_OBJECT_LIMIT_BREAKAWAY_OK
       | (allowChildBreakaway ? abi.JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK : 0),
     abi.JOBOBJECT_EXTENDED_LIMIT_FLAGS_OFFSET,
   )

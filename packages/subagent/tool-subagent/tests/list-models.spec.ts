@@ -77,7 +77,7 @@ async function setupListTool(routes = [
 ]) {
   const ctx = ownContext(new Context())
   await mountAgentLoopTestDependencies(ctx)
-  await ctx.plugin(AgentLoop, { agents: [] })
+  await ctx.plugin(AgentLoop, {})
   await ctx.plugin(SubagentModelSelectionConfig, { enabled: true, allowedModels: routes })
   await mountWorkingDirectoryFixture(ctx)
   await ctx.plugin(SubagentRuntime)
@@ -130,7 +130,7 @@ describe('list_subagent_models', () => {
     await sibling.dispose()
     expect(ctx.tools.get('list_subagent_models')).toBeDefined()
     expect(ctx.tools.get('list_subagent_models')?.isConcurrencySafe?.({})).toBe(true)
-    expect(['list_subagent_models', 'subagent'].map(name => ctx.tools.get(name)?.environment)).toEqual(['independent', 'independent'])
+    expect(['list_subagent_models', 'subagent'].map(name => ctx.tools.get(name)?.host)).toEqual(['independent', 'independent'])
     await owner.dispose()
     expect(ctx.tools.get('list_subagent_models')).toBeUndefined()
     expect(ctx.tools.get('subagent')).toBeDefined()

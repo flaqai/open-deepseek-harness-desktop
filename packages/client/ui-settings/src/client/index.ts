@@ -40,8 +40,7 @@ export const inject = ['remote', 'remote.settings']
 export function apply(ctx: Context): void {
   new SettingsNavigation(ctx)
   const schema = new SettingsSchemaService(ctx)
-  // Persistence policy: every authenticated browser persists through the Host document
-  // (.agents/notes/implemented/bug-fix/2026-09-15-authenticated-browser-host-preferences.md).
+  // All authenticated browsers share the Host settings document.
   const mirror = new SettingsDescribeMirror(ctx)
   ctx.effect(() => {
     const disposers = [

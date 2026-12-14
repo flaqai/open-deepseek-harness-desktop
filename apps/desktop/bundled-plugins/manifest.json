@@ -4,12 +4,12 @@
     {
       "seedId": "dshmarket",
       "packageName": "dshmarket",
-      "version": "1.73.10",
+      "version": "1.88.2",
       "profile": "web",
       "installPolicy": "startup",
-      "registrySpec": "dshmarket@1.73.10",
-      "archive": "dshmarket-1.73.10.tgz",
-      "integrity": "sha512-L+p0RMx0AJflJmFuFfXwq/qYJvfXt6ZXL+TYV4KDhZ/VPijYajT87nEnYpHDsfH8yGDokzIrIzCkak85HhBpnA=="
+      "registrySpec": "dshmarket@1.88.2",
+      "archive": "dshmarket-1.88.2.tgz",
+      "integrity": "sha512-CG9F7jmjTwP2YdpJ2I8cXD3UkomzOHXm4d9j7cX4Mn9flB8DKd8QIhLa3M6h0XmhhIcIftnYF0m4dQeeFaMXHw=="
     },
     {
       "seedId": "xmanrui-dsh-im",
@@ -43,7 +43,7 @@
       "packageName": "@agents-anywhere/dsh-bridge-next",
       "version": "2.0.2",
       "profile": "web",
-      "installPolicy": "startup",
+      "installPolicy": "manual",
       "registrySpec": "@agents-anywhere/dsh-bridge-next@2.0.2",
       "refreshPolicy": "pinned",
       "approvedBuilds": [

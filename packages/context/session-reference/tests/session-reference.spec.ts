@@ -1,4 +1,4 @@
-import { prepareStoredSession, createLiveSession, createUnpublishedSession, MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { prepareStoredSession, createDetachedSession, createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import AgentRegistry, { agentEvents, type Agent } from '@deepseek-ai/dsh-agent'
@@ -11,6 +11,7 @@ import type { Session as SessionInterface } from '@deepseek-ai/dsh-session'
 import SessionStore from '@deepseek-ai/dsh-session-store'
 import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
+import type { ProjectionSnapshot } from '@deepseek-ai/dsh-session-projection'
 import SessionQueryEngine from '@deepseek-ai/dsh-session-query'
 import SessionTitleService from '@deepseek-ai/dsh-session-title'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
@@ -66,9 +67,9 @@ async function harness(config: Config = {}): Promise<Context> {
 }
 
 /**
- * Stand in for the projection cache with a fixed checkpoint table: the
- * resolver reads `cachedSnapshot` alone, and the point under test is which
- * sessions still reach a log fold.
+ * Stand in for the stored projection rows with a fixed table: the resolver's
+ * zero-I/O read (`sessionProjections.getProjectionsFromCache`) serves it, and
+ * the point under test is which sessions still reach a log fold.
  */
 function withProjectionCache(
   ctx: Context,
@@ -81,15 +82,12 @@ function withProjectionCache(
     } | null
   }>,
 ): void {
-  ctx.provide('sessionProjectionCache', {
-    cachedSnapshot: (meta: { id: SessionId }) => {
-      const row = rows[meta.id]
-      if (!(meta.id in rows)) return undefined
-      return {
-        asOfSeq: SessionSeq(0),
-        values: row !== null && typeof row === 'object' ? row : { title: row },
-      }
-    },
+  vi.spyOn(ctx.sessionProjections, 'getProjectionsFromCache').mockImplementation((meta): ProjectionSnapshot | undefined => {
+    const row = rows[meta.id]
+    if (!(meta.id in rows)) return undefined
+    // The table's rows are the test's own partial shapes; the read serves them as the stored values.
+    const values = (row !== null && typeof row === 'object' ? row : { title: row }) as ProjectionSnapshot['values']
+    return { asOfSeq: SessionSeq(0), values, meta: {} }
   })
 }
 
@@ -295,6 +293,13 @@ describe('session reference URI and inline mentions', () => {
     })
   })
 
+  it('encodes ids as unpadded base64url JSON for every padding length and both URL-safe symbols', () => {
+    expect(['a', 'ab', 'abc', '~~~', '???', '会话'].map(id => encodeSessionReferenceUri(brandString<SessionId>(id)))).toEqual([
+      'dsh-session:ImEi', 'dsh-session:ImFiIg', 'dsh-session:ImFiYyI', 'dsh-session:In5-fiI', 'dsh-session:Ij8_PyI',
+      'dsh-session:IuS8muivnSI',
+    ])
+  })
+
   it('rejects malformed explicit references and base64url-shaped bare candidates', () => {
     expect(() => decodeSessionReferenceUri('https://example.test')).toThrow(expectCode('SESSION_REFERENCE_INVALID_REFERENCE'))
     expect(() => parseSessionReferenceText('see dsh-session:IiJ')).toThrow(expectCode('SESSION_REFERENCE_INVALID_REFERENCE'))
@@ -417,9 +422,7 @@ describe('session reference spill outcomes', () => {
       const context = result.additionalContext!
       target.append('user/message', context, { surfaceOp: 'append' })
       for (const detach of detachSources) detach()
-      const replayCtx = ctx.isolate('sessionData')
-      await replayCtx.plugin(MemorySessionDataService)
-      const replayed = (await createUnpublishedSession(replayCtx, { id: brandString<SessionId>('replayed'), seed: target.snapshotEvents() })).deriveMessages()
+      const replayed = (await createDetachedSession(ctx, { id: brandString<SessionId>('replayed'), seed: target.snapshotEvents() })).deriveMessages()
       expect(replayed).toEqual(target.deriveMessages())
       expect(JSON.stringify(replayed)).toContain('memory:session-reference-1.txt')
       expect(JSON.stringify(replayed)).toContain('memory:session-reference-3.txt')
@@ -734,6 +737,16 @@ describe('session reference discovery and preparation', () => {
     await expect(ctx.sessionReferenceResolver.listCandidates(fakeAgent(target), 'old title')).resolves.toEqual([])
     expect(readTitles).not.toHaveBeenCalled()
     readTitles.mockRestore()
+  })
+
+  it('fails candidate listing with the thrown value of a live label unit stopped by a failed transition', async () => {
+    const ctx = await harness()
+    const target = await createLiveSession(ctx, { id: brandString<SessionId>('target'), meta: { cwd: '/same' } })
+    await createLiveSession(ctx, { id: brandString<SessionId>('live'), meta: { cwd: '/same' } })
+    const failure = new Error('label unit stopped')
+    vi.spyOn(ctx.sessionProjections, 'getProjections').mockReturnValue({ asOfSeq: -1, values: {}, meta: {}, error: failure })
+    await expect(ctx.sessionReferenceResolver.listCandidates(fakeAgent(target))).rejects.toBe(failure)
+    vi.restoreAllMocks()
   })
 
   it('labels a cold session from its checkpoint and reads no log', async () => {
@@ -1346,9 +1359,7 @@ describe('session reference discovery and preparation', () => {
     expect(JSON.stringify(before)).toContain('durable referenced fact')
     expect(JSON.stringify(before)).toContain('use @source')
     expect(JSON.stringify(before)).not.toContain('later source mutation')
-    const replayCtx = ctx.isolate('sessionData')
-    await replayCtx.plugin(MemorySessionDataService)
-    expect((await createUnpublishedSession(replayCtx, { id: brandString<SessionId>('replayed-target'), seed: target.snapshotEvents() })).deriveMessages()).toEqual(before)
+    expect((await createDetachedSession(ctx, { id: brandString<SessionId>('replayed-target'), seed: target.snapshotEvents() })).deriveMessages()).toEqual(before)
   })
 
   it('rejects direct invalid configuration before service publication', async () => {

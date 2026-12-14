@@ -1,6 +1,6 @@
 import { HARNESS_IDENTITY_TEXT } from '@deepseek-ai/dsh-system-prompt/src/identity.ts'
 import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import LlmRuntime, { createUserMessage, type ToolCallId, LlmError, type ReasoningEffortId, StreamChunk, expandAssistantStream } from '@deepseek-ai/dsh-llm'
@@ -16,7 +16,7 @@ import AgentRegistry, { type Agent, type AssistantStreamFrame } from '@deepseek-
 
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
-import { createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { createLiveSession, mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { MockAdapter, maxTokensResponse, textResponse, toolCallResponse } from './mock-adapter.ts'
 
 declare module '@deepseek-ai/dsh-llm' {
@@ -45,7 +45,7 @@ async function harness(adapter: MockAdapter, persona = '') {
   await ctx.plugin(ToolRuntime)
   await ctx.plugin(NativeToolRegistry)
   await ctx.plugin(AgentRegistry)
-  await ctx.plugin(AgentLoop, { agents: [] })
+  await ctx.plugin(AgentLoop, {})
   ctx.llm.registerAdapter(['mock'], adapter)
   return ctx
 }
@@ -82,6 +82,37 @@ function userTexts(agent: Agent): string[] {
 }
 
 describe('agent loop', () => {
+  it.each<[string, { agents?: unknown }, boolean]>([
+    ['an omitted field', {}, false],
+    ['undefined', { agents: undefined }, false],
+    ['null', { agents: null }, false],
+    ['false', { agents: false }, false],
+    ['zero', { agents: 0 }, false],
+    ['an empty string', { agents: '' }, false],
+    ['an empty list', { agents: [] }, false],
+    ['true', { agents: true }, true],
+    ['a nonzero number', { agents: 1 }, true],
+    ['a nonempty string', { agents: 'main' }, true],
+    ['an object', { agents: {} }, true],
+    ['multiple declarations', { agents: [{ id: 'main' }, { id: 'other' }] }, true],
+  ])('loads the saved parallel-call limit with %s for legacy agents', async (_name, legacy, shouldWarn) => {
+    const ctx = new Context()
+    try {
+      await mountAgentLoopTestDependencies(ctx)
+      await ctx.plugin(AgentLoop, { maxParallelToolCalls: 4, ...legacy }).await()
+      expect(ctx.agentLoop.config.maxParallelToolCalls.get()).toBe(4)
+      expect(ctx.agents.list()).toEqual([])
+      const warnings = ctx.logger.buffer
+        .filter(message => message.type === 'warn')
+        .map((message): unknown[] => message.args)
+      expect(warnings).toEqual(shouldWarn
+        ? [['agent-loop.agents is deprecated and ignored. Create and resume Agents through ctx.agents.']]
+        : [])
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+
   it('publishes one dense live attempt and commits one v2 message with the exact embedded stream', async () => {
     const ctx = await harness(new MockAdapter([textResponse('live')]))
     const agent = await ctx.agentLoop.create(brandString<SessionId>('live-assistant-attempt'), {
@@ -324,16 +355,6 @@ describe('agent loop', () => {
     await waitForIdle(ctx, agent)
 
     expect(adapter.requests[0]?.reasoningEffort).toBe(effort)
-  })
-
-  it('validates reasoning effort in declarative agent config', () => {
-    const effort = brandString<ReasoningEffortId>('high')
-    expect(AgentLoop.Config({
-      agents: [{ id: 'configured-agent', reasoningEffort: effort }],
-    }).agents[0]?.reasoningEffort).toBe(effort)
-    expect(() => AgentLoop.Config({
-      agents: [{ id: 'configured-agent', reasoningEffort: brandString<ReasoningEffortId>('') }],
-    })).toThrow()
   })
 
   it('rejects concurrent maintenance while one job owns the Agent', async () => {
@@ -1901,63 +1922,6 @@ describe('agent loop', () => {
     await driverDone(agent)
 
     expect(ctx.agents.get(brandString<SessionId>('scoped'))).toBeUndefined()
-  })
-
-  it('creates agents from config on startup', async () => {
-    const effort = brandString<ReasoningEffortId>('high')
-    const adapter = new MockAdapter([textResponse('from config')], {
-      efforts: [{ id: effort, name: 'High' }],
-      defaultEffort: effort,
-    })
-    const ctx = new Context()
-    onTestFinished(async () => { await ctx.fiber.dispose() })
-    await ctx.plugin(LlmRuntime)
-    await ctx.plugin(SessionStore)
-    await ctx.plugin(PersistedSessionDataService)
-    await ctx.plugin(SessionProjectionRegistry)
-    await ctx.plugin(SystemPrompt)
-    await ctx.plugin(ToolRuntime)
-    await ctx.plugin(NativeToolRegistry)
-    await ctx.plugin(AgentRegistry)
-    await ctx.plugin(AgentLoop, {
-      agents: [{ id: brandString<SessionId>('config-agent'), provider: 'mock', model: 'mock', reasoningEffort: effort }],
-    })
-    ctx.llm.registerAdapter(['mock'], adapter)
-
-    await vi.waitFor(() => { expect(ctx.agents.list()).toHaveLength(1) })
-    const agent = ctx.agents.list()[0]!
-    expect(agent).toBeDefined()
-    expect(agent.id).toBe(agent.session.id)
-    expect(agent.id).toMatch(/^config-agent-session-/)
-    expect(agent.options.model).toBe('mock')
-
-    // the agent is alive: send triggers a turn
-    send(agent, 'hi')
-    await waitForIdle(ctx, agent)
-    expect(adapter.requests).toHaveLength(1)
-    expect(adapter.requests[0]?.reasoningEffort).toBe(effort)
-    const header = agent.session.snapshotEvents().find(event => event.type === 'request/header')
-    expect(header?.type === 'request/header' && header.data.header.config.reasoningEffort).toBe(effort)
-  })
-
-  it('attaches config agent cwd to the fresh session header', async () => {
-    const ctx = new Context()
-    onTestFinished(async () => { await ctx.fiber.dispose() })
-    await ctx.plugin(LlmRuntime)
-    await ctx.plugin(SessionStore)
-    await ctx.plugin(PersistedSessionDataService)
-    await ctx.plugin(SessionProjectionRegistry)
-    await ctx.plugin(SystemPrompt)
-    await ctx.plugin(ToolRuntime)
-    await ctx.plugin(NativeToolRegistry)
-    await ctx.plugin(AgentRegistry)
-    await ctx.plugin(AgentLoop, {
-      agents: [{ id: brandString<SessionId>('config-agent'), provider: 'mock', model: 'mock', cwd: '/work/project' }],
-    })
-
-    await vi.waitFor(() => { expect(ctx.agents.list()).toHaveLength(1) })
-    const agent = ctx.agents.list()[0]!
-    expect(agent.session.header.cwd).toBe('/work/project')
   })
 
   it('replays a session log into an identical derived history', async () => {

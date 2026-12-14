@@ -49,7 +49,9 @@ const authorization = await ctx.deepseekAuth.authorize({
   destination: { path: '/v1/tools/search' },
 }, signal)
 if (authorization === undefined) throw new Error('no DeepSeek credential is configured')
-await fetch(authorization.endpoint, { method: 'POST', headers: authorization.headers, signal })
+await fetch(authorization.endpoint, {
+  method: 'POST', redirect: 'error', headers: authorization.headers, signal,
+})
 ```
 
 `accepts` 列出目标 API 接受的种类，不在其中的种类不会被尝试。某个 API 开始接受另一种凭据时，它的消费方把该种类加入 `accepts`，其余不变。`billing` 取 `api-key`、`account` 或 `auto`，`auto` 跟随会话的模型路由：
@@ -66,7 +68,7 @@ await fetch(authorization.endpoint, { method: 'POST', headers: authorization.hea
 
 `destination` 是拼接到所选种类部署 origin 之后的路径，或一个绝对 `url`。只有当绝对 URL 位于某种类部署的 origin 之下且不内嵌凭据时，该种类才为它服务，因此密钥不会被发往其他 origin。
 
-一次授权携带 `kind`、`endpoint` 和请求 `headers`。API 密钥以 `Authorization: Bearer` 发送，除非 `apiKeyHeaders` 指定 `x-api-key` 或两者；账号登录凭据放在账号服务选定的请求头里。`reject()` 只在账号登录时存在，用于在目标返回 HTTP 401 后作废该凭据。`revoked` 同样只在账号登录时存在，账号退出登录时中止：消费方结束它鉴权的请求，并把这次结束报告为自身的失败，而不是调用方的取消。
+授权结果包含 `kind`、`endpoint` 和可直接发送的 `headers`。API 密钥默认通过 `Authorization: Bearer` 发送；`apiKeyHeaders` 可指定使用 `x-api-key` 或同时使用两种请求头。对于使用 DSH 账号 token 的请求，鉴权服务原样返回账号服务提供的 `headers` 和可选的 `credentialHeaders`。计算凭据指纹时使用 `credentialHeaders ?? headers`，不计入客户端元数据。账号授权的请求收到 HTTP 401 后，调用 `reject()` 使凭据失效。退出登录触发 `revoked` 信号中止时，结束请求并报告请求失败，而不是调用方取消。
 
 `candidates(request)` 以相同顺序返回相同的种类，但不读取凭据。每个候选用 `configured()` 回答就绪检查，用 `resolve(signal)` 给出凭据，并给出 `endpoint`，API 密钥还给出供诊断使用的 `reference`。`routeKind(route)` 给出已挂载的模型路由插件在该路由 id 下登记的种类，其他路由一律为 `undefined`。
 
@@ -143,7 +145,6 @@ ctx.effect(() => ctx.deepseekAuth.connect('api-key', 'deepseek-official', () => 
 - [账号包映射](../README.zh.md)——账号服务与本服务。
 - [DeepSeek 账号子系统](../../../docs/subsystems/account.zh.md)——账号登录以及本服务释放的请求凭据。
 - [凭据引用 seam](../../credentials/credentials/README.zh.md)——密钥引用如何读取与检查。
-- [DeepSeek 请求鉴权](../../../.agents/notes/implemented/architecture/2026-11-10-deepseek-request-authentication.zh.md)——决策及被否决的替代方案。
 
 -----
 
@@ -172,7 +173,7 @@ ctx.effect(() => ctx.deepseekAuth.connect('api-key', 'deepseek-official', () => 
 <details>
 <summary>维护者的工作上下文——点击展开</summary>
 
-本开发备注是维护者的工作上下文：未决问题和尚未确定的方向。它明确不具权威性——已交付的行为、限制和已接受的理由见上文各节、包代码和链接的 Agent Note。
+本开发备注是维护者的工作上下文：未决问题和尚未确定的方向。它明确不具权威性——已交付的行为、限制和已接受的理由见上文各节和包代码。
 
 `/v1/tools/` 下的语音和文档 API 目前只接受 API 密钥。它们的消费方声明 `accepts: ['api-key']`，待服务端接受账号登录后再加入 `account`。
 

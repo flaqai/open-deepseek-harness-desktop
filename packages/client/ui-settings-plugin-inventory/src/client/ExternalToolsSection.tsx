@@ -407,6 +407,9 @@ export function ExternalToolsSection(props: ExternalToolsSectionProps): ReactNod
     )
   }
 
+  const hasBuiltInComputerUse = state.inventory.entries.some(entry =>
+    entry.entryId === 'ui-cua' && entry.moduleName === '@deepseek-ai/dsh-cua' && entry.enabled)
+
   return (
     <section className={css.section} aria-labelledby="external-tools-title">
       <header className={css.intro}>
@@ -432,6 +435,7 @@ export function ExternalToolsSection(props: ExternalToolsSectionProps): ReactNod
       <ul className={css.grid} data-testid="experimental-capability-grid">
         {EXPERIMENTAL_CAPABILITIES.map((capability) => {
           const entries = state.inventory.entries.filter(entry => capability.moduleNames.includes(entry.moduleName))
+          if (capability.id === 'computer-use' && hasBuiltInComputerUse && !entries.some(entry => entry.enabled)) return null
           const active = entries.some(entry => entry.enabled && entry.fiberPhase === 'active')
           const installed = entries.length > 0 || (capability.id === 'browser-use' && (state.managed.preinstalledBrowserBackends?.length ?? 0) > 0)
             || (capability.id === 'computer-use' && state.managed.preinstalledComputerNative === true)

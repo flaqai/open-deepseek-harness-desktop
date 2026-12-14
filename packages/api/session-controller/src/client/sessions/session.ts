@@ -673,9 +673,13 @@ export class Session implements SessionFace {
     this.notifier.markDirty()
   }
 
-  /** `api-session/removed` relay: flag the snapshot while retaining the resident instance. */
-  handleRemoved(): void {
-    this.removed = true
+  /**
+   * Set `SessionSnapshot.removed`; the resident instance is retained.
+   * @param removed - whether the Host Session list omits this Session.
+   */
+  handleRemoved(removed: boolean): void {
+    if (this.removed === removed) return
+    this.removed = removed
     this.notifier.markDirty()
   }
 
@@ -913,9 +917,6 @@ export class Session implements SessionFace {
     const entries = coalesceAssistantPresentation(this.assistantPresentation)
     this.assistantPresentation = []
     this.eventSource.appendMany(entries)
-    // Preserve the Session snapshot's historical stream invalidation signal,
-    // but emit it only after the frame batch entered the Conversation feed.
-    this.notifier.notifyNow()
   }
 
   /** Drop an obsolete partial batch when a replacement baseline takes over. */

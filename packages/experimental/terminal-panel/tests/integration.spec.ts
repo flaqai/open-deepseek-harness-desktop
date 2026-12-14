@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
-import { provideWorkingDirectoryFixture } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { MemorySessionDataService, provideWorkingDirectoryFixture } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { TerminalController } from '@deepseek-ai/dsh-api-terminal-controller'
 import SandboxPolicyService from '@deepseek-ai/dsh-sandbox-policy'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
@@ -23,6 +23,7 @@ describe.skipIf(process.platform === 'win32')('sidebar terminals in a real shell
     const ctx = new Context()
     try {
       provideWorkingDirectoryFixture(ctx, root)
+      await ctx.plugin(MemorySessionDataService)
       await ctx.plugin(SessionProjectionRegistry)
       await ctx.plugin(AgentRegistry)
       await ctx.plugin(TerminalSessionService)
@@ -44,6 +45,7 @@ describe.skipIf(process.platform === 'win32')('sidebar terminals in a real shell
       expect(controller.list(owner.id)).toEqual([expect.objectContaining({
         title: 'dev server', cwd: root, origin: 'agent', control: 'agent', sandboxMode: 'danger-full-access', state: 'running',
       })])
+      expect(ctx.terminals.list(owner)).toEqual([expect.objectContaining({ sessionId: opened.sessionId, name: 'dev server', control: 'agent' })])
       const send = (text: string) => ctx.terminals.startSend(owner, opened.sessionId, { text, submit: true }).done
       expect(await send('export KEEP=panel')).toMatchObject({ waitReason: 'stdin_read', sessionStatus: { kind: 'running' } })
       const printed = await send('printf "keep=%s\\n" "$KEEP"')

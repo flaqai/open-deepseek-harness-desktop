@@ -8,7 +8,6 @@ export const INSTALL_PATH_EXAMPLE = '/Users/name/my-plugin'
 /** Simplified Chinese dictionary and key source of truth. */
 export const zh = {
   panel: '插件',
-  settingsEntry: '插件管理',
   clientSyncing: '正在同步本页面的插件…',
   clientSyncFailed: '本页面的插件未能完成同步；服务端的启用状态保持不变。',
   clientSyncRetry: '重试本页面同步',
@@ -323,7 +322,6 @@ export type PluginManagerLocaleKey = keyof typeof zh
 /** English dictionary checked against the Chinese key set. */
 export const en = {
   panel: 'Plugins',
-  settingsEntry: 'Plugins',
   clientSyncing: 'Syncing plugins on this page…',
   clientSyncFailed: 'Some plugins could not sync on this page. Host enablement is unchanged.',
   clientSyncRetry: 'Retry this page',
@@ -644,7 +642,6 @@ export const ja = {
   'platformLinux': 'Linux',
   'platformWsl': 'WSL',
   'panel': 'プラグイン',
-  'settingsEntry': 'プラグイン管理',
   'clientSyncing': 'このページでプラグインを同期中…',
   'clientSyncFailed': '一部のプラグインをこのページで同期できませんでした。ホスト側の有効化状態は変更されていません。',
   'clientSyncRetry': 'このページを再試行',
@@ -956,7 +953,6 @@ export const es = {
   platformLinux: 'Linux',
   platformWsl: 'WSL',
   panel: 'Complementos',
-  settingsEntry: 'Complementos',
   clientSyncing: 'Sincronizando complementos en esta página…',
   clientSyncFailed: 'Algunos complementos no se pudieron sincronizar en esta página. La habilitación del host no ha cambiado.',
   clientSyncRetry: 'Reintentar esta página',
@@ -1268,7 +1264,6 @@ export const fr = {
   platformLinux: 'Linux',
   platformWsl: 'WSL',
   panel: 'Plugins',
-  settingsEntry: 'Plugins',
   clientSyncing: 'Synchronisation des plugins sur cette page…',
   clientSyncFailed: "Certains plugins n'ont pas pu se synchroniser sur cette page. L'activation de l'hôte est inchangée.",
   clientSyncRetry: 'Réessayez cette page',
@@ -1580,7 +1575,6 @@ export const de = {
   platformLinux: 'Linux',
   platformWsl: 'WSL',
   panel: 'Plugins',
-  settingsEntry: 'Plugins',
   clientSyncing: 'Plugins auf dieser Seite werden synchronisiert…',
   clientSyncFailed: 'Einige Plugins konnten auf dieser Seite nicht synchronisiert werden. Die Host-Aktivierung bleibt unverändert.',
   clientSyncRetry: 'Versuchen Sie es erneut mit dieser Seite',
@@ -1892,7 +1886,6 @@ export const ru = {
   platformLinux: 'Linux',
   platformWsl: 'WSL',
   panel: 'Плагины',
-  settingsEntry: 'Плагины',
   clientSyncing: 'Синхронизация плагинов на этой странице…',
   clientSyncFailed: 'Некоторые плагины не смогли синхронизироваться на этой странице. Включение хоста не изменилось.',
   clientSyncRetry: 'Повторить эту страницу',
@@ -2204,7 +2197,6 @@ export const pt = {
   platformLinux: 'Linux',
   platformWsl: 'WSL',
   panel: 'Plug-ins',
-  settingsEntry: 'Plug-ins',
   clientSyncing: 'Sincronizando plug-ins nesta página…',
   clientSyncFailed: 'Alguns plug-ins não puderam ser sincronizados nesta página. A ativação do host permanece inalterada.',
   clientSyncRetry: 'Tente esta página novamente',
