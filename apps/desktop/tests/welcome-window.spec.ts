@@ -11,6 +11,7 @@ vi.mock('electron', () => ({
   BrowserWindow: class {
     webContents = {
       mainFrame: {},
+      insertCSS: async () => '',
       setWindowOpenHandler: () => undefined,
       on: () => undefined,
     }
@@ -24,12 +25,14 @@ vi.mock('electron', () => ({
     maximize() { load.maximized = true }
     destroy() { load.destroyed = true }
   },
+  nativeTheme: { shouldUseDarkColors: false, on: () => undefined, removeListener: () => undefined },
   ipcMain: {
     handle: (channel: string, handler: (...args: unknown[]) => unknown) => { handlers.set(channel, handler) },
     removeHandler: (channel: string) => { handlers.delete(channel) },
   },
 }))
 
+import { desktopThemeBackground } from '../src/desktop-theme.ts'
 import { resolveDesktopLocale } from '../src/locale.ts'
 import { openWelcomeWindow, welcomeWindowOptions } from '../src/welcome-window.ts'
 import { WELCOME_IPC } from '../src/welcome-api.ts'
@@ -60,8 +63,22 @@ describe('native desktop welcome file', () => {
   })
 
   it('uses the workspace window bounds instead of the upstream fixed-size dialog', () => {
-    const options = welcomeWindowOptions('darwin', resolveDesktopLocale('en'), { x: 80, y: 40, width: 1100, height: 760 })
+    const options = welcomeWindowOptions('darwin', resolveDesktopLocale('en'), { x: 80, y: 40, width: 1100, height: 760 }, false)
     expect(options).toMatchObject({ x: 80, y: 40, width: 1100, height: 760, minWidth: 960, minHeight: 640, resizable: true })
+  })
+
+  it.each(['darwin', 'win32', 'linux'] as const)('uses the opaque workspace palette on %s', (platform) => {
+    const locale = resolveDesktopLocale('en')
+    const bounds = { x: 0, y: 0, width: 1440, height: 920 }
+    for (const dark of [false, true]) {
+      const options = welcomeWindowOptions(platform, locale, bounds, dark)
+      expect(options.backgroundColor).toBe(desktopThemeBackground('system', dark))
+      expect(options.vibrancy).toBeUndefined()
+      expect(options.backgroundMaterial).toBeUndefined()
+      if (platform === 'win32') {
+        expect(options.titleBarOverlay).toMatchObject({ symbolColor: dark ? '#F9FAFB' : '#0F1115' })
+      }
+    }
   })
 
   it('loads the packaged renderer beside lib even when Electron appPath is lib', async () => {

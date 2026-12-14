@@ -1,18 +1,29 @@
 /** Native welcome window and its presentation-only renderer. */
 
 import { fileURLToPath } from 'node:url'
-import { BrowserWindow, ipcMain, type BrowserWindowConstructorOptions, type IpcMainInvokeEvent, type Rectangle } from 'electron'
+import { BrowserWindow, ipcMain, nativeTheme, type BrowserWindowConstructorOptions, type IpcMainInvokeEvent, type Rectangle } from 'electron'
+import { desktopThemeBackground } from './desktop-theme.ts'
 import type { DesktopLocale } from './locale.ts'
 import { WELCOME_IPC, type WelcomeOperations } from './welcome-api.ts'
 
+function welcomeTitlebarOverlay(dark: boolean) {
+  return { color: '#00000000', symbolColor: dark ? '#F9FAFB' : '#0F1115', height: 42 }
+}
+
 /**
- * Resolve the welcome window's native material and workspace-matched bounds.
+ * Resolve the welcome window's opaque theme background and workspace-matched bounds.
  * @param platform - operating system hosting Electron.
  * @param locale - shell-owned localized copy.
  * @param bounds - current workspace window bounds in display coordinates.
+ * @param dark - effective appearance after applying the desktop theme preference.
  * @returns sandboxed window options with a locale-only preload.
  */
-export function welcomeWindowOptions(platform: NodeJS.Platform, locale: DesktopLocale, bounds: Rectangle): BrowserWindowConstructorOptions {
+export function welcomeWindowOptions(
+  platform: NodeJS.Platform,
+  locale: DesktopLocale,
+  bounds: Rectangle,
+  dark: boolean,
+): BrowserWindowConstructorOptions {
   return {
     x: bounds.x,
     y: bounds.y,
@@ -25,17 +36,14 @@ export function welcomeWindowOptions(platform: NodeJS.Platform, locale: DesktopL
     fullscreenable: false,
     show: false,
     title: locale.messages.welcomeTitle,
-    backgroundColor: platform === 'darwin' || platform === 'win32' ? '#00000000' : '#FFFFFF',
+    backgroundColor: desktopThemeBackground('system', dark),
     ...(platform === 'darwin' ? {
       titleBarStyle: 'hidden',
       trafficLightPosition: { x: 21, y: 21 },
-      vibrancy: 'menu',
-      visualEffectState: 'active',
     } as const : {}),
     ...(platform === 'win32' ? {
       titleBarStyle: 'hidden',
-      titleBarOverlay: { color: '#00000000', symbolColor: '#0F1115', height: 42 },
-      backgroundMaterial: 'acrylic',
+      titleBarOverlay: welcomeTitlebarOverlay(dark),
     } as const : {}),
     webPreferences: {
       preload: fileURLToPath(new URL('./preload-welcome.cjs', import.meta.url)),
@@ -67,7 +75,14 @@ export async function openWelcomeWindow(
   recordPresentation: () => Promise<void>,
   maximized = false,
 ): Promise<BrowserWindow> {
-  const window = new BrowserWindow(welcomeWindowOptions(process.platform, locale, bounds))
+  const window = new BrowserWindow(welcomeWindowOptions(process.platform, locale, bounds, nativeTheme.shouldUseDarkColors))
+  const updateAppearance = (): void => {
+    const dark = nativeTheme.shouldUseDarkColors
+    window.setBackgroundColor(desktopThemeBackground('system', dark))
+    if (process.platform === 'win32') window.setTitleBarOverlay(welcomeTitlebarOverlay(dark))
+  }
+  nativeTheme.on('updated', updateAppearance)
+  window.once('closed', () => { nativeTheme.removeListener('updated', updateAppearance) })
   disposeActiveHandlers?.()
   let active = true
   const disposeHandlers = (): void => {
@@ -127,6 +142,9 @@ export async function openWelcomeWindow(
   window.webContents.on('will-navigate', (event) => { event.preventDefault() })
   try {
     await window.loadFile(fileURLToPath(new URL('../renderer/welcome.html', import.meta.url)))
+    const light = desktopThemeBackground('light', false)
+    const dark = desktopThemeBackground('dark', false)
+    await window.webContents.insertCSS(`html { background-color: light-dark(${light}, ${dark}); }`)
     await recordPresentation()
   } catch (error) {
     disposeHandlers()
