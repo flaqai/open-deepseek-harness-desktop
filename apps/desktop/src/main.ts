@@ -259,11 +259,10 @@ const VERSION_IDENTITY = desktopVersionIdentity(
   app.isPackaged,
   app.getVersion(),
 )
-const DESKTOP_APPLICATION_DATA_ROOT = resolveDesktopApplicationDataRoot(
-  app.getPath('appData'),
-  app.isPackaged,
-  process.env,
-)
+const STARTUP_PLUGIN_UPDATE_PREVIEW = !app.isPackaged && process.argv.includes('--preview-startup-plugin-updates')
+const DESKTOP_APPLICATION_DATA_ROOT = STARTUP_PLUGIN_UPDATE_PREVIEW
+  ? await mkdtemp(join(tmpdir(), 'odsh-startup-plugin-update-preview-'))
+  : resolveDesktopApplicationDataRoot(app.getPath('appData'), app.isPackaged, process.env)
 const DESKTOP_DATA_HOME = resolveDesktopDataHomeLayout(
   DESKTOP_APPLICATION_DATA_ROOT,
   homedir(),
@@ -1644,16 +1643,81 @@ async function promptForStartupPluginUpdate(prompt: StartupPluginUpdatePrompt): 
 }
 
 async function selectStartupPluginUpdates(
-  offers: readonly StartupPluginUpdateOffer[], unverified: number,
+  offers: readonly StartupPluginUpdateOffer[], unverified: number, title?: string,
 ): Promise<readonly string[]> {
   const copy = startupOnlinePluginUpdateCopy(menuLocale)
   publishStartupProgress({ stage: 'checking-profile', progress: 30, detail: 'online-plugin-selection' })
   const answer = await promptForStartupPluginUpdate({
-    title: copy.title, message: copy.install, offers,
+    title: title ?? copy.title, message: copy.install, offers,
     ...(unverified > 0 ? { warning: copy.checkFailed } : {}),
     accept: copy.installAction, dismiss: copy.continueAction,
   })
   return answer.packages
+}
+
+async function previewStartupPluginUpdates(): Promise<void> {
+  await app.whenReady()
+  menuLocale = resolveDesktopLocale(app.getLocale())
+  const copy = startupOnlinePluginUpdateCopy(menuLocale)
+  const chinese = menuLocale === 'zh'
+  const previewTitle = chinese ? '插件更新 · 开发预览' : 'Plugin updates · Development preview'
+  registerStartupPluginUpdateIPC()
+  const window = createWindow()
+  window.setTitle(previewTitle)
+  window.once('closed', () => { app.quit() })
+  for (const [channel, action] of [
+    ['dsh:window:close', () => window.close()],
+    ['dsh:window:minimize', () => window.minimize()],
+    ['dsh:window:toggle-maximize', () => window.isMaximized() ? window.unmaximize() : window.maximize()],
+  ] as const) {
+    ipcMain.on(channel, (event) => {
+      if (isDesktopRenderer(event.sender, mainSurface?.titlebarRenderer)) action()
+    })
+  }
+  ipcMain.handle('dsh:desktop:log:open', (event) => {
+    assertMainRenderer(event.sender)
+    return shell.openPath(DESKTOP_DATA_HOME.logs)
+  })
+  const offers: readonly StartupPluginUpdateOffer[] = [
+    { packageName: 'dshmarket', installedVersion: '1.73.10', version: '1.88.2' },
+    { packageName: 'dsh-context', installedVersion: '0.81.0', version: '0.82.0' },
+    { packageName: 'dsh-pocket', installedVersion: '2.10.6', version: '2.12.0' },
+  ]
+  for (;;) {
+    publishStartupProgress({ stage: 'checking-profile', progress: 28, detail: 'profile-read-only-check' })
+    const check = await promptForStartupPluginUpdate({
+      title: previewTitle, message: copy.check,
+      detail: chinese ? '使用模拟数据，仅预览界面。' : 'This preview uses simulated plugin updates.',
+      accept: copy.checkAction, dismiss: copy.continueAction,
+    })
+    if (window.isDestroyed()) return
+    let selected: readonly string[] = []
+    if (check.accepted) {
+      publishStartupProgress({ stage: 'checking-profile', progress: 29, detail: 'online-plugin-check' })
+      await new Promise(resolve => setTimeout(resolve, 500))
+      if (window.isDestroyed()) return
+      selected = await selectStartupPluginUpdates(offers, 0, previewTitle)
+    }
+    if (window.isDestroyed()) return
+    if (selected.length > 0) {
+      publishStartupProgress({ stage: 'checking-profile', progress: 32, detail: 'online-plugin-download' })
+      await new Promise(resolve => setTimeout(resolve, 900))
+      if (window.isDestroyed()) return
+    }
+    publishStartupProgress({ stage: 'ready', progress: 100 })
+    const result = await promptForStartupPluginUpdate({
+      title: previewTitle,
+      message: selected.length === 0
+        ? (chinese ? '已跳过更新' : 'Updates skipped')
+        : (chinese ? '已模拟更新选中的插件' : 'Simulated updates for selected plugins'),
+      detail: offers.filter(offer => selected.includes(offer.packageName))
+        .map(offer => `${offer.packageName}  ${offer.installedVersion} → ${offer.version}`).join('\n'),
+      accept: chinese ? '再试一次' : 'Replay',
+      dismiss: chinese ? '关闭预览' : 'Close preview',
+    })
+    if (window.isDestroyed()) return
+    if (!result.accepted) { window.close(); return }
+  }
 }
 
 async function startApplication(): Promise<void> {
@@ -4771,7 +4835,7 @@ if (!app.requestSingleInstanceLock()) {
   })
   app.on('before-quit', (event) => {
     pendingStartupPluginUpdates?.finish(dismissedStartupPluginUpdate)
-    if (quitReleased) return
+    if (quitReleased || STARTUP_PLUGIN_UPDATE_PREVIEW) return
     event.preventDefault()
     void lifecycle?.requestQuit(sessionEnding ? { skipConfirmation: true } : undefined)
   })
@@ -4782,7 +4846,7 @@ if (!app.requestSingleInstanceLock()) {
     desktopLogSession.close('application-quit')
   })
   if (process.platform !== 'win32') powerMonitor.on('shutdown', () => { sessionEnding = true })
-  void startApplication().catch((error: unknown) => {
+  void (STARTUP_PLUGIN_UPDATE_PREVIEW ? previewStartupPluginUpdates() : startApplication()).catch((error: unknown) => {
     if (!(error instanceof DesktopDataHomeSelectionCancelledError)) console.error(error)
     if (lifecycle === undefined) {
       quitReleased = true

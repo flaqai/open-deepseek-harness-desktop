@@ -222,6 +222,7 @@
     "start:web": "node --heapsnapshot-near-heap-limit=1 --report-on-fatalerror --import tsx/esm apps/cli/src/bin.ts web",
     "dev:web": "tsx scripts/dev-web.ts --poll",
     "dev:desktop": "pnpm run build:community-desktop && pnpm --dir apps/desktop run dev",
+    "preview:startup-plugin-updates": "pnpm run build:desktop && pnpm --dir apps/desktop run start --preview-startup-plugin-updates",
     "refresh:desktop:bundled-plugins": "tsx apps/desktop/scripts/refresh-bundled-plugins.ts",
     "verify:desktop:bundled-plugin-snapshot": "tsx apps/desktop/scripts/refresh-bundled-plugins.ts --verify-only",
     "verify:desktop:external-tools": "tsx apps/desktop/scripts/verify-external-tool-compatibility.ts",
