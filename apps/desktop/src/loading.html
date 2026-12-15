@@ -76,6 +76,19 @@
       button.primary { background: var(--accent); border: 1px solid var(--accent); color: #fff; font-weight: 600; }
       button.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
       button:disabled { cursor: wait; opacity: .58; }
+      .startup-plugin-updates { width: min(480px, calc(100vw - 36px)); max-height: calc(100vh - 56px); margin: auto; background: var(--surface); color: var(--text); padding: 24px; border: 1px solid var(--border); border-radius: 16px; overflow: auto; box-shadow: 0 16px 60px #0003; }
+      .startup-plugin-updates::backdrop { background: #161c274d; }
+      .startup-plugin-updates .panel-title { margin: 0 0 8px; font-size: 18px; }
+      .startup-plugin-updates .panel-description { margin: 0; }
+      .startup-plugin-updates .actions { justify-content: flex-end; margin-top: 20px; }
+      .startup-plugin-update-detail { font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); margin: 12px 0 0; }
+      .startup-plugin-updates :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      .startup-plugin-updates input { accent-color: var(--accent); }
+      @media (prefers-color-scheme: dark) { .startup-plugin-updates::backdrop { background: #0009; } }
+      .startup-plugin-update-list { display: grid; gap: 5px; margin: 12px 0; max-height: min(34vh, 320px); overflow: auto; padding: 2px; }
+      .startup-plugin-update-row { align-items: start; border-radius: 8px; display: grid; gap: 10px; grid-template-columns: auto minmax(0, 1fr); padding: 7px; }
+      .startup-plugin-update-row:hover, .startup-plugin-update-row:focus-within { background: var(--surface-muted); }
+      .startup-plugin-update-name { display: block; overflow-wrap: anywhere; }
       .status { color: #a7272d; font-size: 13px; line-height: 1.55; margin: 12px 0 0; }
       .safe-note { color: var(--muted); flex: none; font-size: 12px; margin-top: 20px; }
       .footer { align-items: center; border-top: 1px solid var(--border); display: flex; flex: none; gap: 14px; justify-content: flex-end; margin-top: 18px; padding-top: 18px; }
@@ -98,6 +111,14 @@
         <div id="failure-details" class="failure-details" hidden><strong id="failure-title"></strong><p id="failure-message" class="failure-message"></p><p id="failure-context" class="log-path"></p><p id="log-path" class="log-path"></p></div>
         <div id="module-fallback-lock-recovery" class="lock-recovery" hidden><strong id="module-fallback-lock-title"></strong><p id="module-fallback-lock-detail" role="status"></p><button id="clear-module-fallback-lock" class="action" type="button" disabled></button></div>
       </section>
+      <dialog id="startup-plugin-updates" class="startup-plugin-updates" aria-labelledby="startup-plugin-update-title" aria-describedby="startup-plugin-update-description">
+        <h2 id="startup-plugin-update-title" class="panel-title"></h2>
+        <p id="startup-plugin-update-description" class="panel-description"></p>
+        <p id="startup-plugin-update-detail" class="startup-plugin-update-detail" hidden></p>
+        <div id="startup-plugin-update-list" class="startup-plugin-update-list"></div>
+        <p id="startup-plugin-update-status" class="status" role="status" hidden></p>
+        <div class="actions"><button id="skip-startup-plugin-updates" type="button" class="secondary"></button><button id="apply-startup-plugin-updates" type="button" class="primary"></button></div>
+      </dialog>
       <section id="slow" class="slow" aria-live="polite" hidden><p id="slow-message"></p><div class="actions"><button id="open-slow-log" class="action" type="button">Open Harness log</button></div></section>
       <section id="recovery-workspace" class="recovery-workspace" hidden>
         <div id="recovery-home">

@@ -2,6 +2,7 @@ import { summarizeFailure } from './failure-summary.ts'
 /** Interactive startup and recovery workspace installed by the Desktop preload. */
 
 import type { IpcRenderer } from 'electron'
+import type { StartupPluginUpdatePrompt } from './startup-online-plugin-updates.ts'
 import type {
   DesktopDataHomeSelectionResult,
   DesktopDataHomeStatus,
@@ -256,6 +257,96 @@ function element<T extends Element>(selector: string, narrow?: (value: Element) 
   return result as T
 }
 
+interface StartupPluginSelection {
+  readonly id: string
+  readonly prompt: StartupPluginUpdatePrompt
+  readonly responseFailed: string
+}
+
+function installStartupPluginSelection(ipcRenderer: IpcRenderer): void {
+  const panel = element<HTMLDialogElement>('#startup-plugin-updates')
+  const list = element<HTMLElement>('#startup-plugin-update-list')
+  const detail = element<HTMLElement>('#startup-plugin-update-detail')
+  const status = element<HTMLElement>('#startup-plugin-update-status')
+  const skip = element<HTMLButtonElement>('#skip-startup-plugin-updates')
+  const apply = element<HTMLButtonElement>('#apply-startup-plugin-updates')
+  let activeId: string | undefined
+  let refreshId = 0
+  const refresh = (): void => {
+    const request = ++refreshId
+    void (ipcRenderer.invoke('dsh:desktop:startup-plugin-updates:get') as Promise<StartupPluginSelection | undefined>)
+      .then((state) => {
+        if (request !== refreshId || state === undefined || state.id === activeId) return
+        activeId = state.id
+        const { prompt } = state
+        const offers = prompt.offers ?? []
+        element<HTMLElement>('#startup-plugin-update-title').textContent = prompt.title
+        element<HTMLElement>('#startup-plugin-update-description').textContent = prompt.message
+        detail.textContent = prompt.detail ?? ''
+        detail.hidden = !prompt.detail
+        status.textContent = prompt.warning ?? ''
+        status.hidden = !prompt.warning
+        skip.textContent = prompt.dismiss ?? ''
+        skip.hidden = prompt.dismiss === undefined
+        skip.disabled = false
+        apply.textContent = prompt.accept
+        apply.disabled = false
+        list.hidden = offers.length === 0
+        const choices = new Map<string, HTMLInputElement>()
+        const selected = (): string[] => [...choices].filter(([, input]) => input.checked).map(([name]) => name)
+        const noSelection = (): boolean => offers.length > 0 && selected().length === 0
+        list.replaceChildren(...offers.map((offer) => {
+          const row = document.createElement('label')
+          row.className = 'startup-plugin-update-row'
+          const input = document.createElement('input')
+          input.type = 'checkbox'
+          input.checked = true
+          choices.set(offer.packageName, input)
+          const label = document.createElement('span')
+          const name = document.createElement('strong')
+          name.className = 'startup-plugin-update-name'
+          name.textContent = offer.packageName
+          const versions = document.createElement('span')
+          versions.className = 'plugin-version'
+          versions.textContent = `${offer.installedVersion} → ${offer.version}`
+          label.append(name, versions)
+          row.append(input, label)
+          input.onchange = () => { if (!skip.disabled) apply.disabled = noSelection() }
+          return row
+        }))
+        const submit = (accepted: boolean): void => {
+          if (skip.disabled || activeId !== state.id) return
+          skip.disabled = true
+          apply.disabled = true
+          void ipcRenderer.invoke('dsh:desktop:startup-plugin-updates:select', state.id, accepted, accepted ? selected() : [])
+            .then(() => {
+              if (activeId === state.id) panel.close()
+            }, () => {
+              if (activeId !== state.id) return
+              skip.disabled = false
+              apply.disabled = noSelection()
+              status.textContent = state.responseFailed
+              status.hidden = false
+            })
+        }
+        skip.onclick = () => { submit(false) }
+        apply.onclick = () => { submit(true) }
+        panel.oncancel = (event) => {
+          event.preventDefault()
+          submit(prompt.dismiss === undefined)
+        }
+        if (!panel.open) panel.showModal()
+        if (skip.hidden) apply.focus()
+        else skip.focus()
+      }, () => {})
+  }
+  ipcRenderer.on('dsh:startup-plugin-updates', refresh)
+  window.addEventListener('unload', () => {
+    ipcRenderer.removeListener('dsh:startup-plugin-updates', refresh)
+  }, { once: true })
+  refresh()
+}
+
 /** Install startup progress and the four peer recovery tools on loading.html. */
 export function installLoadingPage(ipcRenderer: IpcRenderer): void {
   if (!location.pathname.endsWith('/loading.html')) return
@@ -330,6 +421,7 @@ export function installLoadingPage(ipcRenderer: IpcRenderer): void {
   openSlowLog.addEventListener('click', openLog)
 
   if (!failed) {
+    if (!shutdown) installStartupPluginSelection(ipcRenderer)
     title.textContent = shutdown ? copy.shutdownTitle : copy.startupTitle
     description.textContent = shutdown ? copy.shutdownDescription : copy.startupDescription
     let slowTicker: ReturnType<typeof setInterval> | undefined
@@ -871,7 +963,7 @@ const chineseCopy: RecoveryCopy = {
   slow: '启动时间较长，你可以打开 Harness 日志查看当前进度。',
   slowDetail: (task, elapsed, remaining) => remaining === undefined ? `${task} 已运行 ${elapsed} 秒。应用会自动降级或显示可恢复错误，不会无限等待。` : `${task} 已运行 ${elapsed} 秒，最迟约 ${remaining} 秒后自动降级。`,
   stages: { 'preparing-desktop': '正在准备桌面环境', 'preparing-runtime': '准备应用组件', 'checking-profile': '检查配置', 'verifying-plugin': '正在校验插件', 'extracting-plugin': '正在解压插件', 'configuring-plugin': '准备预设插件', 'starting-harness': '启动客户端', 'restarting-harness': '正在重新启动 Harness', 'waiting-background-tasks': '正在等待或取消后台修改任务', 'stopping-harness': '正在请求 Harness 和插件正常停止', 'reclaiming-processes': '正在回收受管进程树', 'checking-shutdown': '正在确认配置目录已解除占用', ready: '启动完成' },
-  operations: { 'runtime-archive-verification': '正在校验本地运行组件', 'runtime-archive-extraction': '正在解压本地运行组件', 'prebuilt-profile-verification': '正在校验首次启动配置', 'prebuilt-profile-extraction': '正在解压首次启动配置', 'profile-read-only-check': '正在只读检查插件兼容性', 'profile-lock-wait': 'Profile 正被其他操作占用，等待其完成', 'profile-lock-diagnostics': 'Profile 正被其他操作占用，正在打开诊断模式', 'profile-diagnostics-ready': '诊断工具已就绪，正常 Profile 仍保持暂停', 'profile-check-timeout': '兼容性检查已超时，已跳过异常步骤并继续启动', 'profile-repair': '正在修复 Profile', 'profile-initialize': '正在初始化全新 Profile', 'profile-initialize-failed': '全新 Profile 初始化失败', 'process-recovery-blocked': '后台进程恢复未完成，已打开诊断模式' },
+  operations: { 'runtime-archive-verification': '正在校验本地运行组件', 'runtime-archive-extraction': '正在解压本地运行组件', 'prebuilt-profile-verification': '正在校验首次启动配置', 'prebuilt-profile-extraction': '正在解压首次启动配置', 'profile-read-only-check': '正在只读检查插件兼容性', 'profile-lock-wait': 'Profile 正被其他操作占用，等待其完成', 'profile-lock-diagnostics': 'Profile 正被其他操作占用，正在打开诊断模式', 'profile-diagnostics-ready': '诊断工具已就绪，正常 Profile 仍保持暂停', 'profile-check-timeout': '兼容性检查已超时，已跳过异常步骤并继续启动', 'online-plugin-check': '正在联网检查插件更新', 'online-plugin-selection': '请选择要更新的插件', 'online-plugin-download': '正在下载选中的插件更新', 'profile-repair': '正在修复 Profile', 'profile-initialize': '正在初始化全新 Profile', 'profile-initialize-failed': '全新 Profile 初始化失败', 'process-recovery-blocked': '后台进程恢复未完成，已打开诊断模式' },
   pluginLoading: '正在读取已安装插件…', pluginLoadFailed: '无法读取插件清单',
   pluginSource: source => ({ registry: '在线安装', bundled: '桌面预装', local: '本地来源', other: '其他来源' })[source],
   pluginPaused: '因插件环境暂停而未启动', pluginUnverified: '尚未验证启动', pluginInstalled: '已检测到安装文件', pluginMissing: '未检测到安装文件', pluginRecorded: '历史诊断记录',
@@ -919,7 +1011,7 @@ const englishCopy: RecoveryCopy = {
   slow: 'Startup is taking longer than expected. Open the Harness log to inspect its progress.',
   slowDetail: (task, elapsed, remaining) => remaining === undefined ? `${task} has run for ${elapsed}s. The app will degrade or show a recoverable error instead of waiting forever.` : `${task} has run for ${elapsed}s and will degrade in about ${remaining}s at the latest.`,
   stages: { 'preparing-desktop': 'Preparing desktop environment', 'preparing-runtime': 'Preparing application components', 'checking-profile': 'Checking configuration', 'verifying-plugin': 'Verifying plugin', 'extracting-plugin': 'Extracting plugin', 'configuring-plugin': 'Preparing preset plugins', 'starting-harness': 'Starting the client', 'restarting-harness': 'Restarting Harness', 'waiting-background-tasks': 'Waiting for or cancelling background mutations', 'stopping-harness': 'Requesting Harness and plugins to stop cleanly', 'reclaiming-processes': 'Reclaiming managed process trees', 'checking-shutdown': 'Confirming the Profile is no longer in use', ready: 'Startup complete' },
-  operations: { 'runtime-archive-verification': 'Verifying local runtime components', 'runtime-archive-extraction': 'Extracting local runtime components', 'prebuilt-profile-verification': 'Verifying the first-start Profile', 'prebuilt-profile-extraction': 'Extracting the first-start Profile', 'profile-read-only-check': 'Checking configuration without changes', 'profile-lock-wait': 'Waiting for the operation that owns the Profile', 'profile-lock-diagnostics': 'Another operation owns the Profile; opening Diagnostics', 'profile-diagnostics-ready': 'Diagnostic tools are ready; the normal Profile remains paused', 'profile-check-timeout': 'Compatibility check timed out; skipped the step and continued startup', 'profile-repair': 'Repairing the Profile', 'profile-initialize': 'Initializing a new Profile', 'profile-initialize-failed': 'New Profile initialization failed', 'process-recovery-blocked': 'Background process recovery did not complete; Diagnostics is open' },
+  operations: { 'runtime-archive-verification': 'Verifying local runtime components', 'runtime-archive-extraction': 'Extracting local runtime components', 'prebuilt-profile-verification': 'Verifying the first-start Profile', 'prebuilt-profile-extraction': 'Extracting the first-start Profile', 'profile-read-only-check': 'Checking configuration without changes', 'profile-lock-wait': 'Waiting for the operation that owns the Profile', 'profile-lock-diagnostics': 'Another operation owns the Profile; opening Diagnostics', 'profile-diagnostics-ready': 'Diagnostic tools are ready; the normal Profile remains paused', 'profile-check-timeout': 'Compatibility check timed out; skipped the step and continued startup', 'online-plugin-check': 'Checking for plugin updates online', 'online-plugin-selection': 'Select plugins to update', 'online-plugin-download': 'Downloading selected plugin updates', 'profile-repair': 'Repairing the Profile', 'profile-initialize': 'Initializing a new Profile', 'profile-initialize-failed': 'New Profile initialization failed', 'process-recovery-blocked': 'Background process recovery did not complete; Diagnostics is open' },
   pluginLoading: 'Loading installed plugins…', pluginLoadFailed: 'Could not load the plugin list',
   pluginSource: source => ({ registry: 'Online install', bundled: 'Desktop preset', local: 'Local source', other: 'Other source' })[source],
   pluginPaused: 'Not started: Profile paused', pluginUnverified: 'Startup not verified', pluginInstalled: 'Installation files detected', pluginMissing: 'Installation files not detected', pluginRecorded: 'Previous diagnostic record',

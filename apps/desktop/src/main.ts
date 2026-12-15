@@ -1,3 +1,5 @@
+import { recordPluginUpdateReminder, rememberPreviousDesktopVersion } from './plugin-update-reminder.ts'
+import { compatibleOnlineUpdate, readStartupOnlinePlugins, startupOnlinePluginUpdateCopy, type StartupPluginUpdateOffer, type StartupPluginUpdatePrompt } from './startup-online-plugin-updates.ts'
 import { SpellcheckPreference } from './spellcheck-preference.ts'
 import { installSpellingContextMenu } from './spellcheck-context-menu.ts'
 import { setupLocalSpellcheckDictionaries } from './local-spellcheck-dictionaries.ts'
@@ -360,6 +362,16 @@ let bootableSnapshotTimer: NodeJS.Timeout | undefined
 const startupWarnings: string[] = []
 let trayUnavailable = false
 let trayWarningOpen = false
+interface StartupPluginUpdateAnswer {
+  readonly accepted: boolean
+  readonly packages: readonly string[]
+}
+const dismissedStartupPluginUpdate: StartupPluginUpdateAnswer = { accepted: false, packages: [] }
+let pendingStartupPluginUpdates: {
+  readonly id: string
+  readonly prompt: StartupPluginUpdatePrompt
+  finish(answer: StartupPluginUpdateAnswer): void
+} | undefined
 const pendingMenuCommands = new Map<string, { resolve(): void; reject(error: Error): void; timer: NodeJS.Timeout }>()
 let permissionPromptQueue: Promise<void> = Promise.resolve()
 const pendingPermissionPrompts = new Map<string, Promise<boolean>>()
@@ -1574,6 +1586,76 @@ function createWindow(): BrowserWindow {
   return window
 }
 
+function registerStartupPluginUpdateIPC(): void {
+  const assertStartupSelectionOwner = (event: IpcMainInvokeEvent): void => {
+    assertFileActionOwner(event)
+    const url = new URL(event.senderFrame?.url ?? 'about:blank')
+    if (url.protocol !== 'file:' || fileURLToPath(url) !== LOADING_PAGE || url.searchParams.get('state') !== 'starting') {
+      throw new Error('desktop: plugin selection requires the local startup page')
+    }
+  }
+  ipcMain.handle('dsh:desktop:startup-plugin-updates:get', (event) => {
+    assertStartupSelectionOwner(event)
+    const selection = pendingStartupPluginUpdates
+    if (selection === undefined) return undefined
+    const { id, prompt } = selection
+    return { id, prompt, responseFailed: startupOnlinePluginUpdateCopy(menuLocale).responseFailed }
+  })
+  ipcMain.handle('dsh:desktop:startup-plugin-updates:select', (event, id: unknown, accepted: unknown, names: unknown) => {
+    assertStartupSelectionOwner(event)
+    const selection = pendingStartupPluginUpdates
+    if (selection === undefined || selection.id !== id || typeof accepted !== 'boolean' || !Array.isArray(names)) {
+      throw new Error('desktop: startup plugin offer expired')
+    }
+    const offers = selection.prompt.offers ?? []
+    const known = new Set(offers.map(offer => offer.packageName))
+    if (names.length > known.size || new Set(names).size !== names.length
+      || !names.every((name: unknown) => typeof name === 'string' && known.has(name))
+      || (!accepted && names.length !== 0) || (accepted && offers.length > 0 && names.length === 0)) {
+      throw new Error('desktop: invalid startup plugin selection')
+    }
+    selection.finish({ accepted, packages: names as string[] })
+  })
+  ipcMain.handle('dsh:desktop:startup-progress:get', (event): DesktopStartupProgress => {
+    assertMainRenderer(event.sender)
+    return startupProgress
+  })
+}
+
+async function promptForStartupPluginUpdate(prompt: StartupPluginUpdatePrompt): Promise<StartupPluginUpdateAnswer> {
+  const surface = mainSurface
+  if (surface === undefined || surface.renderer.isDestroyed() || lifecycle?.isQuitting === true) return dismissedStartupPluginUpdate
+  const renderer = surface.renderer
+  return new Promise((resolve) => {
+    const skip = (): void => { pendingStartupPluginUpdates?.finish(dismissedStartupPluginUpdate) }
+    pendingStartupPluginUpdates = {
+      id: randomUUID(), prompt,
+      finish: (answer) => {
+        pendingStartupPluginUpdates = undefined
+        renderer.removeListener('destroyed', skip)
+        renderer.removeListener('render-process-gone', skip)
+        resolve(answer)
+      },
+    }
+    renderer.once('destroyed', skip)
+    renderer.once('render-process-gone', skip)
+    surface.send('dsh:startup-plugin-updates')
+  })
+}
+
+async function selectStartupPluginUpdates(
+  offers: readonly StartupPluginUpdateOffer[], unverified: number,
+): Promise<readonly string[]> {
+  const copy = startupOnlinePluginUpdateCopy(menuLocale)
+  publishStartupProgress({ stage: 'checking-profile', progress: 30, detail: 'online-plugin-selection' })
+  const answer = await promptForStartupPluginUpdate({
+    title: copy.title, message: copy.install, offers,
+    ...(unverified > 0 ? { warning: copy.checkFailed } : {}),
+    accept: copy.installAction, dismiss: copy.continueAction,
+  })
+  return answer.packages
+}
+
 async function startApplication(): Promise<void> {
   if (process.platform === 'win32') app.setAppUserModelId('ai.flaq.deepseek-harness')
   await app.whenReady()
@@ -2193,10 +2275,7 @@ async function startApplication(): Promise<void> {
     if (desktopCliManager === undefined) throw new Error('desktop: command-line manager is unavailable')
     return desktopCliManager.remove()
   })
-  ipcMain.handle('dsh:desktop:startup-progress:get', (event): DesktopStartupProgress => {
-    assertMainRenderer(event.sender)
-    return startupProgress
-  })
+  registerStartupPluginUpdateIPC()
   ipcMain.on(DESKTOP_IPC.themeSource, (event, source: unknown) => {
     assertMainRenderer(event.sender)
     if (!isDesktopThemeSource(source)) throw new TypeError('desktop: invalid theme source')
@@ -3374,6 +3453,14 @@ async function startApplication(): Promise<void> {
   }
   const firstStartPreparation = new FirstStartPreparation(dshHome)
   const presetVersionGate = new BundledPresetVersionGate(dshHome)
+  const pluginUpdateReminderPath = join(dshHome, '.desktop-ready-version')
+  if (app.isPackaged) {
+    try {
+      await rememberPreviousDesktopVersion(pluginUpdateReminderPath, await presetVersionGate.previousVersion(app.getVersion()))
+    } catch (error) {
+      console.warn('desktop: could not retain the previous version for the plugin update reminder', error)
+    }
+  }
   let firstStartPending = await firstStartPreparation.begin(
     !await lstat(join(dshHome, 'profiles/web/package.json')).then(stat => stat.isFile(), () => false) && !preserveCopiedPlugins,
   )
@@ -3441,6 +3528,7 @@ async function startApplication(): Promise<void> {
   let runtimePendingApplied = false
   let presetUpgradeReadyToComplete = false
   let presetUpgradeTargets: string[] = []
+  const onlineUpgradeTargets: string[] = []
   const desktopMutations = new DesktopProfileMutation({
     home: dshHome,
     ownerPid: process.pid,
@@ -3696,6 +3784,92 @@ async function startApplication(): Promise<void> {
       }
     }
   }
+  let registryPluginBindings: ReadonlySet<string> = new Set()
+  if (app.isPackaged && startupProfileMutationAllowed && !preserveCopiedPlugins) {
+    const copy = startupOnlinePluginUpdateCopy(menuLocale)
+    const showStartupUpdateInfo = async (detail: string): Promise<void> => {
+      if (lifecycle?.isQuitting === true) return
+      await promptForStartupPluginUpdate({ title: copy.title, message: detail, accept: copy.continueAction })
+    }
+    try {
+      const inventory = profileInitialized ? await readStartupOnlinePlugins(dshHome) : undefined
+      registryPluginBindings = inventory?.bindings ?? new Set()
+      const upgraded = !hiddenLaunch && await recordPluginUpdateReminder(pluginUpdateReminderPath, app.getVersion())
+      if (upgraded && inventory !== undefined && !firstStartPending) {
+        const { candidates } = inventory
+        if (candidates.length > 0 && (await promptForStartupPluginUpdate({
+          title: copy.title, message: copy.check, accept: copy.checkAction, dismiss: copy.continueAction,
+        })).accepted) {
+          const deadline = Date.now() + 30_000
+          publishStartupProgress({ stage: 'checking-profile', progress: 29, detail: 'online-plugin-check', deadlineAt: deadline })
+          const updates: StartupPluginUpdateOffer[] = []
+          let unverified = 0
+          for (let index = 0; index < candidates.length; index += 3) {
+            if (lifecycle?.isQuitting === true || Date.now() >= deadline) {
+              unverified += candidates.length - index
+              break
+            }
+            const results = await Promise.allSettled(candidates.slice(index, index + 3).map(async (plugin) => {
+              const output = await runPackageManagerInvocation(
+                ['view', `${plugin.packageName}@latest`, '--json'],
+                join(dshHome, 'profiles', 'web'),
+                { ...harnessEnvironment, npm_config_fetch_retries: '0' },
+                launchOptions, Math.min(10_000, deadline - Date.now()),
+              )
+              const update = compatibleOnlineUpdate(plugin, JSON.parse(output), VERSION_IDENTITY.harnessVersion, process.platform)
+              return update === undefined ? undefined : { ...update, installedVersion: plugin.version }
+            }))
+            for (const result of results) {
+              if (result.status === 'rejected') unverified++
+              else if (result.value !== undefined) updates.push(result.value)
+            }
+          }
+          let selected: StartupPluginUpdateOffer[] = []
+          if (lifecycle?.isQuitting !== true && updates.length === 0) {
+            await showStartupUpdateInfo(unverified > 0 ? copy.checkFailed : copy.noUpdates)
+          } else if (updates.length > 0) {
+            const names = await selectStartupPluginUpdates(updates, unverified)
+            selected = updates.filter(plugin => names.includes(plugin.packageName))
+          }
+          if (selected.length > 0 && lifecycle?.isQuitting !== true) {
+            publishStartupProgress({ stage: 'checking-profile', progress: 30,
+              detail: 'online-plugin-download', deadlineAt: Date.now() + PROFILE_REPAIR_TIMEOUT_MS })
+            try {
+              await desktopMutations.applyAtStartup({
+                operation: 'online-plugin-update',
+                run: async ({ home }) => {
+                  const current = await readStartupOnlinePlugins(home)
+                  if (selected.some(update => !current.candidates.some(plugin => (
+                    plugin.packageName === update.packageName && plugin.version === update.installedVersion
+                  )))) throw new Error('desktop: online plugin selection changed before installation')
+                  // Use pnpm directly inside the candidate so updating one dependency
+                  // cannot register other disabled bundles in the Profile.
+                  await runPackageManagerInvocation(
+                    ['add', '--save-exact', ...selected.map(plugin => `${plugin.packageName}@${plugin.version}`)],
+                    join(home, 'profiles', 'web'),
+                    { ...harnessEnvironment, npm_config_fetch_retries: '0' },
+                    launchOptions, PROFILE_REPAIR_TIMEOUT_MS,
+                  )
+                  const { plugins } = await readRecoveryPluginInventory(home)
+                  if (selected.some(update => !plugins.some(plugin => plugin.packageName === update.packageName
+                    && plugin.version === update.version && plugin.enabled))) {
+                    throw new Error('desktop: candidate online plugin versions did not match the approved updates')
+                  }
+                },
+              })
+              onlineUpgradeTargets.push(...selected.map(plugin => plugin.packageName))
+            } catch {
+              startupProfileMutationAllowed = !desktopMutations.recoveryRequired
+              await appendDesktopStartupLog('Optional online plugin updates did not complete; returning to normal startup.')
+              await showStartupUpdateInfo(copy.installFailed)
+            }
+          }
+        }
+      }
+    } catch {
+      await appendDesktopStartupLog('Optional online plugin update preparation was unavailable; continuing startup.')
+    }
+  }
   let profileNeedsRepair = prebuilt === undefined && !profileInitialized && startupProfileMutationAllowed
   if (profileMutationBlocked) {
     const created = profileMutationLock.createdAt === undefined
@@ -3850,6 +4024,7 @@ async function startApplication(): Promise<void> {
     startupBudgetMs: 120_000,
     requireCompleteStartup: firstStartPending,
     isStartupCancelled: () => lifecycle?.isQuitting === true,
+    hasOnlineStartupBinding: plugin => registryPluginBindings.has(plugin.packageName),
     shouldAttemptStartup: plugin => startupPluginCooldown.shouldAttempt(plugin.packageName, plugin.version),
     onStartupSuccess: plugin => startupPluginCooldown.clear(plugin.packageName),
     onStartupResult: async (plugin, result) => {
@@ -3985,6 +4160,7 @@ async function startApplication(): Promise<void> {
       } else if (!preserveCopiedPlugins && await presetVersionGate.retryExhausted(app.getVersion())) {
         await appendDesktopStartupLog('Bundled preset automatic retries exhausted; unfinished plugins remain available through diagnostic retry controls.')
         for (const plugin of manifest.plugins.filter(entry => entry.installPolicy === 'startup')) {
+          if (registryPluginBindings.has(plugin.packageName)) continue
           if (await bundledPluginSeedIsSettled(dshHome, plugin, !app.isPackaged)) continue
           await retainStartupWarning('runtime.bundled-plugin-failed', 'bundled-preset-retry-exhausted',
             ['diagnostics', 'open-log', 'retry-plugin'], plugin.packageName)
@@ -4228,6 +4404,7 @@ async function startApplication(): Promise<void> {
       await desktopMutations.finishStartup([
         ...(firstStartPending ? manifest.plugins.filter(entry => entry.installPolicy === 'startup').map(entry => entry.packageName) : []),
         ...presetUpgradeTargets,
+        ...onlineUpgradeTargets,
       ])
     }
   } catch (error) {
@@ -4593,6 +4770,7 @@ if (!app.requestSingleInstanceLock()) {
     // The tray owns application lifetime on every platform.
   })
   app.on('before-quit', (event) => {
+    pendingStartupPluginUpdates?.finish(dismissedStartupPluginUpdate)
     if (quitReleased) return
     event.preventDefault()
     void lifecycle?.requestQuit(sessionEnding ? { skipConfirmation: true } : undefined)

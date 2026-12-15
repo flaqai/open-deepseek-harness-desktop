@@ -133,6 +133,19 @@ describe('BundledPluginInstaller', () => {
     expect(onFailure).toHaveBeenCalledOnce()
   })
 
+  it('does not apply a local preset over an existing online binding on upgrade', async () => {
+    const f = await fixture()
+    const install = vi.fn(async () => {})
+    const installer = new BundledPluginInstaller({
+      manifest: f.manifest, resourcesDirectory: f.resourcesDirectory, dshHome: join(f.root, 'home'),
+      install, hasOnlineStartupBinding: entry => entry.packageName === 'startup',
+    })
+    await expect(installer.seedStartup()).resolves.toMatchObject([
+      { entry: { packageName: 'startup' }, result: 'preserved-user-version' },
+    ])
+    expect(install).not.toHaveBeenCalled()
+  })
+
   it('leaves an installed plugin absent from the bundled manifest in the user Profile', async () => {
     const f = await fixture()
     const profile = join(f.root, 'home', 'profiles', 'web')

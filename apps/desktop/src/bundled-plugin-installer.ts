@@ -64,6 +64,7 @@ export interface BundledPluginInstallerOptions {
   readonly requireCompleteStartup?: boolean
   readonly isStartupCancelled?: () => boolean
   readonly now?: () => number
+  readonly hasOnlineStartupBinding?: (entry: BundledPluginManifestEntry) => boolean
   readonly shouldAttemptStartup?: (entry: BundledPluginManifestEntry) => Promise<boolean>
   readonly onStartupSuccess?: (entry: BundledPluginManifestEntry) => Promise<void>
   readonly onStartupResult?: (entry: BundledPluginManifestEntry, result: SeedBundledPluginResult) => Promise<void>
@@ -254,6 +255,11 @@ export class BundledPluginInstaller {
         }
       }
       try {
+        if (!this.options.requireCompleteStartup && this.options.hasOnlineStartupBinding?.(entry)) {
+          report({ stage: 'configuring', progress: 100 })
+          results.push({ entry, result: 'preserved-user-version' })
+          continue
+        }
         if (preparationFailed) {
           results.push({ entry })
           await this.options.onStartupDeferred?.(entry, 'preparation-failed')

@@ -24,6 +24,11 @@ export class BundledPresetVersionGate {
     this.#path = join(home, 'bundled-plugins', FILE)
   }
 
+  /** Read the existing desktop version before startup can change the preset marker. */
+  async previousVersion(version: string): Promise<string | undefined> {
+    return (await this.#read(version))?.attemptedVersion
+  }
+
   /** Permit at most three incomplete attempts per version; completed or newer versions are never retried. */
   async shouldAttempt(version: string): Promise<boolean> {
     const record = await this.#read(version)
