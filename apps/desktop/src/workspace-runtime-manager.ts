@@ -566,7 +566,8 @@ export class OptionalRuntimeManager {
       optionalDependencies?: Record<string, string>
     }
     const enginePackage = artifact.enginePackage
-    if (kit.version !== artifact.engineVersion || kit.optionalDependencies?.[enginePackage] !== kit.version) {
+    const kitVersion = artifact.source === 'npm' ? artifact.kitVersion ?? artifact.engineVersion : artifact.engineVersion
+    if (kit.version !== kitVersion || kit.optionalDependencies?.[enginePackage] !== artifact.engineVersion) {
       throw new Error(`desktop: bundled Office engine identity does not match ${artifact.enginePackage}@${artifact.engineVersion}`)
     }
     const engineRoot = join(nodeModules, ...enginePackage.split('/'))
@@ -574,9 +575,9 @@ export class OptionalRuntimeManager {
       name?: string
       version?: string
     }
-    if (engine.name !== enginePackage || engine.version !== kit.version
+    if (engine.name !== enginePackage || engine.version !== artifact.engineVersion
       || !await exists(join(engineRoot, 'prebuilds.json'))) {
-      throw new Error(`desktop: bundled Office engine ${enginePackage}@${kit.version} is incomplete`)
+      throw new Error(`desktop: bundled Office engine ${enginePackage}@${artifact.engineVersion} is incomplete`)
     }
     return nodeModules
   }

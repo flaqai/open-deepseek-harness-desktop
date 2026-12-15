@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
+import { valid } from 'semver'
 import { selectOfficeEngine } from '../../../scripts/libreoffice-packages.mjs'
 import { curlProxyArguments } from './release-download-route.ts'
 
@@ -21,6 +22,7 @@ export interface OfficialOfficeArtifact {
   readonly integrity: string
   readonly payloadDigest: string
   readonly enginePackage: string
+  readonly kitVersion: string
   readonly engineVersion: string
   readonly url: string
 }
@@ -64,41 +66,42 @@ export function officialOfficeArtifact(target: OfficialOfficeTarget, root: strin
     optionalDependencies?: Record<string, string>
   }
   const enginePackage = `@deepseek-ai/libreoffice-kit-${selectOfficeEngine(kit, target)}`
-  if (kit.optionalDependencies?.[enginePackage] !== kit.version) {
-    throw new Error(`workspace runtime: Office engine identity mismatch for ${enginePackage}`)
+  const engineVersion = kit.optionalDependencies?.[enginePackage]
+  if (valid(kit.version) === null || engineVersion === undefined || valid(engineVersion) === null) {
+    throw new Error(`workspace runtime: missing exact Office engine version for ${enginePackage}`)
   }
   const leaf = enginePackage.slice('@deepseek-ai/'.length)
   mkdirSync(cache, { recursive: true })
-  const metadataFile = join(cache, `${leaf}-${kit.version}.json`)
-  download(`https://registry.npmjs.org/${encodeURIComponent(enginePackage)}/${kit.version}`, metadataFile)
+  const metadataFile = join(cache, `${leaf}-${engineVersion}.json`)
+  download(`https://registry.npmjs.org/${encodeURIComponent(enginePackage)}/${engineVersion}`, metadataFile)
   const metadata = JSON.parse(readFileSync(metadataFile, 'utf8')) as {
     name?: unknown
     version?: unknown
     dist?: { tarball?: unknown; integrity?: unknown }
   }
-  if (metadata.name !== enginePackage || metadata.version !== kit.version
+  if (metadata.name !== enginePackage || metadata.version !== engineVersion
     || typeof metadata.dist?.tarball !== 'string' || typeof metadata.dist.integrity !== 'string') {
-    throw new Error(`workspace runtime: invalid npm metadata for ${enginePackage}@${kit.version}`)
+    throw new Error(`workspace runtime: invalid npm metadata for ${enginePackage}@${engineVersion}`)
   }
   const url = new URL(metadata.dist.tarball)
   if (url.protocol !== 'https:' || url.hostname !== 'registry.npmjs.org' || url.username !== '' || url.password !== '') {
-    throw new Error(`workspace runtime: invalid npm tarball URL for ${enginePackage}@${kit.version}`)
+    throw new Error(`workspace runtime: invalid npm tarball URL for ${enginePackage}@${engineVersion}`)
   }
   if (!/^sha512-[A-Za-z0-9+/]+={0,2}$/u.test(metadata.dist.integrity)) {
-    throw new Error(`workspace runtime: invalid npm integrity for ${enginePackage}@${kit.version}`)
+    throw new Error(`workspace runtime: invalid npm integrity for ${enginePackage}@${engineVersion}`)
   }
-  const fileName = `${leaf}-${kit.version}.tgz`
+  const fileName = `${leaf}-${engineVersion}.tgz`
   const integrity = metadata.dist.integrity
   const size = contentLength(url.href, cache)
   const payloadDigest = createHash('sha256').update(JSON.stringify({
     format: 2,
     target: target.release,
     enginePackage,
-    engineVersion: kit.version,
+    engineVersion,
     integrity,
   })).digest('hex')
   return {
     source: 'npm', fileName, size, integrity, payloadDigest,
-    enginePackage, engineVersion: kit.version, url: url.href,
+    enginePackage, kitVersion: kit.version, engineVersion, url: url.href,
   }
 }

@@ -58,7 +58,7 @@ async function fixture(options: {
       integrity: options.corruptOfficeIntegrity === true
         ? `sha512-${Buffer.alloc(64).toString('base64')}`
         : `sha512-${createHash('sha512').update(officeBytes).digest('base64')}`,
-      payloadDigest: officeDigest, enginePackage: '@deepseek-ai/libreoffice-kit-darwin-arm64', engineVersion: '0.0.1',
+      payloadDigest: officeDigest, kitVersion: '0.0.2', enginePackage: '@deepseek-ai/libreoffice-kit-darwin-arm64', engineVersion: '0.0.1',
       url: 'https://registry.npmjs.org/@deepseek-ai/libreoffice-kit-darwin-arm64/-/libreoffice-kit-darwin-arm64-0.0.1.tgz',
     },
   }
@@ -120,7 +120,7 @@ async function fixture(options: {
     await mkdir(join(scope, 'libreoffice-kit-darwin-arm64'), { recursive: true })
     await mkdir(join(scope, 'libreoffice-kit'), { recursive: true })
     await writeFile(join(scope, 'libreoffice-kit', 'package.json'), JSON.stringify({
-      name: '@deepseek-ai/libreoffice-kit', version: '0.0.1',
+      name: '@deepseek-ai/libreoffice-kit', version: '0.0.2',
       optionalDependencies: { '@deepseek-ai/libreoffice-kit-darwin-arm64': '0.0.1' },
     }))
     await writeFile(join(scope, 'libreoffice-kit-darwin-arm64', 'package.json'), JSON.stringify({

@@ -17,9 +17,9 @@ test('deployed Office package must match the installer catalog before packaging'
     await writeFile(metadata, JSON.stringify({
       target: 'win32-x64', office: { enginePackage, engineVersion: '0.1.1' },
     }))
-    const writeKit = version => writeFile(join(kitRoot, 'package.json'), JSON.stringify({
+    const writeKit = (version, engineVersion = version) => writeFile(join(kitRoot, 'package.json'), JSON.stringify({
       name: '@deepseek-ai/libreoffice-kit', version,
-      optionalDependencies: { [enginePackage]: version },
+      optionalDependencies: { [enginePackage]: engineVersion },
     }))
     const writeEngine = version => writeFile(join(engineRoot, 'package.json'), JSON.stringify({
       name: enginePackage, version,
@@ -31,6 +31,12 @@ test('deployed Office package must match the installer catalog before packaging'
     await writeFile(join(engineRoot, 'package.json'), JSON.stringify({ name: enginePackage, version: '0.1.2' }))
     await assert.rejects(verifyBundledOfficeIdentity(root, target, metadata), /deployed kit 0\.1\.1, .*@0\.1\.2/u)
     const fragment = JSON.parse(await readFile(metadata, 'utf8'))
+    fragment.office.kitVersion = '0.1.2'
+    await writeFile(metadata, JSON.stringify(fragment))
+    await Promise.all([writeKit('0.1.2', '0.1.1'), writeEngine('0.1.1')])
+    assert.equal(await verifyBundledOfficeIdentity(root, target, metadata), enginePackage)
+    await writeKit('0.1.3', '0.1.1')
+    await assert.rejects(verifyBundledOfficeIdentity(root, target, metadata), /deployed kit 0\.1\.3/u)
     fragment.target = 'darwin-arm64'
     await writeFile(metadata, JSON.stringify(fragment))
     await assert.rejects(verifyBundledOfficeIdentity(root, target, metadata), /metadata target darwin-arm64/u)
