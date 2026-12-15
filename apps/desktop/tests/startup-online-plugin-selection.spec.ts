@@ -1,6 +1,6 @@
+/// <reference types="vite/client" />
 // @vitest-environment jsdom
 import html from '../src/loading.html?raw'
-import type { IpcRenderer } from 'electron'
 import { afterEach, expect, it, vi } from 'vitest'
 import { installLoadingPage } from '../src/loading-page.ts'
 import type { StartupPluginUpdatePrompt } from '../src/startup-online-plugin-updates.ts'
@@ -21,7 +21,7 @@ function showPrompt(prompt: StartupPluginUpdatePrompt) {
   // jsdom does not implement modal focus and backdrop management.
   panel.showModal = () => { panel.open = true }
   panel.close = () => { panel.open = false }
-  installLoadingPage({ invoke, on: vi.fn(), removeListener: vi.fn() } as IpcRenderer)
+  installLoadingPage({ invoke, on: vi.fn(), removeListener: vi.fn() })
   return { panel, invoke }
 }
 

@@ -15,6 +15,11 @@ import type { RecoveryPluginInventory, RecoveryPluginSource, RecoveryPluginSumma
 import { desktopDictionary } from './desktop-locale.ts'
 import { parseDesktopStartupProgress, type DesktopStartupProgress, type DesktopStartupStage } from './startup-progress.ts'
 
+interface LoadingIpcRenderer extends Pick<IpcRenderer, 'invoke'> {
+  on(...args: Parameters<IpcRenderer['on']>): void
+  removeListener(...args: Parameters<IpcRenderer['removeListener']>): void
+}
+
 type RecoveryPanel = 'plugins' | 'snapshots' | 'directory' | 'diagnostics'
 
 /** Delay before the loading page reveals the slow-start details and log action. */
@@ -263,7 +268,7 @@ interface StartupPluginSelection {
   readonly responseFailed: string
 }
 
-function installStartupPluginSelection(ipcRenderer: IpcRenderer): void {
+function installStartupPluginSelection(ipcRenderer: LoadingIpcRenderer): void {
   const panel = element<HTMLDialogElement>('#startup-plugin-updates')
   const list = element<HTMLElement>('#startup-plugin-update-list')
   const detail = element<HTMLElement>('#startup-plugin-update-detail')
@@ -348,7 +353,7 @@ function installStartupPluginSelection(ipcRenderer: IpcRenderer): void {
 }
 
 /** Install startup progress and the four peer recovery tools on loading.html. */
-export function installLoadingPage(ipcRenderer: IpcRenderer): void {
+export function installLoadingPage(ipcRenderer: LoadingIpcRenderer): void {
   if (!location.pathname.endsWith('/loading.html')) return
   const query = new URLSearchParams(location.search)
   const requestedLocale = query.get('locale') ?? navigator.languages
