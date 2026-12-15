@@ -34,3 +34,18 @@ test('shared changes and unavailable ancestry reject reuse', () => {
   assert.throws(() => checkPlatformReuse('linux', OLD, CURRENT, shared), /source changes affect it/u)
   assert.throws(() => checkPlatformReuse('windows', OLD, CURRENT, () => { throw new Error('missing commit') }), /not an available ancestor/u)
 })
+
+
+test('changing only the Apple Silicon runner preserves Windows and Linux qualification', () => {
+  const before = 'matrix:\n          - arch: arm64\n            runner: macos-15\n          - arch: x64\n            runner: macos-15-intel\n'
+  const after = before.replace('runner: macos-15\n', 'runner: macos-26\n')
+  const fixture = current => (_command, args) => {
+    if (args[0] === 'diff') return '.github/workflows/desktop-packages.yml\n'
+    if (args[0] === 'show') return args[1].startsWith(OLD) ? before : current
+    return ''
+  }
+  assert.deepEqual(checkPlatformReuse('windows', OLD, CURRENT, fixture(after)).affected, [])
+  assert.deepEqual(checkPlatformReuse('linux', OLD, CURRENT, fixture(after)).affected, [])
+  assert.throws(() => checkPlatformReuse('macos', OLD, CURRENT, fixture(after)), /source changes affect it/u)
+  assert.throws(() => checkPlatformReuse('windows', OLD, CURRENT, fixture(after + 'other change\n')), /source changes affect it/u)
+})
