@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import { writeFileSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -140,6 +142,53 @@ describe('desktop data home', () => {
     expect(layout.dshHome).toBe(join('/home/user', '.custom-dsh'))
     expect(layout.explicitDshHome).toBe(true)
     expect(layout.desktopRoot).toBe(join('/app-data', 'open-deepseek-harness-desktop'))
+  })
+
+  it.each([importOfficialDesktopData, copyCommunityDesktopData])('preserves v1 attachment bytes during %s', async (copy) => {
+    const root = await fixture()
+    const source = join(root, 'old')
+    const target = join(root, 'new')
+    const store = join('attachments', 'v1', 'files')
+    await mkdir(join(source, store), { recursive: true })
+    await mkdir(join(source, 'sessions'))
+    await writeFile(join(source, 'sessions', 'one.jsonl'), '{}')
+    const bytes = Buffer.from([0, 1, 255])
+    await writeFile(join(source, store, '附件.bin'), bytes)
+    await writeFile(join(source, 'attachments', 'cache'), 'skip')
+    await symlink(join(source, 'sessions'), join(source, store, 'link'), 'junction')
+    const result = await copy(source, target)
+    expect(result.skippedSymlinks).toContain(join(store, 'link'))
+    expect(await readFile(join(target, store, '附件.bin'))).toEqual(bytes)
+    expect(await readFile(join(target, 'sessions', 'one.jsonl'), 'utf8')).toBe('{}')
+    await expect(readFile(join(target, 'attachments', 'cache'))).rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(readFile(join(target, store, 'link', 'one.jsonl'))).rejects.toMatchObject({ code: 'ENOENT' })
+    expect(await readFile(join(source, store, '附件.bin'))).toEqual(bytes)
+  })
+
+  it('does not traverse an attachment parent link', async () => {
+    const root = await fixture()
+    await mkdir(join(root, 'external', 'v1'), { recursive: true })
+    await mkdir(join(root, 'old', 'sessions'), { recursive: true })
+    await symlink(join(root, 'external'), join(root, 'old', 'attachments'), 'junction')
+    const result = await importOfficialDesktopData(join(root, 'old'), join(root, 'new'))
+    expect(result.skippedSymlinks).toContain('attachments')
+  })
+
+  it('keeps files written into an initially empty destination during staging', async () => {
+    const root = await fixture()
+    const target = join(root, 'new')
+    const path = join(root, 'transfer.tgz')
+    await mkdir(join(root, 'old', 'sessions'), { recursive: true })
+    await mkdir(target)
+    await writeFile(path, 'fixture')
+    await expect(importOfficialDesktopData(join(root, 'old'), target, {
+      path,
+      get sha256() {
+        writeFileSync(join(target, 'concurrent'), 'preserve')
+        return createHash('sha256').update('fixture').digest('hex')
+      },
+    })).rejects.toThrow()
+    expect(await readFile(join(target, 'concurrent'), 'utf8')).toBe('preserve')
   })
 
   it('imports supported user state without plugin runtimes, markers, or symlinks', async () => {

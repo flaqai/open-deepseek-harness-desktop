@@ -54,7 +54,7 @@ Beim ersten Start prüft der Client das offizielle Standardverzeichnis ~/.dsh. I
 
 ### In eine unabhängige Umgebung importieren
 
-Einstellungen, Zugangsdaten, Sitzungen, Workspace-Informationen, Agent-Presets, Skills und Verbindungsstatus werden kopiert, ohne die Quelle zu verändern. Profiles, node_modules, Lockfiles, Plugin-Laufzeiten, Quarantäne- und Gesundheitsdaten sowie anonyme Kennungen werden nicht übernommen. Plugins werden im Desktop-Profile neu installiert; spätere Änderungen bleiben vom offiziellen CLI/Web getrennt.
+Einstellungen, Zugangsdaten, Sitzungen, Workspace-Informationen, Agent-Presets, Skills und Verbindungsstatus werden kopiert, ohne die Quelle zu verändern. Profiles, node_modules, Lockfiles, Plugin-Laufzeiten, Quarantäne- und Gesundheitsdaten sowie anonyme Kennungen werden nicht übernommen. Plugins werden im Desktop-Profile neu installiert; spätere Änderungen bleiben vom offiziellen CLI/Web getrennt. Beim Import aus der offiziellen oder der Community-Version in eine neue unabhängige Umgebung werden auch Sitzungsanhänge aus `attachments/v1` kopiert. In bestehenden Verzeichnissen werden fehlende Anhänge nicht automatisch ergänzt.
 
 ### Eine Community-Desktop-Konfiguration wiederverwenden
 
@@ -68,7 +68,7 @@ Erstellt eine leere, unabhängige Umgebung, ohne bestehende Einstellungen, Sitzu
 
 Sowohl **In eine unabhängige Umgebung importieren** als auch **Neu beginnen** bieten vor dem Fortfahren die Wahl zwischen dem verwalteten Standard und einem leeren eigenen Ordner. Dieser Ordner wird zum unabhängigen Datenstamm des Clients; die Quelle wird weder verändert noch synchronisiert. Unter Windows können Sitzungen, Plugin-Profile und andere wachsende Daten auf D: oder einem anderen Nicht-Systemlaufwerk liegen und so C: entlasten.
 
-Auch nach der Ersteinrichtung kann das Datenverzeichnis unter **Einstellungen → Allgemeine Einstellungen** gewechselt werden. Benutzer können zum unabhängigen Client-Verzeichnis zurückkehren, das offizielle `~/.dsh` direkt verwenden, ein anderes vorhandenes DSH-Verzeichnis wählen oder in einem leeren Ordner eine neue Konfiguration erstellen. Der Wechsel bestimmt nur das nach dem Neustart verwendete Verzeichnis; ursprüngliche Daten werden weder kopiert noch verschoben, zusammengeführt oder gelöscht. Ein leerer Ordner startet nach dem Neustart erneut den Ersteinrichtungsablauf.
+Unter **Einstellungen → Allgemeine Einstellungen** können Sie die Verzeichnisauswahl erneut öffnen, um ein geprüftes Community-Desktop-Verzeichnis weiterzuverwenden, Daten zu importieren oder neu zu beginnen. Das offizielle Verzeichnis `~/.dsh` dient hier nur als Importquelle. Nach dem Neustart gilt die Auswahl. Ist `DSH_HOME` beim Start vorgegeben, ist die Schaltfläche zum Wechseln ausgeblendet.
 
 Anschließend führt der Assistent durch Modell-API-Key, mobilen Zugriff, WeChat-/Feishu- und andere IM-Bots sowie eine optionale Codex-Verbindung. Jeder Schritt kann übersprungen und später in den Einstellungen abgeschlossen werden.
 
@@ -214,7 +214,7 @@ Installieren Sie Node.js ^22.19.0 oder 24+ und pnpm 11.7.0:
     pnpm run build
     pnpm run dev:desktop
 
-Für Web allein verwenden Sie pnpm dsh web. Source-Web verwendet das aktuelle DSH_HOME, normalerweise ~/.dsh; installierter Desktop verwendet das beim ersten Start gewählte Verzeichnis. Ob Daten geteilt werden, hängt von dieser Wahl ab.
+Starten Sie die Webversion aus dem Quellcode mit `pnpm dsh web`. Sie verwendet `DSH_HOME`, standardmäßig meist `~/.dsh`. Die installierte Desktop-App verwendet das aktuell gewählte Verzeichnis. Importierte Daten werden nicht mit der Quelle synchronisiert.
 
 ## Sicherheit, Community und Lizenz
 

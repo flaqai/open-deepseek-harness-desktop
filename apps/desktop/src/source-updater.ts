@@ -116,7 +116,9 @@ const runSourceUpdateCommand: SourceUpdateRunner = async (command, args, cwd, ti
  */
 export function scrubEnvironment(source: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return Object.fromEntries(Object.entries(source).filter(([name]) =>
-    !/(?:KEY|SECRET|TOKEN|PASSWORD)/iu.test(name)))
+    // Git rejects a count without its indexed keys. Drop the entire injected group.
+    !/^GIT_CONFIG_(?:COUNT|(?:KEY|VALUE)_\d+)$/iu.test(name)
+    && !/(?:KEY|SECRET|TOKEN|PASSWORD)/iu.test(name)))
 }
 
 function detailOf(result: CommandResult): string {

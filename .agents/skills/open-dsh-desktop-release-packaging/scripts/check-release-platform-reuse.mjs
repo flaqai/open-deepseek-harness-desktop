@@ -27,6 +27,18 @@ export function affectedPlatforms(path) {
   return ['windows', 'macos', 'linux']
 }
 
+const PACKAGE_WORKFLOW = '.github/workflows/desktop-packages.yml'
+const OLD_MACOS_ARM_RUNNER = '          - arch: arm64\n            runner: macos-15\n'
+const NEW_MACOS_ARM_RUNNER = '          - arch: arm64\n            runner: macos-26\n'
+
+function isOnlyMacOSArmRunnerChange(oldSha, sourceSha, run) {
+  const read = sha => run('git', ['show', `${sha}:${PACKAGE_WORKFLOW}`], { encoding: 'utf8' })
+  const before = read(oldSha)
+  const start = before.indexOf(OLD_MACOS_ARM_RUNNER)
+  return start >= 0 && start === before.lastIndexOf(OLD_MACOS_ARM_RUNNER)
+    && before.replace(OLD_MACOS_ARM_RUNNER, NEW_MACOS_ARM_RUNNER) === read(sourceSha)
+}
+
 export function checkPlatformReuse(platform, oldSha, sourceSha, run = execFileSync) {
   if (!PLATFORMS.has(platform) || !SHA.test(oldSha) || !SHA.test(sourceSha)) {
     throw new Error('expected a platform and two full Git commit IDs')
@@ -39,7 +51,10 @@ export function checkPlatformReuse(platform, oldSha, sourceSha, run = execFileSy
   }
   const changed = run('git', ['diff', '--name-only', '--no-renames', `${oldSha}..${sourceSha}`], { encoding: 'utf8' })
     .trim().split('\n').filter(Boolean)
-  const affected = changed.filter(path => affectedPlatforms(path).includes(platform))
+  const affected = changed.filter((path) => {
+    if (path === PACKAGE_WORKFLOW && platform !== 'macos' && isOnlyMacOSArmRunnerChange(oldSha, sourceSha, run)) return false
+    return affectedPlatforms(path).includes(platform)
+  })
   if (affected.length > 0) {
     throw new Error(`cannot reuse ${platform}: source changes affect it: ${affected.join(', ')}`)
   }

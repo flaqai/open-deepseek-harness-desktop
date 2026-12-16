@@ -54,7 +54,7 @@ Au premier lancement, le client vérifie le dossier DSH officiel par défaut ~/.
 
 ### Importer dans un environnement indépendant
 
-Les réglages, identifiants, sessions, espaces de travail, presets Agent, Skills et connexions sont copiés sans modifier la source. Profiles, node_modules, lockfiles, runtimes de plugins, états de quarantaine et identifiants anonymes ne le sont pas. Les plugins sont réinstallés dans le Profile Desktop ; les changements ultérieurs restent séparés du CLI/Web officiel.
+Les réglages, identifiants, sessions, espaces de travail, presets Agent, Skills et connexions sont copiés sans modifier la source. Profiles, node_modules, lockfiles, runtimes de plugins, états de quarantaine et identifiants anonymes ne le sont pas. Les plugins sont réinstallés dans le Profile Desktop ; les changements ultérieurs restent séparés du CLI/Web officiel. Lors de la création d’une copie indépendante depuis la version officielle ou communautaire, les pièces jointes des sessions de `attachments/v1` sont également copiées. Les pièces jointes manquantes ne sont pas ajoutées automatiquement aux dossiers existants.
 
 ### Réutiliser une configuration du bureau communautaire
 
@@ -68,7 +68,7 @@ Créez un environnement vide et indépendant sans lire ni importer les réglages
 
 **Importer dans un environnement indépendant** et **Repartir de zéro** permettent de choisir avant de continuer entre l’emplacement géré par défaut et un dossier vide personnalisé. Ce dossier devient la racine indépendante du client ; la source n’est ni modifiée ni synchronisée. Sous Windows, les sessions, Profiles de plugins et autres données croissantes peuvent être placés sur D: ou un autre volume non système afin de soulager C:.
 
-Après la configuration initiale, le répertoire de données peut encore être changé depuis **Réglages → Réglages généraux**. Il est possible de revenir au répertoire indépendant du client, d’utiliser directement le `~/.dsh` officiel, de choisir un autre répertoire DSH existant ou de créer une nouvelle configuration dans un dossier vide. Le changement sélectionne uniquement le répertoire utilisé après redémarrage ; il ne copie, déplace, fusionne ni ne supprime les données d’origine. Un dossier vide relance le parcours de première installation après le redémarrage.
+Dans **Réglages → Réglages généraux**, rouvrez le sélecteur de dossiers pour réutiliser un dossier vérifié de la version de bureau communautaire, importer des données ou repartir de zéro. Le dossier officiel `~/.dsh` sert uniquement de source d’importation dans ce sélecteur. Le choix prend effet au redémarrage. Le bouton de changement est masqué si l’environnement de lancement définit `DSH_HOME`.
 
 L’assistant peut ensuite configurer la clé API du modèle, connecter l’accès mobile, préparer les bots IM WeChat, Feishu et autres, puis connecter Codex si nécessaire. Chaque étape peut être ignorée et terminée plus tard dans les Réglages.
 
@@ -214,7 +214,7 @@ Installez Node.js ^22.19.0 ou 24+ et pnpm 11.7.0 :
     pnpm run build
     pnpm run dev:desktop
 
-Pour Web seulement, utilisez pnpm dsh web. Le Web source utilise le DSH_HOME courant, généralement ~/.dsh ; Desktop installé utilise le dossier choisi au premier lancement. Le partage dépend de ce choix.
+Pour lancer uniquement la version web depuis les sources, utilisez `pnpm dsh web`. Elle utilise `DSH_HOME`, généralement `~/.dsh` si cette variable est absente. L’application de bureau installée utilise le dossier actuellement sélectionné. Les données importées ne sont pas synchronisées avec la source.
 
 ## Sécurité, communauté et licence
 

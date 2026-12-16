@@ -70,7 +70,7 @@ At first launch, the client checks the default official DSH data directory at `~
 
 ### Import into an independent environment
 
-Supported data is copied into a desktop-owned directory while the source remains unchanged. Settings, credentials, sessions, workspace information, Agent presets, Skills, and connection state can be imported.
+Supported data is copied into a desktop-owned directory while the source remains unchanged. Settings, credentials, sessions, workspace information, Agent presets, Skills, and connection state can be imported. New independent imports from the official or community edition also copy session attachments from `attachments/v1`. Existing directories do not receive missing attachments automatically.
 
 Profiles, `node_modules`, lockfiles, plugin runtimes, bundled-plugin markers, quarantine and health records, and anonymous identifiers are not copied. Plugin configuration and a restoration list are retained, but plugin packages are installed again into the desktop Profile. After import, later changes in Desktop and the official DSH CLI/Web environment remain independent.
 
@@ -88,7 +88,7 @@ Create an empty, desktop-owned data directory without importing existing setting
 
 Both **Import into an independent environment** and **Start fresh** offer a choice between the managed default and a custom data directory before continuing. A custom target must be an empty folder and becomes this client's independent data root; the source configuration is not modified or kept in sync. On Windows, sessions, plugin Profiles, and other growing data can live on drive D: or another non-system volume instead of putting continued pressure on drive C:.
 
-After initial setup, the data directory can still be changed from **Settings → General settings**. Return to the client-managed directory, use the official `~/.dsh`, select another existing DSH directory, or create a new configuration in an empty folder. Switching only selects the directory used after restart; it does not copy, move, merge, or delete data in the original directory. An empty folder starts the first-install flow again after restart.
+Reopen the data directory chooser from **Settings → General settings** to reuse a verified community desktop directory, import data, or start fresh. The chooser offers the official `~/.dsh` only as an import source. The selected directory takes effect after restart. The switch button is hidden when the launch environment sets `DSH_HOME`.
 
 After entry, the setup wizard can configure a model API key, connect phone access, set up WeChat or Feishu and other IM bots, and optionally connect Codex. Every task can be skipped and completed later from Settings.
 
@@ -449,7 +449,7 @@ The desktop host starts a local Harness process and opens its loopback Web UI in
 pnpm dsh web
 ```
 
-Source Web uses the current `DSH_HOME`, normally the official `~/.dsh` when unset. Installed Desktop uses the data directory selected at first launch, so whether Web and Desktop share data depends on that choice rather than the interface itself.
+Source Web uses `DSH_HOME`, usually `~/.dsh` when unset. Installed Desktop uses its currently selected directory. Imported data does not stay in sync with its source.
 
 See the [desktop application reference](../../apps/desktop/README.md) for environment overrides, process supervision, update behavior, and current limitations. The [Web UI guide](../../docs/user/guide/index.md) covers the browser workflow.
 

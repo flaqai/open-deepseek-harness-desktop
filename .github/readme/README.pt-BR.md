@@ -54,7 +54,7 @@ Na primeira execução, o cliente verifica o diretório oficial padrão ~/.dsh. 
 
 ### Importar para um ambiente independente
 
-Configurações, credenciais, sessões, informações de workspaces, presets de Agent, Skills e conexões são copiados sem alterar a origem. Profiles, node_modules, lockfiles, runtimes de plugins, registros de quarentena/saúde e identificadores anônimos não são copiados. Os plugins são reinstalados no Profile do Desktop e as alterações posteriores ficam separadas do CLI/Web oficial.
+Configurações, credenciais, sessões, informações de workspaces, presets de Agent, Skills e conexões são copiados sem alterar a origem. Profiles, node_modules, lockfiles, runtimes de plugins, registros de quarentena/saúde e identificadores anônimos não são copiados. Os plugins são reinstalados no Profile do Desktop e as alterações posteriores ficam separadas do CLI/Web oficial. Ao criar uma cópia independente da edição oficial ou comunitária, os anexos das sessões em `attachments/v1` também são copiados. Os anexos ausentes não são adicionados automaticamente aos diretórios existentes.
 
 ### Reutilizar uma configuração do desktop comunitário
 
@@ -68,7 +68,7 @@ Cria um ambiente vazio e independente sem ler ou importar configurações, sess�
 
 **Importar para um ambiente independente** e **Começar do zero** permitem escolher, antes de continuar, entre o local padrão gerenciado e uma pasta vazia personalizada. Essa pasta passa a ser a raiz independente do cliente; a origem não é alterada nem sincronizada. No Windows, sessões, Profiles de plugins e outros dados crescentes podem ficar em D: ou outro volume que não seja do sistema, reduzindo a pressão sobre C:.
 
-Depois da configuração inicial, o diretório de dados ainda pode ser alterado em **Configurações → Configurações gerais**. É possível voltar ao diretório independente do cliente, usar diretamente o `~/.dsh` oficial, selecionar outro diretório DSH existente ou criar uma nova configuração em uma pasta vazia. A troca apenas seleciona o diretório usado após reiniciar; ela não copia, move, combina nem exclui os dados originais. Uma pasta vazia inicia novamente o fluxo de primeira instalação depois da reinicialização.
+Em **Configurações → Configurações gerais**, abra novamente o seletor de diretórios para reutilizar um diretório verificado da versão desktop da comunidade, importar dados ou começar do zero. Nesse seletor, o diretório oficial `~/.dsh` serve apenas como origem da importação. A seleção entra em vigor após a reinicialização. Se o ambiente de inicialização definir `DSH_HOME`, o botão para mudar de diretório ficará oculto.
 
 Depois, o assistente orienta a configuração da API Key do modelo, o acesso pelo celular, bots IM como WeChat e Feishu e uma conexão opcional com Codex. Todas as etapas podem ser ignoradas e concluídas mais tarde nas Configurações.
 
@@ -214,7 +214,7 @@ Instale Node.js ^22.19.0 ou 24+ e pnpm 11.7.0:
     pnpm run build
     pnpm run dev:desktop
 
-Para somente Web, use pnpm dsh web. O Web do código-fonte usa o DSH_HOME atual, normalmente ~/.dsh; o Desktop instalado usa o diretório escolhido na primeira execução. O compartilhamento depende dessa escolha.
+Para iniciar apenas a versão web a partir do código-fonte, use `pnpm dsh web`. Ela usa `DSH_HOME`, geralmente `~/.dsh` quando a variável não está definida. O aplicativo desktop instalado usa o diretório selecionado no momento. Os dados importados não são sincronizados com a origem.
 
 ## Segurança, comunidade e licença
 

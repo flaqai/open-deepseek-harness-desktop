@@ -562,11 +562,13 @@ export class OptionalRuntimeManager {
     if (nodeModules === undefined) throw new Error('desktop: bundled Office engine path is unavailable')
     const kitPath = join(nodeModules, '@deepseek-ai', 'libreoffice-kit', 'package.json')
     const kit = JSON.parse(await readFile(kitPath, 'utf8')) as {
+      name?: string
       version?: string
       optionalDependencies?: Record<string, string>
     }
     const enginePackage = artifact.enginePackage
-    if (kit.version !== artifact.engineVersion || kit.optionalDependencies?.[enginePackage] !== kit.version) {
+    const kitVersion = artifact.source === 'npm' ? artifact.kitVersion ?? artifact.engineVersion : artifact.engineVersion
+    if (kit.name !== '@deepseek-ai/libreoffice-kit' || kit.version !== kitVersion || kit.optionalDependencies?.[enginePackage] !== artifact.engineVersion) {
       throw new Error(`desktop: bundled Office engine identity does not match ${artifact.enginePackage}@${artifact.engineVersion}`)
     }
     const engineRoot = join(nodeModules, ...enginePackage.split('/'))
@@ -574,9 +576,9 @@ export class OptionalRuntimeManager {
       name?: string
       version?: string
     }
-    if (engine.name !== enginePackage || engine.version !== kit.version
+    if (engine.name !== enginePackage || engine.version !== artifact.engineVersion
       || !await exists(join(engineRoot, 'prebuilds.json'))) {
-      throw new Error(`desktop: bundled Office engine ${enginePackage}@${kit.version} is incomplete`)
+      throw new Error(`desktop: bundled Office engine ${enginePackage}@${artifact.engineVersion} is incomplete`)
     }
     return nodeModules
   }

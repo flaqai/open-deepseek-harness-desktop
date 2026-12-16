@@ -1,7 +1,7 @@
 /** Load the Harness-owned process inspector from the selected runtime, not Electron's dependency tree. */
 import { randomUUID } from 'node:crypto'
 import { spawn } from 'node:child_process'
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -276,16 +276,46 @@ export async function loadProcessObserver(
   let closing = false
   let journalFailure: unknown
   let journalWriting: Promise<void> | undefined
+  let journalDirty = false
+  let journalClosed = false
+  let saved: { body: string; stamp: string } | undefined
+  const stamp = async (path: string): Promise<string | undefined> => {
+    try {
+      const info = await lstat(path, { bigint: true })
+      if (info.isFile()) return [info.dev, info.ino, info.size, info.mtimeNs, info.ctimeNs].join(':')
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    }
+    return undefined
+  }
+  const writeSnapshot = async (path: string): Promise<void> => {
+    const body = `${JSON.stringify(observer.recoveryJournal())}\n`
+    if (saved?.body === body && await stamp(path) === saved.stamp) return
+    await mkdir(dirname(path), { recursive: true })
+    const temporary = `${path}.${process.pid}.tmp`
+    await writeFile(temporary, body, { mode: 0o600 })
+    await rename(temporary, path)
+    const current = await stamp(path)
+    saved = current === undefined ? undefined : { body, stamp: current }
+  }
   const persist = (): Promise<void> => {
-    if (recoveryPath === undefined) return Promise.resolve()
-    if (journalWriting !== undefined) return journalWriting
-    journalWriting = (async () => {
-      const document = observer.recoveryJournal()
-      await mkdir(dirname(recoveryPath), { recursive: true })
-      const temporary = `${recoveryPath}.${process.pid}.tmp`
-      await writeFile(temporary, `${JSON.stringify(document)}\n`, { mode: 0o600 })
-      await rename(temporary, recoveryPath)
-    })().catch((error: unknown) => { journalFailure = error; throw error }).finally(() => { journalWriting = undefined })
+    if (recoveryPath === undefined || journalClosed) return Promise.resolve()
+    // A preserve or registration during an atomic write must reach disk before
+    // its caller resumes. Coalesce bursts into one trailing snapshot.
+    journalDirty = true
+    journalWriting ??= (async () => {
+      try {
+        while (journalDirty) {
+          journalDirty = false
+          await writeSnapshot(recoveryPath)
+        }
+      } catch (error) {
+        journalFailure = error
+        throw error
+      } finally {
+        journalWriting = undefined
+      }
+    })()
     return journalWriting
   }
   const journalTimer = recoveryPath === undefined ? undefined : setInterval(() => { void persist().catch(() => {}) }, 2_000)
@@ -320,6 +350,9 @@ export async function loadProcessObserver(
       const observerOutcome = await Promise.allSettled([observer.stopAll(graceMs, forceMs)])
       const failures = [...nativeOutcomes, ...observerOutcome]
         .filter((result): result is PromiseRejectedResult => result.status === 'rejected')
+      // Late handle completion callbacks must not recreate a deleted journal.
+      journalClosed = failures.length === 0
+      await journalWriting?.catch(() => { /* Report alongside native cleanup failures below. */ })
       if (journalFailure !== undefined) failures.push({ status: 'rejected', reason: journalFailure })
       if (failures.length > 0) throw new AggregateError(failures.map((result): unknown => result.reason), 'desktop: managed process cleanup failed')
       if (recoveryPath !== undefined) await rm(recoveryPath, { force: true })
@@ -327,7 +360,11 @@ export async function loadProcessObserver(
     },
     stop: async (id) => {
       const native = handles.get(id)
-      if (native === undefined) return observer.stopOne(id)
+      if (native === undefined) {
+        await observer.stopOne(id)
+        await persist()
+        return
+      }
       native.snapshot = { ...native.snapshot, phase: 'stopping' }
       native.handle.terminate()
       if (!await native.handle.waitForExit(AbortSignal.timeout(15_000))) {

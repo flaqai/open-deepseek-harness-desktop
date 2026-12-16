@@ -3,7 +3,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import {
-  chmod, copyFile, lstat, mkdir, readFile, readdir, rename, rm, writeFile,
+  chmod, copyFile, lstat, mkdir, readFile, readdir, rename, rm, rmdir, writeFile,
 } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { parseDocument } from 'yaml'
@@ -626,6 +626,19 @@ async function copyIndependentDesktopData(
       await copySafeTree(source, join(staging, entry), entry, skippedSymlinks)
       if (skippedSymlinks.length === skippedBefore) copied.push(entry)
     }
+    // The session log stores references, not the attachment bytes. Never follow
+    // a linked parent, and leave caches and unknown store versions behind.
+    const attachments = join(sourceDshHome, 'attachments')
+    if (await pathExists(attachments)) {
+      const parent = await lstat(attachments)
+      const store = join('attachments', 'v1')
+      if (parent.isSymbolicLink()) skippedSymlinks.push('attachments')
+      else if (parent.isDirectory() && await pathExists(join(sourceDshHome, store))) {
+        const skippedBefore = skippedSymlinks.length
+        await copySafeTree(join(sourceDshHome, store), join(staging, store), store, skippedSymlinks)
+        if (skippedSymlinks.length === skippedBefore) copied.push(store)
+      }
+    }
     if (resetOnboarding) await resetImportedOnboardingSettings(join(staging, 'settings.yaml'))
     const restorePlan = await extractImportedPluginRestorePlan(sourceDshHome)
     await writeImportedPluginRestorePlan(staging, restorePlan)
@@ -639,7 +652,8 @@ async function copyIndependentDesktopData(
         throw new Error('desktop: offline plugin transfer changed during import')
       }
     }
-    if (await pathExists(targetDshHome)) await rm(targetDshHome, { recursive: true })
+    // A concurrent writer may have populated the destination during staging.
+    if (await pathExists(targetDshHome)) await rmdir(targetDshHome)
     await rename(staging, targetDshHome)
   } catch (error) {
     await rm(staging, { recursive: true, force: true })

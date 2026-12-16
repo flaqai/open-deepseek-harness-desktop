@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { scrubEnvironment, SourceUpdater } from '../src/source-updater.ts'
 
 function git(cwd: string, ...args: string[]): string {
@@ -28,6 +28,7 @@ function commit(root: string, file: string, content: string, message: string): s
 
 function fixture(): { upstream: string; checkout: string; initial: string } {
   const parent = mkdtempSync(join(tmpdir(), 'dsh-source-updater-'))
+  onTestFinished(() => { rmSync(parent, { recursive: true, force: true }) })
   const upstream = join(parent, 'upstream')
   const checkout = join(parent, 'checkout')
   git(parent, 'init', '-b', 'master', upstream)
@@ -125,6 +126,9 @@ describe('desktop source updater', () => {
     expect(scrubEnvironment({
       PATH: '/bin',
       DEEPSEEK_API_KEY: 'secret',
+      GIT_CONFIG_COUNT: '1',
+      GIT_CONFIG_KEY_0: 'http.extraHeader',
+      GIT_CONFIG_VALUE_0: 'secret',
       npm_TOKEN: 'secret',
       ORDINARY: 'visible',
     })).toEqual({ PATH: '/bin', ORDINARY: 'visible' })

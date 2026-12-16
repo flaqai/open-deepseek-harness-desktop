@@ -14,6 +14,7 @@ import {
   seedBundledPluginsBatch,
   type BundledPluginManifestEntry,
 } from '../src/bundled-plugin-seed.ts'
+import { disableRecoveryPlugin } from '../src/recovery-plugins.ts'
 
 const roots: string[] = []
 
@@ -614,6 +615,60 @@ describe('bundled plugin seed', () => {
     })).resolves.toBe('upgraded')
     expect(JSON.parse(await readFile(join(candidateHome, 'bundled-plugins/dshmarket.seeded.json'), 'utf8')))
       .toMatchObject({ schema: 4, ownership: 'desktop-archive', installedVersion: options.entry.version })
+  })
+
+  it('preserves a recovery-disabled archive across upgrades until the user explicitly restores it', async () => {
+    const options = await fixture()
+    const install = successfulInstall(options)
+    await seedBundledPlugin({ ...options, install })
+    const profile = join(options.dshHome, 'profiles/web')
+    const marker = join(options.dshHome, 'bundled-plugins/dshmarket.seeded.json')
+    const originalMarker = await readFile(marker, 'utf8')
+    await writeFile(join(profile, 'node_modules/dshmarket/package.json'), JSON.stringify({
+      name: options.entry.packageName, version: options.entry.version, dsh: { bundle: { patch: ['patch.yml'] } },
+    }))
+    await disableRecoveryPlugin(options.dshHome, options.entry.packageName)
+    const disabledManifest = await readFile(join(profile, 'package.json'), 'utf8')
+    const entry = { ...options.entry, version: '1.19.0' }
+    install.mockClear()
+    const prepare = vi.fn()
+
+    await expect(bundledPluginSeedIsSettled(options.dshHome, entry)).resolves.toBe(true)
+    await expect(seedBundledPlugin({ ...options, entry, install, prepare })).resolves.toBe('preserved-user-version')
+    expect(prepare).not.toHaveBeenCalled()
+    expect(install).not.toHaveBeenCalled()
+    expect(await readFile(marker, 'utf8')).toBe(originalMarker)
+    expect(await readFile(join(profile, 'package.json'), 'utf8')).toBe(disabledManifest)
+
+    await expect(seedBundledPlugin({ ...options, entry, install, restoreBundledVersion: true })).resolves.toBe('upgraded')
+    expect(install).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(await readFile(join(profile, 'package.json'), 'utf8')))
+      .toMatchObject({ dsh: { profile: { bundles: ['dshmarket'] } } })
+  })
+
+  it.each([
+    ['missing bundle list', undefined, 'dshmarket', 'patch.yml'],
+    ['malformed bundle list', [null], 'dshmarket', 'patch.yml'],
+    ['wrong installed package', [], 'other', 'patch.yml'],
+    ['missing patch metadata', [], 'dshmarket', undefined],
+    ['missing installed package', [], undefined, undefined],
+    ['protected bundle', [], '@deepseek-ai/dsh-base', 'patch.yml'],
+  ] as const)('does not mistake %s for a disabled plugin', async (_, bundles, name, patch) => {
+    const options = await fixture()
+    const entry = { ...options.entry, packageName: name === '@deepseek-ai/dsh-base' ? name : 'dshmarket' }
+    const profile = join(options.dshHome, 'profiles/web')
+    const installed = join(profile, 'node_modules', entry.packageName)
+    await mkdir(installed, { recursive: true })
+    await writeFile(join(profile, 'package.json'), JSON.stringify({
+      dependencies: { [entry.packageName]: '1.0.0' }, dsh: { profile: { bundles } },
+    }))
+    if (name) await writeFile(join(installed, 'package.json'), JSON.stringify({
+      name, version: '1.0.0', dsh: { bundle: { patch } },
+    }))
+    const install = vi.fn()
+    await expect(seedBundledPlugin({ ...options, entry, install })).resolves.toBe('unresolved')
+    await expect(bundledPluginSeedIsSettled(options.dshHome, entry)).resolves.toBe(false)
+    expect(install).not.toHaveBeenCalled()
   })
 
   it('records a declared dependency with missing package files as unresolved', async () => {

@@ -54,7 +54,7 @@ En el primer inicio, el cliente comprueba el directorio oficial predeterminado ~
 
 ### Importar a un entorno independiente
 
-Copia configuración, credenciales, sesiones, información de espacios de trabajo, presets de Agent, Skills y estado de conexiones sin modificar el origen. No copia Profiles, node_modules, archivos de bloqueo, runtimes de plugins, registros de cuarentena o salud ni identificadores anónimos. Los plugins se reinstalan en el Profile de Desktop y los cambios posteriores quedan separados del CLI/Web oficial.
+Copia configuración, credenciales, sesiones, información de espacios de trabajo, presets de Agent, Skills y estado de conexiones sin modificar el origen. No copia Profiles, node_modules, archivos de bloqueo, runtimes de plugins, registros de cuarentena o salud ni identificadores anónimos. Los plugins se reinstalan en el Profile de Desktop y los cambios posteriores quedan separados del CLI/Web oficial. Al crear una copia independiente desde la edición oficial o comunitaria, también se copian los archivos adjuntos de las sesiones de `attachments/v1`. Los adjuntos que faltan no se añaden automáticamente a los directorios existentes.
 
 ### Reutilizar una configuración del escritorio comunitario
 
@@ -68,7 +68,7 @@ Crea un directorio independiente y vacío sin leer ni importar configuración, s
 
 Tanto **Importar a un entorno independiente** como **Empezar desde cero** permiten elegir antes de continuar entre la ubicación administrada predeterminada y una carpeta vacía personalizada. Esa carpeta se convierte en la raíz de datos independiente del cliente; el origen no se modifica ni se sincroniza. En Windows, las sesiones, los Profiles de plugins y otros datos crecientes pueden guardarse en D: u otra unidad no perteneciente al sistema para reducir la presión sobre C:.
 
-Después de completar la configuración inicial, el directorio de datos todavía se puede cambiar desde **Ajustes → Ajustes generales**. Se puede volver al directorio independiente del cliente, usar directamente el `~/.dsh` oficial, elegir otro directorio DSH existente o crear una configuración nueva en una carpeta vacía. El cambio solo selecciona el directorio que se usará tras reiniciar; no copia, mueve, combina ni elimina los datos originales. Una carpeta vacía vuelve a iniciar el proceso de primera instalación después del reinicio.
+En **Ajustes → Ajustes generales** puedes volver a abrir el selector de directorios para reutilizar un directorio verificado de la edición de escritorio de la comunidad, importar datos o empezar de cero. El directorio oficial `~/.dsh` solo aparece como origen de importación. El cambio se aplica al reiniciar. Si el entorno de inicio define `DSH_HOME`, se oculta el botón para cambiar de directorio.
 
 Después, el asistente permite configurar la API Key del modelo, conectar el acceso desde el teléfono, preparar bots IM como WeChat o Feishu y conectar Codex opcionalmente. Todos los pasos se pueden omitir y completar más tarde en Ajustes.
 
@@ -220,7 +220,7 @@ Instala Node.js ^22.19.0 o 24+ y pnpm 11.7.0:
     pnpm run build
     pnpm run dev:desktop
 
-Para Web usa pnpm dsh web. Web desde código usa el DSH_HOME actual (normalmente ~/.dsh); Desktop instalado usa el directorio elegido al primer inicio. Compartir datos depende de esa elección.
+Para iniciar solo la versión web desde el código fuente, usa `pnpm dsh web`. La versión web usa `DSH_HOME`, normalmente `~/.dsh` si no se ha definido. La aplicación de escritorio instalada usa el directorio seleccionado actualmente. Los datos importados no se sincronizan con el origen.
 
 ## Seguridad, comunidad y licencia
 

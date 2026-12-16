@@ -25,13 +25,13 @@ test('accepts only the fixed stages, targets, and trailing preview flag', () => 
   }
 })
 
-test('contracts preserve each platform check and add both shared runner checks', () => {
+test('contracts preserve each platform check and add shared runner checks', () => {
   const basenames = target => createSmokePlan({ stage: 'contracts', target }).steps[0].args.map(arg => arg.replaceAll('\\', '/').split('/').at(-1))
   assert.deepEqual(basenames('windows-x64'), ['--test', 'runtime-deploy-config.test.mjs', 'prepare-windows-installer-tools.test.mjs', 'collect-windows-smoke-evidence.test.mjs',
-    'windows-package-candidate.test.mjs', 'smoke-windows-zip.test.mjs', 'electron-package-probe.test.mjs', 'desktop-smoke.test.mjs'])
-  assert.deepEqual(basenames('macos-arm64'), ['--test', 'smoke-macos-package.test.mjs', 'electron-package-probe.test.mjs', 'desktop-smoke.test.mjs'])
+    'windows-package-candidate.test.mjs', 'smoke-windows-zip.test.mjs', 'electron-package-probe.test.mjs', 'desktop-upgrade-evidence.test.mjs', 'desktop-smoke.test.mjs'])
+  assert.deepEqual(basenames('macos-arm64'), ['--test', 'smoke-macos-package.test.mjs', 'electron-package-probe.test.mjs', 'desktop-upgrade-evidence.test.mjs', 'desktop-smoke.test.mjs'])
   assert.deepEqual(basenames('linux-x64'), ['--test', 'runtime-file-policy.test.mjs', 'workspace-runtime-packaging.test.mjs',
-    'packaged-resource-contract.test.mjs', 'electron-package-probe.test.mjs', 'desktop-smoke.test.mjs'])
+    'packaged-resource-contract.test.mjs', 'electron-package-probe.test.mjs', 'desktop-upgrade-evidence.test.mjs', 'desktop-smoke.test.mjs'])
   const journal = createSmokePlan({ stage: 'contracts', target: 'windows-x64' }).steps[1]
   assert.equal(journal.command, 'pwsh')
   assert.equal(journal.args.at(-1), join(import.meta.dirname, 'windows-smoke-journal.test.ps1'))

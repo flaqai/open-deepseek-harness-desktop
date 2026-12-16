@@ -109,6 +109,8 @@ Windows 辅助卸载向导默认保留本地配置和数据。用户可以主动
 
 社区复制现在采用与官方导入相同的可迁移边界，同时保留社区配置已经完成的 onboarding 状态。它会复制受支持的设置、凭据、会话、工作区元数据、预设、Skill、连接状态与插件业务存储，但不复制 Profile、`node_modules`、pnpm store、锁文件、预置标记和已安装插件代码。来源 Profile 只用于生成有序插件恢复清单和精确布尔型 `allowBuilds` 规则。首次准备会优先从安装包内经过校验的归档安装相同预设，其余可迁移的 registry、npm alias 和不含凭据的 Git 插件由现有导入插件流程提供下载恢复；本地来源与带凭据来源仍会列出不支持原因。应用用带版本的设置标记区分这种可迁移流程；旧版本已经复制完成、且没有该标记的目录继续保留完整 Profile，不会被本次变更重建。
 
+从官方或社区目录新建独立副本时，客户端会同时复制 `attachments/v1`，跳过符号链接。请为附件预留磁盘空间。已有副本不会自动回填。导入期间若其他进程写入目标目录，客户端会保留这些文件并中止导入。
+
 跨电脑迁移时，在源电脑打开“设置 → 插件恢复”并选择原配置目录。选中要导出的已安装插件，再填写目标电脑的操作系统、CPU 架构和精确系统 release，而不是桌面客户端版本。源电脑可以联网获取 registry 的原始 `.tgz` 归档与传递依赖；也可以复用源 home 内已经过验证的归档。将生成的单个 `.tgz` 迁移包与另行复制的原配置目录一起带到目标电脑。迁移包不包含会话、凭据或正在使用的 `node_modules` 目录。
 
 目标电脑的导入页会显示系统、CPU 架构和精确系统 release。将这些显示值填入源电脑的导出表单。
@@ -162,6 +164,14 @@ Computer Use Native 同时预装当前官方接入及 `@trycua/cua-driver` 原�
 桌面运行时预装 Playwright MCP 与 Chrome DevTools MCP 浏览器接入及其生产依赖。本机存在 Chrome 或 Chromium 且没有既有浏览器偏好时，一次性启动候选会启用 Playwright，DevTools 保持未选择。既有后端选择和明确停用配置保持不变。缺少浏览器时应用继续启动并显示可操作的诊断，下次启动可重试默认配置。浏览器 MCP 进程只随会话启动。构建禁止浏览器下载，并检查运行时不含浏览器可执行文件或 Playwright 浏览器缓存；接入复用另外安装的 Chrome 或 Chromium。
 
 在仓库根目录运行 `node apps/desktop/scripts/desktop-smoke.mjs <contracts|unpacked|package> <windows-x64|macos-arm64|macos-x64|linux-x64> --plan`，可预览固定验收命令而不执行。`contracts` 检查验收规则；`unpacked` 仅检查 Windows 未压缩应用；`package` 在匹配的原生宿主上检查已有目标产物。Windows 保留安装后启动、升级、卸载、CLI 和插件验收。macOS 通过原生入口检查最终 DMG 与 ZIP；Linux 只校验打包资源，不代表完成安装验收。
+
+下一次原生升级验收保留 Windows 0.2.1-alpha.2 安装器测试。另在各平台运行以下命令，为每种格式从 0.2.3-alpha.4 和 0.3.0-rc.2 分别升级。TARGET 沿用上述平台名，VERSION 为新版语义版本。使用隔离的普通用户和模拟数据，先核对并填写新旧包 SHA-256。Windows 测试 EXE 和 ZIP，macOS 分别从 DMG 和 ZIP 替换应用，Linux 分别升级 DEB 和 RPM。对未继续写入的测试会话及其附件执行指纹命令，在升级前、首次启动、再次启动分别把结果和实际 version 填入 before、first、restart。实际打开历史和附件，验证离线跳过、更新失败回滚、在线来源及禁用偏好后逐项标记。脚本只检查记录完整性和一致性，需另存原生测试日志。
+
+```sh
+node apps/desktop/scripts/desktop-upgrade-evidence.mjs plan TARGET VERSION > report.json
+node apps/desktop/scripts/desktop-upgrade-evidence.mjs fingerprint SESSION_FILE ATTACHMENT_FILE
+node apps/desktop/scripts/desktop-upgrade-evidence.mjs verify TARGET VERSION report.json
+```
 
 在架构匹配的 Mac 上使用下列命令构建 ad-hoc 签名、未公证的 macOS 软件包：
 

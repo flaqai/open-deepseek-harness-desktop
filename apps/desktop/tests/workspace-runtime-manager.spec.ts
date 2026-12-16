@@ -58,7 +58,7 @@ async function fixture(options: {
       integrity: options.corruptOfficeIntegrity === true
         ? `sha512-${Buffer.alloc(64).toString('base64')}`
         : `sha512-${createHash('sha512').update(officeBytes).digest('base64')}`,
-      payloadDigest: officeDigest, enginePackage: '@deepseek-ai/libreoffice-kit-darwin-arm64', engineVersion: '0.0.1',
+      payloadDigest: officeDigest, kitVersion: '0.0.2', enginePackage: '@deepseek-ai/libreoffice-kit-darwin-arm64', engineVersion: '0.0.1',
       url: 'https://registry.npmjs.org/@deepseek-ai/libreoffice-kit-darwin-arm64/-/libreoffice-kit-darwin-arm64-0.0.1.tgz',
     },
   }
@@ -120,7 +120,7 @@ async function fixture(options: {
     await mkdir(join(scope, 'libreoffice-kit-darwin-arm64'), { recursive: true })
     await mkdir(join(scope, 'libreoffice-kit'), { recursive: true })
     await writeFile(join(scope, 'libreoffice-kit', 'package.json'), JSON.stringify({
-      name: '@deepseek-ai/libreoffice-kit', version: '0.0.1',
+      name: '@deepseek-ai/libreoffice-kit', version: '0.0.2',
       optionalDependencies: { '@deepseek-ai/libreoffice-kit-darwin-arm64': '0.0.1' },
     }))
     await writeFile(join(scope, 'libreoffice-kit-darwin-arm64', 'package.json'), JSON.stringify({
@@ -153,6 +153,20 @@ describe('OptionalRuntimeManager', () => {
     const job = await manager.start('office')
     await expect(settle(manager, job.jobId)).resolves.toMatchObject({ phase: 'failed' })
     expect(fetchCount()).toBe(0)
+  })
+
+  it('rejects a different Office kit even when both versions match', async () => {
+    const { manager, root } = await fixture({ bundledOffice: true })
+    const manifest = join(root, 'harness', 'node_modules', '@deepseek-ai', 'libreoffice-kit', 'package.json')
+    await writeFile(manifest, (await readFile(manifest, 'utf8')).replace('"@deepseek-ai/libreoffice-kit"', '"wrong-kit"'))
+    await expect(manager.officeNodeModules()).resolves.toBeUndefined()
+  })
+
+  it.each(['libreoffice-kit', 'libreoffice-kit-darwin-arm64'])('rejects an unexpected bundled %s version', async (name) => {
+    const { manager, root } = await fixture({ bundledOffice: true })
+    const manifest = join(root, 'harness', 'node_modules', '@deepseek-ai', name, 'package.json')
+    await writeFile(manifest, (await readFile(manifest, 'utf8')).replace(/"version":"[^"]+"/u, '"version":"9.9.9"'))
+    await expect(manager.officeNodeModules()).resolves.toBeUndefined()
   })
 
   it('resolves bundled Office from the runtime location selected after archive extraction', async () => {

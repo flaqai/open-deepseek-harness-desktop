@@ -40,7 +40,7 @@ export async function verifyBundledOfficeIdentity(staging, target, fragmentPath)
   const kit = JSON.parse(await readFile(join(nodeModules, '@deepseek-ai', 'libreoffice-kit', 'package.json'), 'utf8'))
   const enginePackage = `@deepseek-ai/libreoffice-kit-${selectOfficeEngine(kit, target)}`
   const engine = JSON.parse(await readFile(join(nodeModules, enginePackage, 'package.json'), 'utf8'))
-  if (kit.version !== expected?.engineVersion || enginePackage !== expected?.enginePackage
+  if (kit.name !== '@deepseek-ai/libreoffice-kit' || kit.version !== (expected?.kitVersion ?? expected?.engineVersion) || enginePackage !== expected?.enginePackage
     || kit.optionalDependencies?.[enginePackage] !== engine.version
     || engine.name !== enginePackage || engine.version !== expected?.engineVersion) {
     throw new Error(`Office deployment differs from signed metadata: expected ${String(expected?.enginePackage)}@${String(expected?.engineVersion)}, `

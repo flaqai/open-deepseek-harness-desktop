@@ -194,6 +194,7 @@ function dependencyMatchesBundledEntry(
 interface BundledDependencyState {
   readonly present: boolean
   readonly bundleRegistered: boolean
+  readonly disabledBundle?: boolean
   readonly desktopOwned: boolean
   readonly registryManaged: boolean
   readonly exactRegistryVersion?: string
@@ -206,6 +207,17 @@ interface BundledDependencyState {
 function pathIsWithin(parent: string, candidate: string): boolean {
   const path = relative(resolve(parent), resolve(candidate))
   return path === '' || (!path.startsWith('..') && !path.startsWith('/') && !path.startsWith('\\'))
+}
+
+// Recovery deselects optional Web bundles while retaining their dependency and files.
+// Missing or malformed registration data alone is not evidence of a user choice.
+async function isOptionalWebBundle(name: string, patch: unknown): Promise<boolean> {
+  const hasPatch = typeof patch === 'string' && patch.length > 0
+    || Array.isArray(patch) && patch.length > 0 && patch.every(value => typeof value === 'string' && value.length > 0)
+  if (!hasPatch) return false
+  const { PROFILE_TEMPLATES, PROTECTED_PLUGINS } = await import('@deepseek-ai/dsh-official-bundles')
+  return !PROTECTED_PLUGINS.has(name)
+    && !Object.values(PROFILE_TEMPLATES).some(template => template.bundles.some(bundle => bundle === name))
 }
 
 async function bundledDependencyState(
@@ -227,8 +239,8 @@ async function bundledDependencyState(
     }
     const [dependencyName, dependencySpec] = dependency
     const profile = manifest as typeof manifest & { dsh?: { profile?: { bundles?: unknown } } }
-    const bundleRegistered = Array.isArray(profile.dsh?.profile?.bundles)
-      && profile.dsh.profile.bundles.includes(dependencyName)
+    const bundles = profile.dsh?.profile?.bundles
+    const bundleRegistered = Array.isArray(bundles) && bundles.includes(dependencyName)
     const filePath = typeof dependencySpec === 'string' && dependencySpec.startsWith('file:')
       ? resolve(dirname(packagePath), dependencySpec.slice('file:'.length))
       : undefined
@@ -246,6 +258,7 @@ async function bundledDependencyState(
       && valid(registrySpecifier) !== null
       ? registrySpecifier
       : undefined
+    let disabledBundle = false
     let installedVersion: string | undefined
     try {
       const nodeModules = join(dirname(packagePath), 'node_modules')
@@ -254,11 +267,17 @@ async function bundledDependencyState(
         const installed = JSON.parse(await readFile(installedPackagePath, 'utf8')) as {
           name?: unknown
           version?: unknown
+          dsh?: { bundle?: { patch?: unknown } }
         }
         if (installed.name === entry.packageName
           && typeof installed.version === 'string'
           && valid(installed.version) !== null) {
           installedVersion = installed.version
+          if (!bundleRegistered && entry.profile === 'web' && dependencyName === entry.packageName
+            && typeof manifest.dependencies?.[dependencyName] === 'string'
+            && Array.isArray(bundles) && bundles.every(name => typeof name === 'string')) {
+            disabledBundle = await isOptionalWebBundle(dependencyName, installed.dsh?.bundle?.patch)
+          }
         }
       }
     } catch (error) {
@@ -285,6 +304,7 @@ async function bundledDependencyState(
     return {
       present: true,
       bundleRegistered,
+      disabledBundle,
       desktopOwned,
       registryManaged,
       ...(exactRegistryVersion === undefined ? {} : { exactRegistryVersion }),
@@ -416,7 +436,7 @@ export async function hasLegacyBundledPluginSeedMarker(
   return marker !== undefined && marker.schema < 2
 }
 
-/** Return true when startup can trust an exact durable marker without invoking pnpm. */
+/** Skip startup work for a disabled bundle or an exact durable marker. */
 export async function bundledPluginSeedIsSettled(
   dshHome: string,
   entry: BundledPluginManifestEntry,
@@ -425,15 +445,16 @@ export async function bundledPluginSeedIsSettled(
 ): Promise<boolean> {
   assertBundledPluginManifestEntry(entry)
   const marker = await readSeedMarker(join(dshHome, 'bundled-plugins', `${entry.seedId}.seeded.json`))
-  if (marker === undefined) return false
-  if (repairLegacyMarker && marker.schema < 2) return false
-  if (marker.schema < 4) return false
-  if (marker.handledBundledVersion !== entry.version) return false
   const dependency = await bundledDependencyState(
     join(dshHome, 'profiles', entry.profile, 'package.json'),
     [join(dshHome, 'bundled-plugins'), join(sourceDshHome, 'bundled-plugins')],
     entry,
   )
+  if (dependency.disabledBundle && !marker?.damaged) return true
+  if (marker === undefined) return false
+  if (repairLegacyMarker && marker.schema < 2) return false
+  if (marker.schema < 4) return false
+  if (marker.handledBundledVersion !== entry.version) return false
   if (marker.state === 'removed') return !dependency.present
   if (marker.state !== 'installed'
     || !dependency.present
@@ -616,6 +637,10 @@ export async function seedBundledPlugin(options: SeedBundledPluginOptions): Prom
     ownership,
   })
 
+  if (!restoreBundledVersion && dependency.disabledBundle && !marker?.damaged) {
+    onProgress?.({ stage: 'configuring', progress: 100 })
+    return 'preserved-user-version'
+  }
   if (!restoreBundledVersion && marker?.damaged === true) {
     if (!dependency.present || !dependency.bundleRegistered || dependency.installedVersion === undefined) {
       await writeMarker(markerPath, entry, dependency, 'unresolved', 'user')

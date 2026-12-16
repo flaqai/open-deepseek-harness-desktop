@@ -22,6 +22,7 @@ export interface WorkspaceRuntimeNpmOfficeArtifact {
   readonly fileName: string
   readonly size: number
   readonly integrity: string
+  readonly kitVersion?: string
   readonly payloadDigest: string
   readonly enginePackage: string
   readonly engineVersion: string
@@ -128,6 +129,7 @@ function officeArtifact(
       fileName: string(source, 'fileName', NPM_FILE_NAME),
       size: source.size as number,
       integrity: string(source, 'integrity', INTEGRITY),
+      ...(source.kitVersion === undefined ? {} : { kitVersion: string(source, 'kitVersion', VERSION) }),
       payloadDigest: string(source, 'payloadDigest', DIGEST),
       enginePackage: string(source, 'enginePackage'),
       engineVersion: string(source, 'engineVersion', VERSION),

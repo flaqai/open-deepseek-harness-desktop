@@ -34,7 +34,7 @@ export function createSmokePlan(request, repositoryRoot = REPOSITORY_ROOT, node 
   let scope = stage === 'contracts' ? 'contracts' : 'native-package'
   let steps
   if (stage === 'contracts') {
-    const shared = ['electron-package-probe.test.mjs', 'desktop-smoke.test.mjs']
+    const shared = ['electron-package-probe.test.mjs', 'desktop-upgrade-evidence.test.mjs', 'desktop-smoke.test.mjs']
     const tests = target === 'windows-x64'
       ? ['runtime-deploy-config.test.mjs', 'prepare-windows-installer-tools.test.mjs', 'collect-windows-smoke-evidence.test.mjs', 'windows-package-candidate.test.mjs', 'smoke-windows-zip.test.mjs', ...shared]
       : target === 'linux-x64'
