@@ -12,9 +12,9 @@ Idiomas: [简体中文](../../README.md) · [English](README.en.md) · [日本�
 
 > [!IMPORTANT]
 >
-> **[v0.2.3-alpha.4 ya está disponible](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.2.3-alpha.4)** · [CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/odsh-v0.2.3-alpha.4) · [SHA256SUMS](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.4/SHA256SUMS)
+> **[v0.3.0-rc.2 ya está disponible](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.3.0-rc.2)** · [CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/odsh-v0.3.0-rc.2) · [SHA256SUMS](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.2/SHA256SUMS)
 >
-> [DeepSeek Harness `dsh-v0.2.3-alpha.4`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.4) · Compatible con DeepSeek 4.1-1017 (DeepSeek-V4.1-Flash, actualización 1017).
+> [DeepSeek Harness `dsh-v0.3.0-rc.2`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.2) · Compatible con DeepSeek 4.1-1017 (DeepSeek-V4.1-Flash, actualización 1017).
 
 Open DeepSeek Harness Desktop es una distribución independiente y mantenida por la comunidad de [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Los instaladores incluyen Node.js, pnpm y el runtime de Harness, de modo que puedes configurar modelos, ejecutar sesiones de programación, inspeccionar la ejecución, administrar plugins y Skills, y conectar herramientas externas o bots IM sin preparar un entorno de desarrollo.
 
@@ -22,11 +22,11 @@ Open DeepSeek Harness Desktop es una distribución independiente y mantenida por
 >
 > Este repositorio no es un producto oficial de DeepSeek. Sigue en fase preliminar y pueden evolucionar el formato de datos, las políticas de compatibilidad y la instalación.
 
-## Novedades de 0.2.3-alpha.4
+## Novedades de 0.3.0-rc.2
 
-- El inicio y la carga de conversaciones son más rápidos. El menú del espacio de trabajo permite archivar todas sus conversaciones.
-- Se conservan los saltos de línea junto a las citas y se puede citar el último párrafo de una respuesta. En macOS, el primer clic en una ventana inactiva ejecuta la acción elegida.
-- Better Sidebar se ha retirado temporalmente de los preajustes porque usa una API de sesiones eliminada. Si un perfil existente no se inicia, desactiva el plugin en el modo de diagnóstico y vuelve a intentarlo.
+- Tras una actualización, puedes elegir qué plugins de npm actualizar desde la pantalla de inicio u omitir la comprobación. Las fuentes en línea ya configuradas tienen prioridad sobre los plugins incluidos con el mismo nombre.
+- En macOS y Windows, puedes activar Computer Use oficial desde la configuración de plugins integrados. Las configuraciones existentes de TryCua siguen funcionando.
+- El fondo de inicio sigue el tema de escritorio. Esta versión también incorpora correcciones para el campo `agents` de perfiles antiguos y para la expansión del panel de sesiones.
 
 ## Funciones principales actuales
 
@@ -194,7 +194,7 @@ Admite sistema, claro, oscuro y ocho temas de producto, ocho ilustraciones inclu
 
 ## Descargar e instalar
 
-Descarga el archivo apropiado desde [GitHub Releases](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.2.3-alpha.4).
+Descarga el archivo apropiado desde [GitHub Releases](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.3.0-rc.2).
 
 | Sistema | Arquitectura | Paquete |
 | --- | --- | --- |

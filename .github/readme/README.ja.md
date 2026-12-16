@@ -16,9 +16,9 @@
 
 > [!IMPORTANT]
 >
-> **[v0.2.3-alpha.4 を公開しました](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.2.3-alpha.4)** · [CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/odsh-v0.2.3-alpha.4) · [SHA256SUMS](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.4/SHA256SUMS)
+> **[v0.3.0-rc.2 を公開しました](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.3.0-rc.2)** · [CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/odsh-v0.3.0-rc.2) · [SHA256SUMS](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.2/SHA256SUMS)
 >
-> [DeepSeek Harness `dsh-v0.2.3-alpha.4`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.4) · DeepSeek 4.1-1017（DeepSeek-V4.1-Flash、1017 更新）に対応。
+> [DeepSeek Harness `dsh-v0.3.0-rc.2`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.2) · DeepSeek 4.1-1017（DeepSeek-V4.1-Flash、1017 更新）に対応。
 
 Open DeepSeek Harness Desktop は、[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) を基盤とする、コミュニティ運営の独立したデスクトップ配布版です。Node.js、pnpm、Harness ランタイムをインストーラーに同梱し、モデル設定、コーディングセッション、実行履歴、プラグイン、Skill、外部コーディングツール、IM ボットを一つのアプリで扱えます。
 
@@ -26,11 +26,11 @@ Open DeepSeek Harness Desktop は、[DeepSeek Harness](https://github.com/deepse
 >
 > 本リポジトリは DeepSeek の公式製品ではありません。現在もプレビュー段階であり、データ形式、互換性ポリシー、インストール方法は今後変更される可能性があります。
 
-## 0.2.3-alpha.4 の新機能
+## 0.3.0-rc.2 の新機能
 
-- 起動と会話の読み込みが速くなり、ワークスペースメニューにすべての会話をアーカイブする項目が加わりました。
-- 引用の前後に入力した改行が保持され、返信の最後の段落も引用できます。macOS では非アクティブなワークスペースウィンドウの初回クリックで操作が実行されます。
-- Better Sidebar は廃止された会話 API を使用するため、一時的に同梱対象から外れました。既存のプロファイルで起動できない場合は、診断モードでプラグインを無効にして再試行してください。
+- アップグレード後の起動画面で、更新する npm プラグインを個別に選択できます。確認をスキップして起動することもできます。同名の同梱プラグインより、既存のオンラインソースが優先されます。
+- macOS と Windows では、組み込みプラグインの設定で公式の Computer Use を有効にできます。既存の TryCua 設定も引き続き利用できます。
+- 起動画面の背景がデスクトップテーマに連動します。旧プロファイルの `agents` フィールドとセッションパネルの展開に関する上流の修正も取り込みました。
 
 ## 現在の主な機能
 
@@ -207,7 +207,7 @@ Cordis の Context、Service、Symbol はバージョン番号だけでなく物
 
 ## ダウンロードとインストール
 
-[GitHub Releases](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.2.3-alpha.4) から対象パッケージを入手してください。
+[GitHub Releases](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.3.0-rc.2) から対象パッケージを入手してください。
 
 | OS | アーキテクチャ | パッケージ |
 | --- | --- | --- |

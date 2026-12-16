@@ -12,9 +12,9 @@
 
 > [!IMPORTANT]
 >
-> **[v0.2.3-alpha.4 출시](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.2.3-alpha.4)** · [CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/odsh-v0.2.3-alpha.4) · [SHA256SUMS](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.2.3-alpha.4/SHA256SUMS)
+> **[v0.3.0-rc.2 출시](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.3.0-rc.2)** · [CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/odsh-v0.3.0-rc.2) · [SHA256SUMS](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.2/SHA256SUMS)
 >
-> [DeepSeek Harness `dsh-v0.2.3-alpha.4`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.4) · DeepSeek 4.1-1017(DeepSeek-V4.1-Flash, 1017 업데이트)을 지원합니다.
+> [DeepSeek Harness `dsh-v0.3.0-rc.2`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.2) · DeepSeek 4.1-1017(DeepSeek-V4.1-Flash, 1017 업데이트)을 지원합니다.
 
 Open DeepSeek Harness Desktop는 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)를 기반으로 하는 독립적인 커뮤니티 배포판입니다. 설치 프로그램에 Node.js, pnpm, Harness 런타임이 포함되어 모델 설정, 코딩 세션, 실행 기록, 플러그인과 Skill, 외부 코딩 도구 및 IM 봇을 별도 개발 환경 없이 사용할 수 있습니다.
 
@@ -22,11 +22,11 @@ Open DeepSeek Harness Desktop는 [DeepSeek Harness](https://github.com/deepseek-
 >
 > 이 저장소는 DeepSeek의 공식 제품이 아닙니다. 현재 프리뷰 단계이므로 데이터 형식, 플러그인 호환 정책, 설치 방식이 계속 변경될 수 있습니다.
 
-## 0.2.3-alpha.4의 새로운 기능
+## 0.3.0-rc.2의 새로운 기능
 
-- 시작 및 대화 로딩 속도가 개선되었으며, 작업 공간 메뉴에 모든 대화 보관 기능이 추가되었습니다.
-- 인용문 옆의 줄바꿈을 보존하고 응답의 마지막 문단도 인용할 수 있습니다. macOS에서는 비활성 작업 공간 창을 처음 클릭할 때 해당 동작이 실행됩니다.
-- Better Sidebar는 폐기된 세션 API를 사용하므로 기본 제공 목록에서 잠시 제외되었습니다. 기존 프로필이 시작되지 않으면 진단 모드에서 플러그인을 비활성화한 뒤 다시 시도하세요.
+- 업그레이드 후 시작 화면에서 업데이트할 npm 플러그인을 각각 선택하거나 확인을 건너뛸 수 있습니다. 이름이 같은 기본 제공 플러그인보다 기존 온라인 소스가 우선합니다.
+- macOS와 Windows에서는 기본 제공 플러그인 설정에서 공식 Computer Use를 활성화할 수 있습니다. 기존 TryCua 설정도 계속 사용할 수 있습니다.
+- 시작 화면 배경이 데스크톱 테마를 따릅니다. 이전 프로필의 `agents` 필드와 세션 패널 펼치기에 대한 업스트림 수정도 포함됩니다.
 
 ## 현재 주요 기능
 
@@ -194,7 +194,7 @@ Cordis Context, Service, Symbol은 버전 번호뿐 아니라 물리 모듈의 �
 
 ## 다운로드 및 설치
 
-[GitHub Releases](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.2.3-alpha.4)에서 운영체제에 맞는 파일을 다운로드하세요.
+[GitHub Releases](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.3.0-rc.2)에서 운영체제에 맞는 파일을 다운로드하세요.
 
 | 운영체제 | 아키텍처 | 패키지 |
 | --- | --- | --- |
