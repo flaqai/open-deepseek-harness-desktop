@@ -5,6 +5,7 @@ import type {
   CommunityFeedbackBridge, DesktopBridge, DesktopCliStatus, DesktopDownloadNetworkBridge,
   DesktopReleaseDownloadStatus, DesktopReleaseStatus, DesktopWebStatus,
 } from '../src/client/bridge.ts'
+import { ManagedProcessesRow } from '../src/client/ManagedProcessesRow.tsx'
 import { DesktopShellController } from '../src/client/controller.ts'
 import { DesktopPreferencesRow, type DesktopPreferencesRowProps } from '../src/client/DesktopPreferencesRow.tsx'
 import { DesktopAboutSection, type DesktopAboutSectionProps } from '../src/client/DesktopAboutSection.tsx'
@@ -611,4 +612,35 @@ describe('desktop corner update progress', () => {
       { phase: 'current', currentVersion: '0.1.0-rc.7' })} />)
     expect(screen.queryByRole('progressbar')).toBeNull()
   })
+})
+
+it('pauses hidden process reads and waits for both requests before refreshing', async () => {
+  vi.useFakeTimers()
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+  const first = Promise.withResolvers<never[]>()
+  const bridge = {
+    list: vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue([]),
+    persistentServices: vi.fn().mockReturnValueOnce(first.promise).mockResolvedValue([]),
+    stop: vi.fn(), approvePersistentService: vi.fn(), revokePersistentService: vi.fn(), preparePluginUninstall: vi.fn(),
+  }
+  try {
+    const view = render(<ManagedProcessesRow bridge={bridge} openLog={vi.fn()} t={t} />)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(bridge.list).not.toHaveBeenCalled()
+    visibility.mockReturnValue('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(8_000)
+    expect(bridge.list).toHaveBeenCalledOnce()
+    await act(async () => { first.resolve([]) })
+    expect(screen.getByText('offline')).toBeDefined()
+    await act(async () => { await vi.advanceTimersByTimeAsync(2_000) })
+    expect(screen.queryByText('offline')).toBeNull()
+    view.unmount()
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(bridge.list).toHaveBeenCalledTimes(2)
+  } finally {
+    visibility.mockRestore()
+    vi.useRealTimers()
+  }
 })

@@ -238,6 +238,8 @@ export const VIEWER_ENDPOINT_CLASSES = {
   'messageFeedback/delete': 'owner-only', // owner message feedback
   'messageFeedback/list': 'owner-only', // owner message feedback
   'messageFeedback/put': 'owner-only', // owner message feedback
+  'pluginInventory/diagnostics': 'owner-only',
+  'pluginInventory/quarantineNotice': 'owner-only',
   'pluginInventory/list': 'owner-only', // owner plugin inventory
   'mcpManager/probe': 'owner-only', // owner MCP server management
   'mcpManager/restart': 'owner-only', // owner MCP server management

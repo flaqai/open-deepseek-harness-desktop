@@ -34,6 +34,8 @@ export const remoteDefaultResponses: RemoteTable = {
     'llm/listConfigurableProviders': ok([]),
     // ui-settings-plugin-inventory reads the current plugin list for Settings.
     'pluginInventory/list': ok({ entries: [], dependencyHealth: { lastRepair: null, quarantined: [], issues: [], diagnosticMode: null } }),
+    'pluginInventory/diagnostics': ok({ entries: [], dependencyHealth: { lastRepair: null, quarantined: [], issues: [], diagnosticMode: null } }),
+    'pluginInventory/quarantineNotice': ok([]),
     // ui-agent-preset hero chip and header label on first mount.
     'agentPresets/list': ok({ presets: [] }),
     // cordis-client-runner `ClientCordisInspectRegistry.sync` at apply and on `connection/reset`.

@@ -31,6 +31,7 @@ import {
   type QuarantinedProfilePlugin,
   type ProfileDiagnostic,
   type ProfileDiagnosticReport,
+  type RuntimeResolution,
 } from '@deepseek-ai/dsh-app-boot'
 import type { SubprocessHandle } from '@deepseek-ai/dsh-subprocess'
 import * as ToolSubagent from '@deepseek-ai/dsh-tool-subagent'
@@ -54,6 +55,7 @@ import type {
   PluginFiberPhase,
   PluginInventoryEntry,
   PluginInventorySnapshot,
+  QuarantineNoticeItem,
   PluginInstallId,
   PluginInstallOutputRead,
   PluginInstallOutputRequest,
@@ -554,6 +556,10 @@ export class PluginInventoryGateway extends TypertRemoteService {
     profile: z.string().default('web'),
   })
 
+  private metadata = new Map<string, PluginLocalizedMeta | undefined>()
+  private resolution: RuntimeResolution | undefined
+  private pendingList: Promise<PluginInventorySnapshot> | undefined
+  private pendingDiagnostics: Promise<PluginInventorySnapshot> | undefined
   private readonly jobs = new Map<PluginInstallId, InstallJob>()
   private readonly doctorJobs = new Map<PluginDoctorId, DoctorJob>()
   private readonly activeTargets = new Map<string, PluginInstallId>()
@@ -569,6 +575,7 @@ export class PluginInventoryGateway extends TypertRemoteService {
     this.profile = config.profile ?? 'web'
     validateProfile(this.profile)
     cleanupStaleProgressFiles()
+    ctx.on('plugin-inventory/changed', () => { this.invalidateInventory() })
     ctx.effect(() => () => {
       for (const job of this.jobs.values()) {
         if (job.progressFile === undefined) continue
@@ -591,9 +598,8 @@ export class PluginInventoryGateway extends TypertRemoteService {
   }
 
   /**
-   * Read the Loader directly on every call. Cordis's internal plugin/status
-   * events already maintain Entry.fiber and Fiber.state, so a second cache
-   * would only add another lifecycle truth to keep synchronized.
+   * Concurrent callers share one read. Subsequent reads project live Loader
+   * state again and reuse only package metadata until the profile changes.
    *
    * When an agent-preset roster is composed, the snapshot also carries each
    * preset's composition rows, because those rows — not the Loader's own
@@ -604,8 +610,68 @@ export class PluginInventoryGateway extends TypertRemoteService {
    * compositions, management availability, and profile diagnostics.
    */
   @Remote('list')
-  async list(): Promise<PluginInventorySnapshot> {
-    const loaderInventory = await readPluginInventory(this.ctx)
+  list(): Promise<PluginInventorySnapshot> {
+    if (this.pendingList) return this.pendingList
+    const pending = this.readSnapshot(false).finally(() => {
+      if (this.pendingList === pending) this.pendingList = undefined
+    })
+    this.pendingList = pending
+    return pending
+  }
+
+  /**
+   * Read retained notices without scanning source or loading display metadata.
+   * @returns Unresolved quarantine notices for this profile.
+   */
+  @Remote('quarantineNotice')
+  quarantineNotice(): readonly QuarantineNoticeItem[] {
+    if (readLastProfileRepairReport(this.profile)?.status !== 'quarantined') return []
+    const active = new Set<string>()
+    for (const entry of this.ctx.loader.entries()) {
+      if (entry.fiber?.state === FIBER_STATE.ACTIVE) active.add(entry.options.name)
+    }
+    reconcileRestoredQuarantinedProfilePlugins({ binName: 'dsh', profile: this.profile }, active)
+    return listQuarantinedProfilePlugins()
+      .filter(record => record.profile === this.profile)
+      .map(({ quarantineId, packageName, reason }) => ({ quarantineId, packageName, reason }))
+  }
+
+  /**
+   * Inspect third-party source and refresh display metadata on explicit request.
+   * @returns A fresh inventory snapshot including diagnostic findings.
+   */
+  @Remote('diagnostics')
+  diagnostics(): Promise<PluginInventorySnapshot> {
+    if (this.pendingDiagnostics) return this.pendingDiagnostics
+    this.invalidateInventory()
+    const pending = this.readSnapshot(true).finally(() => {
+      if (this.pendingDiagnostics === pending) this.pendingDiagnostics = undefined
+    })
+    this.pendingDiagnostics = pending
+    return pending
+  }
+
+  private invalidateInventory(): void {
+    this.metadata = new Map()
+    this.pendingList = undefined
+    this.pendingDiagnostics = undefined
+  }
+
+  private async readSnapshot(inspect: boolean): Promise<PluginInventorySnapshot> {
+    const packages = this.ctx.get('pluginPackages')
+    if (packages?.resolution !== this.resolution) {
+      this.metadata = new Map()
+      this.resolution = packages?.resolution
+    }
+    const metadata = this.metadata
+    const loaderInventory = await readPluginInventory(this.ctx, (specifier, base) => {
+      const key = `${base}\0${specifier}`
+      if (!packages) return undefined
+      if (metadata.has(key)) return metadata.get(key)
+      const meta = packages.metaOf(specifier, base)
+      if (meta?.error === undefined) metadata.set(key, meta)
+      return meta
+    })
     const liveIssues: ProfileDiagnostic[] = []
     const activePackageNames = new Set<string>()
     for (const entry of this.ctx.loader.entries()) {
@@ -620,11 +686,11 @@ export class PluginInventoryGateway extends TypertRemoteService {
     )
     const lastRepair = readLastProfileRepairReport(this.profile)
     const currentDiagnostics = readCurrentDiagnostics(this.profile)
-    const issues = [
-      ...(currentDiagnostics?.issues ?? []),
+    const issues = [...(currentDiagnostics?.issues ?? [])]
+    if (inspect) issues.push(
       ...inspectProfileLegacySessionApi({ binName: 'dsh', profile: this.profile }),
       ...inspectProfileImmutableAgentInputMutation({ binName: 'dsh', profile: this.profile }),
-    ]
+    )
     for (const issue of liveIssues) {
       if (issues.some(candidate => candidate.code === issue.code
         && candidate.attribution?.entryId === issue.attribution?.entryId)) continue
@@ -692,7 +758,9 @@ export class PluginInventoryGateway extends TypertRemoteService {
   dismissDependencyHealth(request: PluginRepairNoticeRequest): boolean {
     validateProfile(request.profile)
     if (request.profile !== this.profile) throw new TypeError('pluginInventory: profile is not exposed by this host')
-    return clearLastProfileRepairReport(request.profile)
+    const cleared = clearLastProfileRepairReport(request.profile)
+    if (cleared) this.ctx.emit('plugin-inventory/changed')
+    return cleared
   }
 
   /**
@@ -736,7 +804,9 @@ export class PluginInventoryGateway extends TypertRemoteService {
     validateQuarantineId(request.quarantineId)
     const record = this.expectQuarantine(request.quarantineId)
     if (record.profile !== this.profile) throw new TypeError('pluginInventory: quarantine belongs to another profile')
-    return uninstallQuarantinedProfilePlugin(request.quarantineId)
+    const removed = uninstallQuarantinedProfilePlugin(request.quarantineId)
+    if (removed) this.ctx.emit('plugin-inventory/changed')
+    return removed
   }
 
   /**
@@ -891,7 +961,7 @@ export class PluginInventoryGateway extends TypertRemoteService {
   */
   @Remote('exportDiagnostics')
   async exportDiagnostics(): Promise<string> {
-    const snapshot = await this.list()
+    const snapshot = await this.diagnostics()
     const report: PluginDiagnosticExport = {
       schema: 'dsh/profile-diagnostic-export/v1',
       diagnosticSchema: 'dsh/profile-diagnostic/v2',
@@ -1253,6 +1323,7 @@ export class PluginInventoryGateway extends TypertRemoteService {
         delete job.progressFile
       }
       this.activeTargets.delete(job.target)
+      this.ctx.emit('plugin-inventory/changed')
     }
   }
 
@@ -1344,6 +1415,8 @@ export class PluginInventoryGateway extends TypertRemoteService {
         phase: 'failed',
         diagnostic: error instanceof Error ? error.message : String(error),
       }
+    } finally {
+      if (job.repair) this.ctx.emit('plugin-inventory/changed')
     }
   }
 }

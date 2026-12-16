@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import type { PluginInventorySnapshot } from '@deepseek-ai/dsh-api-remotes/client'
-import type { PluginRepairNoticeRequest } from '@deepseek-ai/dsh-host-plugin-inventory/types'
+import type { PluginRepairNoticeRequest, QuarantineNoticeItem } from '@deepseek-ai/dsh-host-plugin-inventory/types'
 import { Button, IconWarningOutline16, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import css from './QuarantineNotice.module.css'
 
-const POLL_INTERVAL_MS = 1_500
-
 /** Host operations used by the global, one-shot quarantine notice. */
 export interface QuarantineNoticeInjected {
   /** Read the durable repair notification and quarantine records. */
-  list: () => Promise<PluginInventorySnapshot>
+  list: () => Promise<readonly QuarantineNoticeItem[]>
+  /** Observe profile mutations or a new host connection. */
+  subscribe: (refresh: () => void) => () => void
   /** Acknowledge only the retained notification, without changing quarantine state. */
   dismissDependencyHealth: (request: PluginRepairNoticeRequest) => Promise<boolean>
   /** Open the existing diagnostics settings section. */
@@ -25,13 +24,11 @@ export type QuarantineNoticeProps =
 
 type Notice = {
   readonly fingerprint: string
-  readonly records: PluginInventorySnapshot['dependencyHealth']['quarantined']
+  readonly records: readonly QuarantineNoticeItem[]
 }
 
 /** Return a stable notification only while a quarantine repair remains unacknowledged. */
-export function quarantineNotice(snapshot: PluginInventorySnapshot): Notice | null {
-  if (snapshot.dependencyHealth.lastRepair?.status !== 'quarantined') return null
-  const records = snapshot.dependencyHealth.quarantined
+export function quarantineNotice(records: readonly QuarantineNoticeItem[]): Notice | null {
   if (records.length === 0) return null
   return {
     fingerprint: records.map(record => record.quarantineId).sort().join('\n'),
@@ -46,6 +43,7 @@ export function quarantineNotice(snapshot: PluginInventorySnapshot): Notice | nu
  */
 export function QuarantineNotice({
   list,
+  subscribe,
   dismissDependencyHealth,
   openDiagnostics,
   t,
@@ -54,34 +52,39 @@ export function QuarantineNotice({
   const [actionError, setActionError] = useState(false)
   const acknowledged = useRef<string | null>(null)
 
-  const refresh = useCallback(() => {
-    if (document.visibilityState === 'hidden') return
-    void list().then((snapshot) => {
-      const next = quarantineNotice(snapshot)
-      if (next === null) {
-        setNotice(null)
-        return
-      }
-      if (acknowledged.current !== next.fingerprint) setNotice(next)
-    }).catch(() => {
-      // The diagnostics page owns connection errors. A background notice must stay quiet.
-    })
-  }, [list])
-
   useEffect(() => {
-    refresh()
-    const timer = window.setInterval(refresh, POLL_INTERVAL_MS)
-    const onVisible = (): void => { if (document.visibilityState === 'visible') refresh() }
-    window.addEventListener('focus', refresh)
-    document.addEventListener('visibilitychange', onVisible)
-    return () => {
-      window.clearInterval(timer)
-      window.removeEventListener('focus', refresh)
-      document.removeEventListener('visibilitychange', onVisible)
+    let disposed = false
+    let pending = false
+    let dirty = true
+    const read = (): void => {
+      if (disposed || pending || !dirty || document.visibilityState === 'hidden') return
+      dirty = false
+      pending = true
+      void list().then((records) => {
+        if (disposed || dirty) return
+        const next = quarantineNotice(records)
+        setNotice(next?.fingerprint === acknowledged.current ? null : next)
+      }).catch(() => {
+        // A reconnect or the next profile change retries the read.
+      }).finally(() => {
+        pending = false
+        if (dirty) read()
+      })
     }
-  }, [refresh])
+    const unsubscribe = subscribe(() => {
+      dirty = true
+      read()
+    })
+    document.addEventListener('visibilitychange', read)
+    read()
+    return () => {
+      disposed = true
+      unsubscribe()
+      document.removeEventListener('visibilitychange', read)
+    }
+  }, [list, subscribe])
 
-  const acknowledge = (after?: () => void): void => {
+  const acknowledge = useCallback((after?: () => void): void => {
     if (notice === null) return
     const current = notice
     acknowledged.current = current.fingerprint
@@ -93,22 +96,24 @@ export function QuarantineNotice({
       setNotice(current)
       setActionError(true)
     })
-  }
+  }, [notice, dismissDependencyHealth])
+  const dismiss = useCallback(() => { acknowledge() }, [acknowledge])
+  const inspect = useCallback(() => { acknowledge(openDiagnostics) }, [acknowledge, openDiagnostics])
 
   return (
     <Modal
       open={notice !== null}
-      onClose={() => { acknowledge() }}
+      onClose={dismiss}
       closeLabel={t('quarantineNotice.dismiss')}
       title={t('quarantineNotice.title')}
       description={t('quarantineNotice.description')}
       className={css.dialog ?? ''}
       footer={(
         <div className={css.actions}>
-          <Button variant="outline" onClick={() => { acknowledge() }}>
+          <Button variant="outline" onClick={dismiss}>
             {t('quarantineNotice.dismiss')}
           </Button>
-          <Button variant="primary" onClick={() => { acknowledge(openDiagnostics) }}>
+          <Button variant="primary" onClick={inspect}>
             {t('quarantineNotice.openDiagnostics')}
           </Button>
         </div>

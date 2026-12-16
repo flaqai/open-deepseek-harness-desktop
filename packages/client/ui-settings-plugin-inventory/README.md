@@ -49,7 +49,7 @@ Capability cards show audited, uncached npm archive download estimates on the le
 <details>
 <summary>Implementation internals — click to expand</summary>
 
-Settings pages register through `settings.section`, with icons through `settings.section.icon`. Diagnostics reads the Host inventory when it mounts. Preset installation, restoration and dependency repair use the controlled desktop transaction or the corresponding Host operation.
+Settings pages register through `settings.section`, with icons through `settings.section.icon`. Diagnostics reads the Host inventory when it mounts. Preset installation, restoration and dependency repair use the controlled desktop transaction or the corresponding Host operation. The global quarantine notice checks once on mount and refreshes on a host reconnect or a plugin change. Hidden windows defer pending checks until visible. Idle windows never poll the inventory.
 
 </details>
 

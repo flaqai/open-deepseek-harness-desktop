@@ -178,6 +178,8 @@ export function createAssembledRemote(options: AssembledRemoteOptions = {}): Ass
       'settings/openSettingsDocument': ok({ opened: true }),
       'terminal/list': ok([]),
       'pluginInventory/list': ok({ entries: [] }),
+      'pluginInventory/diagnostics': ok({ entries: [] }),
+      'pluginInventory/quarantineNotice': ok([]),
       'skills/list': ok({ skills: [] }),
       'desktopFiles/canOpen': ok(true),
       'desktopFiles/open': ok({ opened: true }),

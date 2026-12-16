@@ -336,3 +336,20 @@ export interface ExternalToolToggleRequest {
   readonly tool: ExternalToolId
   readonly enabled: boolean
 }
+
+/** Minimal fields displayed by the global quarantine notification. */
+export interface QuarantineNoticeItem {
+  readonly quarantineId: string
+  readonly packageName: string
+  readonly reason: PluginQuarantineRecord['reason']
+}
+
+declare module '@deepseek-ai/cordis' {
+  interface Events {
+    /**
+     * A profile mutation settled. Reread retained notification state on demand.
+     * @mode emit
+     */
+    'plugin-inventory/changed'(): void
+  }
+}

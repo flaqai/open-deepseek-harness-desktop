@@ -7099,6 +7099,14 @@ export const EVENT_API: readonly EventApiEntry[] = [
     parameters: [],
   },
   {
+    name: 'plugin-inventory/changed',
+    mode: 'emit',
+    signature: '\'plugin-inventory/changed\'(): void',
+    summary: 'A profile mutation settled.',
+    description: 'A profile mutation settled. Reread retained notification state on demand.',
+    parameters: [],
+  },
+  {
     name: 'plugin-manager/changed',
     mode: 'emit',
     signature: '\'plugin-manager/changed\'(change: PluginChange): void',

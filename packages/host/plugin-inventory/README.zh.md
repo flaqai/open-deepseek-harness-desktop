@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-客户端可以调用 `pluginInventory/list`，按加载顺序展示宿主的当前插件，包括每个条目的标识符、模块标识、有效启用状态、存活阶段与可用的展示文本。部署组合了 agent preset roster 时，还会报告各预设的元数据、健康状态与压平后的插件组合；没有 roster 时，预设数据缺席。每次响应都是供展示和诊断使用的只读即时快照：它不能修改插件，也不提供历史或变更订阅。
+调用 `pluginInventory/list` 可查看当前 Loader 条目、运行状态和可用的 Agent 预设组合。兼容性检查使用 `pluginInventory/diagnostics`，未确认的隔离提醒使用 `pluginInventory/quarantineNotice`。
 
 ## 目录
 
@@ -43,7 +43,7 @@ kind: "package-reference"
 
 ### 你能用它做什么、不能做什么
 
-该清单是供展示与诊断的快照：客户端可以渲染名单、标出失败条目，并通过比较快照检测变化。它不能启用、停用、添加或移除插件，也不携带历史——已经失败并被移除的 fiber 缺席。由于服务每次调用都读取 Loader，答案总是反映当前组合，而不是缓存视图。
+清单仅展示当前状态。打开诊断页或导出诊断报告时，还会扫描第三方插件源码以检查兼容性。隔离提醒仅返回受影响插件的隔离 ID、包名和原因。
 
 ### 外部编程工具
 
@@ -61,7 +61,7 @@ kind: "package-reference"
 
 ### 设计理念
 
-网关是一层没有第二个生命周期真源的直接投影：`readPluginInventory()` 统一提供 Loader 行、预设组合与管理能力，每次 `list()` 响应复用这份结果并补充当前诊断。Cordis 内部的 `plugin/status` 事件已经维护了 `Entry.fiber` 与 `Fiber.state`，因此再加缓存只会多出一个需要同步的生命周期真源。agent preset roster 是每次调用经 `ctx.get('agentPresets')` 解析的可选伙伴：所有预设读取都由它的 `compositionInventory()` 负责，本包只把根 Fiber 状态映射到公共阶段词汇。
+同类并发请求共用一次读取。每次生成快照都会读取 Loader 和预设的实时状态。展示元数据可复用，直到配置变更、运行时解析关系变化或主动读取诊断信息。`plugin-inventory/changed` 事件不携带插件数据。
 
 ### 阶段映射
 

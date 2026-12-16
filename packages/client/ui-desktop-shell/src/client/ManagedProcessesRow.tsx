@@ -25,17 +25,33 @@ export function ManagedProcessesRow({ bridge, openLog, t }: {
   }
   useEffect(() => {
     let active = true
+    let pending = false
     const refresh = (): void => {
-      void Promise.all([bridge.list(), bridge.persistentServices()]).then(([processValue, persistentValue]) => {
-        if (active) { setProcesses(processValue); setPersistent(persistentValue); setError(undefined) }
-      }, (reason: unknown) => {
-        if (active) setError(reason instanceof Error ? reason.message : t('processes.error'))
+      if (pending || document.visibilityState === 'hidden') return
+      pending = true
+      void Promise.allSettled([bridge.list(), bridge.persistentServices()]).then(([processValue, persistentValue]) => {
+        pending = false
+        if (!active) return
+        if (processValue.status === 'fulfilled' && persistentValue.status === 'fulfilled') {
+          setProcesses(processValue.value)
+          setPersistent(persistentValue.value)
+          setError(undefined)
+        } else {
+          const failure = [processValue, persistentValue].find(result => result.status === 'rejected')
+          setError(failure?.reason instanceof Error ? failure.reason.message : t('processes.error'))
+        }
       })
     }
+    if (stopping !== undefined) return
     refresh()
+    document.addEventListener('visibilitychange', refresh)
     const timer = window.setInterval(refresh, 2_000)
-    return () => { active = false; window.clearInterval(timer) }
-  }, [bridge, t])
+    return () => {
+      active = false
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [bridge, t, stopping])
   return (
     <div className={css.processSection}>
       <div className={css.row}>

@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Clients can call `pluginInventory/list` to display the host’s current plugins in load order, including each entry’s identifier, module specifier, effective enablement, live phase, and available display text. Deployments with an agent-preset roster also report each preset’s metadata, health, and flattened plugin composition; without a roster, preset data is absent. Each response is a point-in-time, read-only snapshot for display and diagnostics: it cannot mutate plugins and provides no history or change subscription.
+Call `pluginInventory/list` to display current Loader entries, their live state, and any agent preset compositions. Use `pluginInventory/diagnostics` for compatibility checks and `pluginInventory/quarantineNotice` for unacknowledged quarantine alerts.
 
 ## Table of Contents
 
@@ -43,7 +43,7 @@ With a roster composed, `agentPresets` carries one group per preset in roster or
 
 ### What you can and cannot do with it
 
-The inventory is a snapshot for display and diagnostics: a client can render the roster, flag failed entries, and detect changes by comparing snapshots. It cannot enable, disable, add, or remove plugins, and it carries no history — a fiber that already failed and was removed is absent. Because the service reads the Loader on every call, the answer always reflects the current composition rather than a cached view.
+The list shows current state only. Opening Diagnostics or exporting a diagnostic report also scans third-party plugin source for compatibility issues. The notice returns just the quarantine ID, package name and reason for each affected plugin.
 
 ### External coding tools
 
@@ -61,7 +61,7 @@ Delegation now always returns a managed activation; external backends still exec
 
 ### Design concept
 
-The gateway is a direct projection with no second lifecycle truth: `readPluginInventory()` owns the Loader rows, preset compositions, and management availability that every `list()` response reuses, while `list()` adds current diagnostics. Cordis's internal `plugin/status` events already maintain `Entry.fiber` and `Fiber.state`, so a cache would only add another lifecycle truth to keep synchronized. The agent-preset roster is an optional peer resolved per call through `ctx.get('agentPresets')`: its `compositionInventory()` owns every preset read, and this package only maps root-fiber states onto the public phase vocabulary.
+Concurrent reads of the same kind share one request. Each new snapshot reads live Loader and preset state. Display metadata is reused until a profile mutation, a change in runtime resolution or an explicit diagnostic read. The `plugin-inventory/changed` event carries no plugin data.
 
 ### The phase mapping
 

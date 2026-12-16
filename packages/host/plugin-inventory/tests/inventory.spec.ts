@@ -143,7 +143,8 @@ describe('PluginInventoryGateway', () => {
       peerDependencies: { '@deepseek-ai/dsh-session': '*' } })
     writeFileSync(join(root, 'index.js'), 'for (const event of session.events) {}')
     const { inventory, subprocess } = await harness()
-    expect((await inventory.list()).dependencyHealth.issues).toEqual([
+    expect((await inventory.list()).dependencyHealth.issues).toEqual([])
+    expect((await inventory.diagnostics()).dependencyHealth.issues).toEqual([
       expect.objectContaining({ code: 'profile.session-api-incompatible', severity: 'warning',
         attribution: { rootPackage: 'fixture-plugin' } }),
     ])
@@ -165,6 +166,17 @@ describe('PluginInventoryGateway', () => {
     const { ctx, inventory } = await harness(baseUrl)
     await ctx.plugin(PluginPackages, mode === 'runtime' ? { resolution } : {})
     await ctx.loader.create({ name: 'local-plugin/feature', disabled: true })
+    const read = vi.spyOn(ctx.pluginPackages, 'metaOf')
+    expect(inventory.quarantineNotice()).toEqual([])
+    expect(read).not.toHaveBeenCalled()
+    const first = inventory.list()
+    expect(inventory.list()).toBe(first)
+    await first
+    await inventory.list()
+    expect(read).toHaveBeenCalledOnce()
+    ctx.emit('plugin-inventory/changed')
+    await inventory.list()
+    expect(read).toHaveBeenCalledTimes(2)
     expect((await inventory.list()).entries).toMatchObject([{
       enabled: false, fiberPhase: null, meta: { title: { en: 'Local plugin' }, description: { en: 'Local description' } },
     }])
@@ -222,7 +234,7 @@ describe('PluginInventoryGateway', () => {
     }
   })
 
-  it('publishes one direct list method under the pluginInventory namespace', async () => {
+  it('publishes the direct pluginInventory methods', async () => {
     const { inventory } = await harness()
     expect(inventory.typertRemote).toMatchObject({
       serviceKey: 'pluginInventory',
@@ -230,6 +242,8 @@ describe('PluginInventoryGateway', () => {
     })
     expect(remoteMethods(inventory)).toEqual([
       { method: 'list', invocation: { kind: 'direct' } },
+      { method: 'quarantineNotice', invocation: { kind: 'direct' } },
+      { method: 'diagnostics', invocation: { kind: 'direct' } },
       { method: 'externalTools', invocation: { kind: 'direct' } },
       { method: 'setExternalTool', invocation: { kind: 'direct' } },
       { method: 'dismissDependencyHealth', invocation: { kind: 'direct' } },
@@ -264,6 +278,8 @@ describe('PluginInventoryGateway', () => {
     try {
       const { ctx, inventory, subprocess } = await harness()
       const exit = vi.fn()
+      const changed = vi.fn()
+      ctx.on('plugin-inventory/changed', changed)
       ctx.provide('appExit', exit)
       subprocess.stdout = JSON.stringify({
         schema: 'dsh/profile-dependency-repair/v1',
@@ -298,6 +314,7 @@ describe('PluginInventoryGateway', () => {
         'plugin', '--profile', 'web', 'doctor', '--quarantine-client-module',
         'dsh-font', '71626ed6', '@deepseek-ai/dsh-client-runtime/client',
       ])
+      expect(changed).toHaveBeenCalledOnce()
       expect(exit).not.toHaveBeenCalled()
       await vi.advanceTimersByTimeAsync(150)
       expect(exit).toHaveBeenCalledWith(0)
@@ -396,7 +413,21 @@ describe('PluginInventoryGateway', () => {
         conflicts: [],
       }],
     })
-    const { inventory } = await harness()
+    const { inventory, ctx } = await harness()
+    const changed = vi.fn()
+    ctx.on('plugin-inventory/changed', changed)
+    expect(inventory.quarantineNotice()).toEqual([])
+    writeJson(join(home, 'profile-health', 'web.json'), {
+      schema: 'dsh/profile-dependency-repair/v1', profile: 'web', status: 'quarantined', conflicts: [],
+    })
+    expect(inventory.quarantineNotice()).toEqual([{
+      quarantineId: '00000000-0000-4000-8000-000000000016',
+      packageName: '@fixture/compatibility-plugin',
+      reason: 'incompatible-host-version',
+    }])
+    expect(inventory.dismissDependencyHealth({ profile: 'web' })).toBe(true)
+    expect(changed).toHaveBeenCalledOnce()
+    expect(inventory.quarantineNotice()).toEqual([])
 
     await expect(inventory.list()).resolves.toMatchObject({
       dependencyHealth: {

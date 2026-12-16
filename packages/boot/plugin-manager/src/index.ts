@@ -1507,6 +1507,7 @@ export class PluginManager extends TypertRemoteService {
         if (result.application !== 'restart-required') delete result.restartReason
         result.changed = before !== this.diskState()
         this.metas.clear()
+        this.ownerContext.emit('plugin-inventory/changed')
         this.ownerContext.emit('plugin-manager/changed', { reason })
         return result
       }, { waitMs: this.lockWaitMs })

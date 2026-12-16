@@ -49,7 +49,7 @@ Browser Use 将本地提供的 Playwright 与 Chrome DevTools 标为已预装。
 <details>
 <summary>实现细节——点击展开</summary>
 
-设置页通过 `settings.section` 注册，各自的图标通过 `settings.section.icon` 注册。诊断组件挂载后读取 Host 清单。预装、恢复和依赖修复通过桌面事务或 Host 提供的受控入口执行。
+设置页通过 `settings.section` 注册，各自的图标通过 `settings.section.icon` 注册。诊断组件挂载后读取 Host 清单。预装、恢复和依赖修复通过桌面事务或 Host 提供的受控入口执行。全局隔离提醒在挂载时检查一次，运行端重连或插件变化时刷新。隐藏窗口会将待处理的检查推迟到窗口可见时。闲置窗口不会轮询插件清单。
 
 </details>
 

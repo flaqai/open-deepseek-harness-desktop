@@ -277,6 +277,7 @@ export const SERVICE_WALK_EXEMPTIONS: Record<string, string> = {
 export const EVENT_SCOPE_PAGE: Record<string, string> = {
   'app-boot': 'boot.md',
   hmr: 'boot.md',
+  'plugin-inventory': 'boot.md',
   'plugin-manager': 'boot.md',
   'plugin-market': 'boot.md',
   'agent': 'core.md',

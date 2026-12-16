@@ -101,8 +101,13 @@ export function apply(ctx: ClientContext): void {
   const pluginSnapshots = desktopPluginSnapshotsAvailable()
   const settingsRecovery = desktopSettingsRecoveryAvailable()
   const startupDiagnostics = desktopStartupDiagnosticsAvailable()
+  const listDiagnostics: PluginDiagnosticsSectionInjected['list'] = async () => {
+    const result = await ctx.remote.pluginInventory.diagnostics()
+    if (!result.ok) throw new Error(`pluginInventory.diagnostics failed: ${result.error.code}`)
+    return result.value
+  }
   const diagnosticsInjected = (): PluginDiagnosticsSectionInjected => ({
-    list,
+    list: listDiagnostics,
     getInstall,
     startUninstall,
     ...(diagnosticLab === undefined ? {} : { diagnosticLab }),
@@ -176,11 +181,23 @@ export function apply(ctx: ClientContext): void {
       ctx.settingsNavigation.open({ sectionId, ...(subsectionId === undefined ? {} : { subsectionId }) })
     },
   })
-  const quarantineNoticeInjected = (): QuarantineNoticeInjected => ({
-    list,
+  const notice: QuarantineNoticeInjected = {
+    list: async () => {
+      const result = await ctx.remote.pluginInventory.quarantineNotice()
+      if (!result.ok) throw new Error(`pluginInventory.quarantineNotice failed: ${result.error.code}`)
+      return result.value
+    },
+    subscribe: (refresh) => {
+      const changed = ctx.remote.$on('plugin-inventory/changed', refresh)
+      const reset = ctx.on('connection/reset', refresh)
+      return () => {
+        changed()
+        reset()
+      }
+    },
     dismissDependencyHealth: diagnosticsInjected().dismissDependencyHealth,
     openDiagnostics: () => { ctx.settingsNavigation.open({ sectionId: 'diagnostics' }) },
-  })
+  }
   const externalToolsInjected = (): ExternalToolsSectionInjected => ({
     ...workspaceRuntimeInjected(),
     list,
@@ -272,7 +289,7 @@ export function apply(ctx: ClientContext): void {
     id: 'plugin-quarantine-notice',
     order: 70,
     locale: NS,
-    inject: quarantineNoticeInjected,
+    inject: () => notice,
   }, QuarantineNotice))
   if (diagnosticLab !== undefined) {
     ctx.slots.inject('shell.overlay', () => ctx.slots.register({

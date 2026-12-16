@@ -739,6 +739,26 @@ Module replacements have finished loading.
 
 Source: [`packages/boot/hmr/src/index.ts`](../../packages/boot/hmr/src/index.ts)
 
+<a id="plugin-inventory-events"></a>
+
+### `plugin-inventory/*` events
+
+<a id="plugin-inventorychanged--emit"></a>
+
+#### `plugin-inventory/changed` — emit
+
+A profile mutation settled. Reread retained notification state on demand.
+
+```ts cordis-catalog
+/**
+ * A profile mutation settled. Reread retained notification state on demand.
+ * @mode emit
+ */
+'plugin-inventory/changed'(): void
+```
+
+Source: [`packages/host/plugin-inventory/src/types.ts`](../../packages/host/plugin-inventory/src/types.ts)
+
 <a id="plugin-manager-events"></a>
 
 ### `plugin-manager/*` events
