@@ -12,9 +12,9 @@ Langues : [简体中文](../../README.md) · [English](README.en.md) · [日本�
 
 > [!IMPORTANT]
 >
-> **[v0.3.0-rc.2 est disponible](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.3.0-rc.2)** · [CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/odsh-v0.3.0-rc.2) · [SHA256SUMS](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.2/SHA256SUMS)
+> **[v0.3.0-rc.3 est disponible](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.3.0-rc.3)** · [CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/odsh-v0.3.0-rc.3) · [SHA256SUMS](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.3/SHA256SUMS)
 >
-> [DeepSeek Harness `dsh-v0.3.0-rc.2`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.2) · Compatible avec DeepSeek 4.1-1017 (DeepSeek-V4.1-Flash, mise à jour 1017).
+> [DeepSeek Harness `dsh-v0.3.0-rc.3`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.3) · Compatible avec DeepSeek 4.1-1017 (DeepSeek-V4.1-Flash, mise à jour 1017).
 
 Open DeepSeek Harness Desktop est une distribution indépendante et maintenue par la communauté de [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Les installateurs incluent Node.js, pnpm et le runtime Harness : configuration des modèles, sessions de code, traces d’exécution, plugins, Skills, outils de code externes et bots IM fonctionnent sans préparer un environnement de développement.
 
@@ -22,18 +22,17 @@ Open DeepSeek Harness Desktop est une distribution indépendante et maintenue pa
 >
 > Ce dépôt n’est pas un produit officiel de DeepSeek. Il reste en préversion ; formats de données, politiques de compatibilité et installation peuvent encore évoluer.
 
-## Nouveautés de 0.3.0-rc.2
+## Nouveautés de 0.3.0-rc.3
 
-- Après une mise à niveau, l’écran de démarrage permet de choisir les plugins npm à mettre à jour ou d’ignorer la vérification. Les sources en ligne déjà configurées priment sur les plugins intégrés portant le même nom.
-- Sous macOS et Windows, vous pouvez activer le Computer Use officiel dans les réglages des plugins intégrés. Les configurations TryCua existantes restent utilisables.
-- Le fond de l’écran de démarrage suit le thème du bureau. Cette version intègre aussi des correctifs pour l’ancien champ `agents` des profils et le déploiement du panneau des sessions.
+- Computer Use intégré est activé par défaut sous macOS et Windows. Il peut être désactivé dans les paramètres des plugins intégrés. Les pilotes existants restent utilisés s’ils sont activés et disponibles.
+- La liste des plugins s’actualise à la demande. L’importation des anciennes données dans un dossier distinct copie aussi les pièces jointes des sessions.
 
 ## Principales fonctions actuelles
 
 - **Réglages communautaires personnalisables** : réorganisez par appui long, déplacez entre les groupes et repliez vos propres groupes ; redimensionnez séparément la fenêtre centrée et sa barre latérale, ou rétablissez leurs dimensions par défaut.
 - **Orthographe locale et actions contextuelles** : les champs modifiables proposent annuler, rétablir, couper, copier, coller, tout sélectionner et des corrections. Le texte sélectionné peut être copié, ajouté comme citation officielle ou repris dans une nouvelle conversation ou une conversation latérale, sans envoi automatique.
 - **Aperçu des images sous les réponses** : les chemins locaux d’images résolus dans une réponse apparaissent en miniatures sous celle-ci, avec aperçu et accès au gestionnaire de fichiers, sans rechercher dans la trace d’exécution.
-- **Navigation et contrôle de l’ordinateur préinstallés** : les connecteurs Playwright MCP et Chrome DevTools MCP, leurs dépendances et celles de Computer Use Native sont inclus. Le navigateur Chrome/Chromium local est réutilisé ; aucun navigateur supplémentaire n’est fourni. Le contrôle de l’ordinateur exige une activation explicite et les autorisations système.
+- Playwright MCP et Chrome DevTools MCP sont inclus et utilisent Chrome ou Chromium en local. Computer Use intégré requiert les autorisations du système.
 - **9 langues d’interface intégrées** : chinois simplifié, anglais, japonais, coréen, allemand, français, espagnol, portugais (Brésil) et russe. La langue se change dans les réglages, sans plugin linguistique supplémentaire.
 - Espace de conversation avec largeur réglable, navigation par tours, consommation exacte de Token et file d’envoi.
 - Import dans un environnement indépendant, partage direct d’un dossier ou nouveau départ.
@@ -147,7 +146,7 @@ Les champs modifiables ont leur propre menu : annuler, rétablir, couper, copier
 
 ## Fonctions expérimentales
 
-**Réglages → Outils et capacités** propose Browser Use, Computer Use et Auto review. Les connecteurs et dépendances de Playwright MCP, Chrome DevTools MCP et Computer Use Native sont inclus pour une configuration hors ligne ; les autres moteurs, dont Stagehand et Cua Driver MCP, s’installent à la demande. Si un navigateur local est disponible et qu’aucun choix n’existe, la première configuration sélectionne Playwright. Les choix existants et les désactivations explicites sont conservés ; les services ne démarrent que pour les sessions concernées. Computer Use Native exige une activation explicite et les autorisations système. L’absence de Chrome/Chromium local produit une invitation à l’installer. Ces capacités restent expérimentales.
+**Réglages → Outils et capacités** propose Browser Use, Computer Use et Auto review. Les connecteurs et dépendances de Playwright MCP, Chrome DevTools MCP sont inclus pour une configuration hors ligne ; les autres moteurs, dont Stagehand et Cua Driver MCP, s’installent à la demande. Si un navigateur local est disponible et qu’aucun choix n’existe, la première configuration sélectionne Playwright. Les choix existants et les désactivations explicites sont conservés ; les services ne démarrent que pour les sessions concernées. L’absence de Chrome/Chromium local produit une invitation à l’installer. Ces capacités restent expérimentales. Computer Use intégré est activé par défaut sous macOS et Windows. Il peut être désactivé dans les paramètres des plugins intégrés. Les pilotes existants restent utilisés s’ils sont activés et disponibles.
 
 ## Expérience de bureau
 
@@ -160,11 +159,11 @@ Les champs modifiables ont leur propre menu : annuler, rétablir, couper, copier
 
 ### Plugins prédéfinis
 
-L’installateur contient dix presets de démarrage sous forme d’archives locales dont l’intégrité est vérifiée : Plugin Marketplace, dsh-im, `dsh-pocket`, `@agents-anywhere/dsh-bridge-next`, `@ychris12138/dsh-usage-stats`, `dsh-mermaid`, `dsh-whale-widget`, `@weibaohui/skills-management`, `@dsh-plugins/mcp-panel` et `dsh-context`. Agents Anywhere reste désactivé jusqu’à son activation explicite par l’utilisateur. Smooth Stream ne fait pas partie des presets de démarrage. `dsh-font` est fourni uniquement comme échantillon pour les exercices de diagnostic. Lorsqu’un utilisateur désinstalle un preset, le client ne le réinstalle pas automatiquement.
+L’installateur contient dix presets inclus sous forme d’archives locales dont l’intégrité est vérifiée : Plugin Marketplace, dsh-im, `dsh-pocket`, `@agents-anywhere/dsh-bridge-next`, `@ychris12138/dsh-usage-stats`, `dsh-mermaid`, `dsh-whale-widget`, `@weibaohui/skills-management`, `@dsh-plugins/mcp-panel` et `dsh-context`. Agents Anywhere reste désactivé jusqu’à son activation explicite par l’utilisateur. Smooth Stream ne fait pas partie des presets de démarrage. `dsh-font` est fourni uniquement comme échantillon pour les exercices de diagnostic. Lorsqu’un utilisateur désinstalle un preset, le client ne le réinstalle pas automatiquement.
 
 #### Remerciements aux plugins prédéfinis
 
-Merci aux auteurs et mainteneurs des dix presets de démarrage actuels : [`dshmarket`](https://github.com/dsh-market/dsh-market), [`@xmanrui/dsh-im`](https://github.com/xmanrui/dsh-im), [`dsh-pocket`](https://github.com/shaobeichen/dsh-pocket), [`@agents-anywhere/dsh-bridge-next`](https://github.com/anywhere-labs/Agents-Anywhere/tree/main/dsh-bridge-next), [`@ychris12138/dsh-usage-stats`](https://github.com/Ychris12138/dsh-usage-stats), [`dsh-mermaid`](https://github.com/MrmoLabs/dsh-mermaid), [`dsh-whale-widget`](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget), [`@weibaohui/skills-management`](https://github.com/weibaohui/skills-management), [`@dsh-plugins/mcp-panel`](https://github.com/seanchen88/dsh-pluginHive/tree/0998f5ac4e730d6c709e0638441892dab172c57e/packages/mcp-panel), [`dsh-context`](https://github.com/bowenliang123/dsh-context). Le panneau MCP provient du sous-paquet MCP de dsh-pluginHive ; Bridge renvoie au sous-répertoire correspondant d’Agents Anywhere. Ce projet assure l’intégration au bureau et la distribution avec vérification d’intégrité ; code, ressources, licences et maintenance restent aux projets d’origine. Merci également aux mainteneurs de Playwright MCP, Chrome DevTools MCP et Cua Driver pour les dépendances incluses.
+Merci aux auteurs et mainteneurs des dix presets inclus actuels : [`dshmarket`](https://github.com/dsh-market/dsh-market), [`@xmanrui/dsh-im`](https://github.com/xmanrui/dsh-im), [`dsh-pocket`](https://github.com/shaobeichen/dsh-pocket), [`@agents-anywhere/dsh-bridge-next`](https://github.com/anywhere-labs/Agents-Anywhere/tree/main/dsh-bridge-next), [`@ychris12138/dsh-usage-stats`](https://github.com/Ychris12138/dsh-usage-stats), [`dsh-mermaid`](https://github.com/MrmoLabs/dsh-mermaid), [`dsh-whale-widget`](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget), [`@weibaohui/skills-management`](https://github.com/weibaohui/skills-management), [`@dsh-plugins/mcp-panel`](https://github.com/seanchen88/dsh-pluginHive/tree/0998f5ac4e730d6c709e0638441892dab172c57e/packages/mcp-panel), [`dsh-context`](https://github.com/bowenliang123/dsh-context). Le panneau MCP provient du sous-paquet MCP de dsh-pluginHive ; Bridge renvoie au sous-répertoire correspondant d’Agents Anywhere. Ce projet assure l’intégration au bureau et la distribution avec vérification d’intégrité ; code, ressources, licences et maintenance restent aux projets d’origine. Merci également aux mainteneurs de Playwright MCP, Chrome DevTools MCP et Cua Driver pour les dépendances incluses.
 
 Les installations et configurations Pocket existantes sont conservées lors de la mise à niveau ; Pocket peut être désinstallé manuellement depuis la gestion des plugins.
 
@@ -188,7 +187,7 @@ Modes système, clair, sombre, huit thèmes produit, huit illustrations intégr�
 
 ## Télécharger et installer
 
-Téléchargez le paquet adapté depuis [GitHub Releases](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.3.0-rc.2).
+Téléchargez le paquet adapté depuis [GitHub Releases](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.3.0-rc.3).
 
 | Système | Architecture | Paquet |
 | --- | --- | --- |
@@ -228,7 +227,7 @@ Open DeepSeek Harness Desktop est publié sous [licence MIT](../../LICENSE). Les
 
 ## Remerciements
 
-Les dix presets de démarrage actuels et leurs liens figurent dans « Remerciements aux plugins prédéfinis ». DSH Smooth Stream n’est plus un preset de démarrage actuel ; nous remercions également son auteur pour sa contribution antérieure. Merci aussi aux [mainteneurs de DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) et aux projets [OpenAI Codex](https://github.com/openai/codex) et [Claude Code](https://github.com/anthropics/claude-code).
+Les dix presets inclus actuels et leurs liens figurent dans « Remerciements aux plugins prédéfinis ». DSH Smooth Stream n’est plus un preset de démarrage actuel ; nous remercions également son auteur pour sa contribution antérieure. Merci aussi aux [mainteneurs de DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) et aux projets [OpenAI Codex](https://github.com/openai/codex) et [Claude Code](https://github.com/anthropics/claude-code).
 
 ## Friends
 

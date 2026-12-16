@@ -14,9 +14,9 @@
 
 > [!IMPORTANT]
 >
-> **[v0.3.0-rc.2 已发布](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.3.0-rc.2)** · [CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/odsh-v0.3.0-rc.2) · [SHA256SUMS](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.2/SHA256SUMS)
+> **[v0.3.0-rc.3 已发布](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.3.0-rc.3)** · [CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/odsh-v0.3.0-rc.3) · [SHA256SUMS](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.3/SHA256SUMS)
 >
-> [DeepSeek Harness `dsh-v0.3.0-rc.2`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.2) · 支持 DeepSeek 4.1-1017（DeepSeek-V4.1-Flash，1017 更新）。
+> [DeepSeek Harness `dsh-v0.3.0-rc.3`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.3) · 支持 DeepSeek 4.1-1017（DeepSeek-V4.1-Flash，1017 更新）。
 
 <p align="center">
   <a href="https://github.com/flaqai/open-deepseek-harness-desktop/releases"><img src="https://img.shields.io/github/downloads/flaqai/open-deepseek-harness-desktop/total.svg?style=flat" alt="下载量"></a>
@@ -32,23 +32,22 @@ Open DeepSeek Harness Desktop 是由社区独立维护的 [DeepSeek Harness](htt
 >
 > 本仓库并非 DeepSeek 官方产品，而是基于 DeepSeek Harness 的社区开源项目。项目仍处于预览阶段，本地数据结构、插件兼容策略和安装方式可能继续演进。
 
-## 0.3.0-rc.2 本版新增
+## 0.3.0-rc.3 本版新增
 
-- 覆盖升级后，可在启动页逐项检查并选择 npm 插件更新，也可以跳过并继续启动。同名插件优先保留已有在线来源。
-- macOS 和 Windows 可在内置插件中按需启用官方 Computer Use。已有 TryCua 配置可继续使用。
-- 启动页背景跟随桌面主题。同步上游对旧 Profile 的 `agents` 字段和会话面板展开的修复。
+- 官方 Computer Use 在 macOS 和 Windows 默认开启，可在内置插件设置中关闭。已启用且仍可用的旧驱动继续沿用原配置。
+- 插件清单按需刷新。独立导入旧数据时会随会话复制附件。
 
 ## 当前功能亮点
 
 - **社区定制设置栏**：长按拖动排序、跨组移动、自定义分组与折叠；设置面板保持居中，可拖动边缘调整大小，侧栏宽度独立调整，并可恢复默认大小。
 - **本地拼写检查与右键操作**：可编辑输入区支持撤销、重做、剪切、复制、粘贴、全选及拼写建议；正文选区可复制、在新对话询问、添加到对话或在侧边对话中询问，复用官方引用机制且不会自动发送。
 - **生成图片直接预览**：回答中的可解析本地图片路径会在回答底部显示缩略图，可直接打开预览或在系统文件管理器中定位，无需去执行轨迹中寻找。
-- **预装浏览器与桌面操作能力**：内置 Playwright MCP、Chrome DevTools MCP 接入及依赖，并包含 Computer Use Native 依赖；浏览器复用本机 Chrome／Chromium，不额外打包浏览器。桌面操作仍需主动启用并授予系统权限。
+- 内置 Playwright MCP 和 Chrome DevTools MCP，复用本机 Chrome 或 Chromium。官方 Computer Use 使用系统权限。
 - **原生支持 9 种界面语言**：简体中文、英语、日语、韩语、德语、法语、西班牙语、葡萄牙语（巴西）、俄语，可在设置中切换，无需额外语言插件。
 - [AI 会话工作台](#ai-会话工作台)：可调正文、回合导航、精确 Token、发送队列，以及更完整的图片与文件体验。
 - [首次启动与独立配置环境](#首次启动与独立配置环境)：导入官方配置、复用社区桌面版配置或全新开始。
 - [插件发现、安装与更新](#插件发现安装与更新)：真实市场目录、分类推荐、本机状态、立即安装和联网更新。
-- [实验能力](#实验能力)：预装 Browser Use 与 Computer Use Native，按需配置 Auto review 与其他后端。
+- [实验能力](#实验能力) · 内置 Playwright MCP 和 Chrome DevTools MCP，复用本机 Chrome 或 Chromium。官方 Computer Use 使用系统权限。
 - [内置工作运行时](#内置工作运行时)：使用安装包内置或本机 Python，分别启用 Office 工具包与实验性 Python PTC。
 - [超级强化的诊断检查](#超级强化的诊断检查)：启动前检查 pnpm、Cordis 和 Loader，并提供演练、隔离与恢复。
 - [设置界面自定义](#设置界面自定义)：设置类型可以滚动、拖动排序并保存用户自己的排列。
@@ -290,10 +289,10 @@ Electron 不只是包住 Web 页面的外壳。桌面宿主负责运行时准备
 
 ### 实验能力
 
-“设置 → 工具与能力”提供 Browser Use、Computer Use 与 Auto review。Playwright MCP、Chrome DevTools MCP 和 Computer Use Native 的接入及依赖随安装包提供，可离线配置；Stagehand、Cua Driver MCP 等其他后端仍按需安装。本机浏览器可用且没有既有选择时，首次部署默认选用 Playwright，已有选择和明确关闭状态保持；服务仅随相关会话启动。Computer Use Native 需主动启用并授权。缺少本机 Chrome／Chromium 时会提示安装浏览器。这些能力仍属实验性质。
+“设置 → 工具与能力”提供 Browser Use、Computer Use 与 Auto review。Playwright MCP、Chrome DevTools MCP 的接入及依赖随安装包提供，可离线配置；Stagehand、Cua Driver MCP 等其他后端仍按需安装。本机浏览器可用且没有既有选择时，首次部署默认选用 Playwright，已有选择和明确关闭状态保持；服务仅随相关会话启动。缺少本机 Chrome／Chromium 时会提示安装浏览器。这些能力仍属实验性质。 官方 Computer Use 在 macOS 和 Windows 默认开启，可在内置插件设置中关闭。已启用且仍可用的旧驱动继续沿用原配置。
 
 - **[Browser Use](packages/browser-use/README.zh.md)**：可选择 Playwright MCP、Chrome DevTools MCP 或 Stagehand。Playwright 与 Chrome DevTools 适合常规网页操作和调试，Stagehand 适合需要模型辅助观察、操作或提取网页数据的任务；隔离模式会复用本机已安装的 Chrome 或 Chromium，并使用独立配置目录，不会再下载一个浏览器应用。
-- **[Computer Use](packages/computer-use/README.zh.md)**：可选择 Cua Driver MCP 或原生驱动。MCP 适合让独立的 Cua Driver 应用持有系统权限和执行环境，原生驱动适合减少外部进程、直接由 Harness 操作本机；两者都可能读取截图并操作窗口，启用前应确认操作系统的屏幕录制与辅助功能权限。
+- **[Computer Use](packages/computer-use/README.zh.md)** 官方 Computer Use 在 macOS 和 Windows 默认开启，可在内置插件设置中关闭。已启用且仍可用的旧驱动继续沿用原配置。
 - **[Auto review](packages/experimental/auto-review/README.zh.md)**：在每次受支持的工具调用执行前，使用当前 Agent 的模型评估操作；允许后的调用以完整权限执行。安装完成后会尝试把当前活动会话切换到 Auto review，没有活动会话时可稍后从会话权限选择器手动启用。它会增加模型调用和 Token 消耗，也不能替代用户对高风险操作的判断。
 
 ### 外部工具按需安装
@@ -312,11 +311,11 @@ Codex 与 Claude Code 不再随安装包捆绑，以减小下载体积并避免�
 
 ### 预设插件
 
-安装包携带十个启动预设的完整性校验归档及按平台预构建的完整 Profile，其中包括插件市场、`dsh-im`、`dsh-pocket`、`@agents-anywhere/dsh-bridge-next` 和用于上下文组成、Token 用量洞察及 `/context` 命令的 `dsh-context`。Agents Anywhere 默认关闭；在“工具 → 远程控制”主动启用后，可选择 AA Cloud 或自建服务，登录并连接手机。它只连接本机 Profile。首次准备优先部署完整模板，不需要临时联网或逐个运行插件安装；包内归档仍用于维修和兼容回退。普通传递依赖继续由 Profile 的 pnpm 解析规则管理。
+安装包携带十个随包提供的预设的完整性校验归档及按平台预构建的完整 Profile，其中包括插件市场、`dsh-im`、`dsh-pocket`、`@agents-anywhere/dsh-bridge-next` 和用于上下文组成、Token 用量洞察及 `/context` 命令的 `dsh-context`。Agents Anywhere 默认关闭；在“工具 → 远程控制”主动启用后，可选择 AA Cloud 或自建服务，登录并连接手机。它只连接本机 Profile。首次准备优先部署完整模板，不需要临时联网或逐个运行插件安装；包内归档仍用于维修和兼容回退。普通传递依赖继续由 Profile 的 pnpm 解析规则管理。
 
 #### 预设插件致谢
 
-感谢当前 10 个启动预装插件的作者与维护者：[`dshmarket`](https://github.com/dsh-market/dsh-market)、[`@xmanrui/dsh-im`](https://github.com/xmanrui/dsh-im)、[`dsh-pocket`](https://github.com/shaobeichen/dsh-pocket)、[`@agents-anywhere/dsh-bridge-next`](https://github.com/anywhere-labs/Agents-Anywhere/tree/main/dsh-bridge-next)、[`@ychris12138/dsh-usage-stats`](https://github.com/Ychris12138/dsh-usage-stats)、[`dsh-mermaid`](https://github.com/MrmoLabs/dsh-mermaid)、[`dsh-whale-widget`](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget)、[`@weibaohui/skills-management`](https://github.com/weibaohui/skills-management)、[`@dsh-plugins/mcp-panel`](https://github.com/seanchen88/dsh-pluginHive/tree/0998f5ac4e730d6c709e0638441892dab172c57e/packages/mcp-panel)、[`dsh-context`](https://github.com/bowenliang123/dsh-context)。MCP 面板来自 dsh-pluginHive 的 MCP 子包。项目提供桌面集成和完整性校验分发，插件代码、素材、许可与维护归各原项目所有。另感谢 Playwright MCP、Chrome DevTools MCP 与 Cua Driver 的维护者提供预装能力依赖。
+感谢当前 10 个随包提供的预设插件的作者与维护者：[`dshmarket`](https://github.com/dsh-market/dsh-market)、[`@xmanrui/dsh-im`](https://github.com/xmanrui/dsh-im)、[`dsh-pocket`](https://github.com/shaobeichen/dsh-pocket)、[`@agents-anywhere/dsh-bridge-next`](https://github.com/anywhere-labs/Agents-Anywhere/tree/main/dsh-bridge-next)、[`@ychris12138/dsh-usage-stats`](https://github.com/Ychris12138/dsh-usage-stats)、[`dsh-mermaid`](https://github.com/MrmoLabs/dsh-mermaid)、[`dsh-whale-widget`](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget)、[`@weibaohui/skills-management`](https://github.com/weibaohui/skills-management)、[`@dsh-plugins/mcp-panel`](https://github.com/seanchen88/dsh-pluginHive/tree/0998f5ac4e730d6c709e0638441892dab172c57e/packages/mcp-panel)、[`dsh-context`](https://github.com/bowenliang123/dsh-context)。MCP 面板来自 dsh-pluginHive 的 MCP 子包。项目提供桌面集成和完整性校验分发，插件代码、素材、许可与维护归各原项目所有。另感谢 Playwright MCP、Chrome DevTools MCP 与 Cua Driver 的维护者提供预装能力依赖。
 
 旧版 Pocket 的安装与配置在升级后继续保留，可在插件管理中手动卸载。
 
@@ -353,23 +352,23 @@ Codex 与 Claude Code 不再随安装包捆绑，以减小下载体积并避免�
   </tr>
 </table>
 
-## 同步 DeepSeek Harness 0.3.0-rc.2
+## 同步 DeepSeek Harness 0.3.0-rc.3
 
-当前社区 Release 以官方 [`dsh-v0.3.0-rc.2`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.2) 为核心基线。升级前可从旧版导出重要会话并备份工作区。
+当前社区 Release 以官方 [`dsh-v0.3.0-rc.3`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.3) 为核心基线。升级前可从旧版导出重要会话并备份工作区。
 
 ## 下载安装
 
-请只从本项目的 [`v0.3.0-rc.2` Release](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.3.0-rc.2) 页面下载安装包：
+请只从本项目的 [`v0.3.0-rc.3` Release](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.3.0-rc.3) 页面下载安装包：
 
 | 平台 | 架构 | 发行包 | 状态 |
 | --- | --- | --- | --- |
-| macOS | Apple Silicon（`arm64`） | [`DeepSeek-Harness-macos-arm64.dmg`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.2/DeepSeek-Harness-macos-arm64.dmg) / [`.zip`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.2/DeepSeek-Harness-macos-arm64.zip) | 已提供 |
-| macOS | Intel（`x64`） | [`DeepSeek-Harness-macos-x64.dmg`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.2/DeepSeek-Harness-macos-x64.dmg) / [`.zip`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.2/DeepSeek-Harness-macos-x64.zip) | 已提供 |
-| Windows | `x64` | [`DeepSeek-Harness-windows-x64.exe`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.2/DeepSeek-Harness-windows-x64.exe) / [`.zip`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.2/DeepSeek-Harness-windows-x64.zip) | 已提供 |
-| Linux | Debian / Ubuntu（`x64`） | [`DeepSeek-Harness-linux-x64.deb`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.2/DeepSeek-Harness-linux-x64.deb) | 已提供 |
-| Linux | Fedora / RHEL（`x64`） | [`DeepSeek-Harness-linux-x64.rpm`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.2/DeepSeek-Harness-linux-x64.rpm) | 已提供 |
+| macOS | Apple Silicon（`arm64`） | [`DeepSeek-Harness-macos-arm64.dmg`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.3/DeepSeek-Harness-macos-arm64.dmg) / [`.zip`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.3/DeepSeek-Harness-macos-arm64.zip) | 已提供 |
+| macOS | Intel（`x64`） | [`DeepSeek-Harness-macos-x64.dmg`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.3/DeepSeek-Harness-macos-x64.dmg) / [`.zip`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.3/DeepSeek-Harness-macos-x64.zip) | 已提供 |
+| Windows | `x64` | [`DeepSeek-Harness-windows-x64.exe`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.3/DeepSeek-Harness-windows-x64.exe) / [`.zip`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.3/DeepSeek-Harness-windows-x64.zip) | 已提供 |
+| Linux | Debian / Ubuntu（`x64`） | [`DeepSeek-Harness-linux-x64.deb`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.3/DeepSeek-Harness-linux-x64.deb) | 已提供 |
+| Linux | Fedora / RHEL（`x64`） | [`DeepSeek-Harness-linux-x64.rpm`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.3/DeepSeek-Harness-linux-x64.rpm) | 已提供 |
 
-Release 同时提供 [`SHA256SUMS`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.2/SHA256SUMS)。安装前建议校验下载文件；只有实际出现在本项目 Releases 页面中的文件才属于公开发行产物。
+Release 同时提供 [`SHA256SUMS`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.3/SHA256SUMS)。安装前建议校验下载文件；只有实际出现在本项目 Releases 页面中的文件才属于公开发行产物。
 
 ### macOS
 

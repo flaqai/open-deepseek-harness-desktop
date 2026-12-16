@@ -12,9 +12,9 @@ Idiomas: [简体中文](../../README.md) · [English](README.en.md) · [日本�
 
 > [!IMPORTANT]
 >
-> **[v0.3.0-rc.2 ya está disponible](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.3.0-rc.2)** · [CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/odsh-v0.3.0-rc.2) · [SHA256SUMS](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.2/SHA256SUMS)
+> **[v0.3.0-rc.3 ya está disponible](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.3.0-rc.3)** · [CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/odsh-v0.3.0-rc.3) · [SHA256SUMS](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.3/SHA256SUMS)
 >
-> [DeepSeek Harness `dsh-v0.3.0-rc.2`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.2) · Compatible con DeepSeek 4.1-1017 (DeepSeek-V4.1-Flash, actualización 1017).
+> [DeepSeek Harness `dsh-v0.3.0-rc.3`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.3) · Compatible con DeepSeek 4.1-1017 (DeepSeek-V4.1-Flash, actualización 1017).
 
 Open DeepSeek Harness Desktop es una distribución independiente y mantenida por la comunidad de [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Los instaladores incluyen Node.js, pnpm y el runtime de Harness, de modo que puedes configurar modelos, ejecutar sesiones de programación, inspeccionar la ejecución, administrar plugins y Skills, y conectar herramientas externas o bots IM sin preparar un entorno de desarrollo.
 
@@ -22,18 +22,17 @@ Open DeepSeek Harness Desktop es una distribución independiente y mantenida por
 >
 > Este repositorio no es un producto oficial de DeepSeek. Sigue en fase preliminar y pueden evolucionar el formato de datos, las políticas de compatibilidad y la instalación.
 
-## Novedades de 0.3.0-rc.2
+## Novedades de 0.3.0-rc.3
 
-- Tras una actualización, puedes elegir qué plugins de npm actualizar desde la pantalla de inicio u omitir la comprobación. Las fuentes en línea ya configuradas tienen prioridad sobre los plugins incluidos con el mismo nombre.
-- En macOS y Windows, puedes activar Computer Use oficial desde la configuración de plugins integrados. Las configuraciones existentes de TryCua siguen funcionando.
-- El fondo de inicio sigue el tema de escritorio. Esta versión también incorpora correcciones para el campo `agents` de perfiles antiguos y para la expansión del panel de sesiones.
+- Computer Use integrado está activado por defecto en macOS y Windows. Se puede desactivar en los ajustes de plugins integrados. Los controladores existentes se siguen usando si están habilitados y disponibles.
+- La lista de plugins se actualiza cuando hace falta. Al importar datos antiguos a una carpeta separada, también se copian los archivos adjuntos de las sesiones.
 
 ## Funciones principales actuales
 
 - **Ajustes personalizados de la comunidad**: pulsación prolongada para reordenar, mover entre grupos y crear o plegar grupos propios; cambia por separado el tamaño del diálogo centrado y de la barra lateral, o restaura sus dimensiones predeterminadas.
 - **Ortografía local y acciones contextuales**: los campos editables ofrecen deshacer, rehacer, cortar, copiar, pegar, seleccionar todo y sugerencias ortográficas. El texto seleccionado se puede copiar, citar en la conversación actual o usar para preguntar en una conversación nueva o lateral, sin enviarlo automáticamente.
 - **Imágenes generadas debajo de las respuestas**: las rutas locales de imágenes que se puedan resolver aparecen como miniaturas bajo la respuesta, con acciones para previsualizar o mostrar en el gestor de archivos, sin buscar en la traza de ejecución.
-- **Navegador y control del ordenador preinstalados**: conectores y dependencias de Playwright MCP y Chrome DevTools MCP, más dependencias de Computer Use Native. Se reutiliza Chrome/Chromium local sin incluir otro navegador; controlar el escritorio sigue exigiendo activación explícita y permisos del sistema.
+- Playwright MCP y Chrome DevTools MCP vienen incluidos y usan Chrome o Chromium local. Computer Use integrado utiliza los permisos del sistema.
 - **9 idiomas de interfaz integrados**: chino simplificado, inglés, japonés, coreano, alemán, francés, español, portugués (Brasil) y ruso. Se pueden cambiar desde Ajustes sin instalar un plugin de idioma.
 - Espacio de conversación con ancho ajustable, navegación por turnos, uso exacto de Token y cola de envío.
 - Importación a un entorno independiente, uso compartido de un directorio existente o inicio desde cero.
@@ -162,11 +161,11 @@ Los campos editables tienen un menú independiente con deshacer, rehacer, cortar
 
 ### Plugins predefinidos
 
-El instalador incluye diez presets de inicio como archivos locales con integridad verificada: Plugin Marketplace, dsh-im, `dsh-pocket`, `@agents-anywhere/dsh-bridge-next`, `@ychris12138/dsh-usage-stats`, `dsh-mermaid`, `dsh-whale-widget`, `@weibaohui/skills-management`, `@dsh-plugins/mcp-panel` y `dsh-context`. Agents Anywhere permanece desactivado hasta que el usuario lo habilita explícitamente. Smooth Stream no forma parte de los presets de inicio. `dsh-font` solo se incluye como muestra para los ejercicios de diagnóstico. Si el usuario desinstala un preset, el cliente no lo reinstala automáticamente.
+El instalador incluye diez presets incluidos como archivos locales con integridad verificada: Plugin Marketplace, dsh-im, `dsh-pocket`, `@agents-anywhere/dsh-bridge-next`, `@ychris12138/dsh-usage-stats`, `dsh-mermaid`, `dsh-whale-widget`, `@weibaohui/skills-management`, `@dsh-plugins/mcp-panel` y `dsh-context`. Agents Anywhere permanece desactivado hasta que el usuario lo habilita explícitamente. Smooth Stream no forma parte de los presets de inicio. `dsh-font` solo se incluye como muestra para los ejercicios de diagnóstico. Si el usuario desinstala un preset, el cliente no lo reinstala automáticamente.
 
 #### Agradecimientos a los plugins predefinidos
 
-Gracias a los autores y mantenedores de los diez presets de inicio actuales: [`dshmarket`](https://github.com/dsh-market/dsh-market), [`@xmanrui/dsh-im`](https://github.com/xmanrui/dsh-im), [`dsh-pocket`](https://github.com/shaobeichen/dsh-pocket), [`@agents-anywhere/dsh-bridge-next`](https://github.com/anywhere-labs/Agents-Anywhere/tree/main/dsh-bridge-next), [`@ychris12138/dsh-usage-stats`](https://github.com/Ychris12138/dsh-usage-stats), [`dsh-mermaid`](https://github.com/MrmoLabs/dsh-mermaid), [`dsh-whale-widget`](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget), [`@weibaohui/skills-management`](https://github.com/weibaohui/skills-management), [`@dsh-plugins/mcp-panel`](https://github.com/seanchen88/dsh-pluginHive/tree/0998f5ac4e730d6c709e0638441892dab172c57e/packages/mcp-panel), [`dsh-context`](https://github.com/bowenliang123/dsh-context). El panel MCP procede del subpaquete MCP de dsh-pluginHive. Este proyecto aporta la integración de escritorio y la distribución con integridad verificada; el código, los recursos, las licencias y el mantenimiento pertenecen a sus proyectos originales. También agradecemos a los mantenedores de Playwright MCP, Chrome DevTools MCP y Cua Driver las dependencias incluidas para estas capacidades. DSH Smooth Stream ya no es un preset de inicio actual; agradecemos igualmente su contribución anterior.
+Gracias a los autores y mantenedores de los diez presets incluidos actuales: [`dshmarket`](https://github.com/dsh-market/dsh-market), [`@xmanrui/dsh-im`](https://github.com/xmanrui/dsh-im), [`dsh-pocket`](https://github.com/shaobeichen/dsh-pocket), [`@agents-anywhere/dsh-bridge-next`](https://github.com/anywhere-labs/Agents-Anywhere/tree/main/dsh-bridge-next), [`@ychris12138/dsh-usage-stats`](https://github.com/Ychris12138/dsh-usage-stats), [`dsh-mermaid`](https://github.com/MrmoLabs/dsh-mermaid), [`dsh-whale-widget`](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget), [`@weibaohui/skills-management`](https://github.com/weibaohui/skills-management), [`@dsh-plugins/mcp-panel`](https://github.com/seanchen88/dsh-pluginHive/tree/0998f5ac4e730d6c709e0638441892dab172c57e/packages/mcp-panel), [`dsh-context`](https://github.com/bowenliang123/dsh-context). El panel MCP procede del subpaquete MCP de dsh-pluginHive. Este proyecto aporta la integración de escritorio y la distribución con integridad verificada; el código, los recursos, las licencias y el mantenimiento pertenecen a sus proyectos originales. También agradecemos a los mantenedores de Playwright MCP, Chrome DevTools MCP y Cua Driver las dependencias incluidas para estas capacidades. DSH Smooth Stream ya no es un preset de inicio actual; agradecemos igualmente su contribución anterior.
 
 Las instalaciones y configuraciones existentes de Pocket se conservan al actualizar; Pocket se puede desinstalar manualmente desde la gestión de plugins.
 
@@ -184,7 +183,7 @@ Mantén pulsada una entrada de Ajustes durante 200ms para reordenarla, moverla e
 
 ### Capacidades experimentales
 
-**Ajustes → Herramientas y capacidades** ofrece Browser Use, Computer Use y Auto review. El instalador incluye los conectores y dependencias de Playwright MCP, Chrome DevTools MCP y Computer Use Native para configurarlos sin conexión; otros backends como Stagehand y Cua Driver MCP se instalan bajo demanda. La configuración inicial solo selecciona Playwright si hay un navegador local disponible y no existe una elección previa. Se conservan las elecciones y desactivaciones explícitas, y los servicios solo se inician para las sesiones correspondientes. El control nativo requiere activación explícita y permisos del sistema; si falta Chrome/Chromium local, se muestra una indicación para instalarlo. Estas capacidades siguen siendo experimentales.
+**Ajustes → Herramientas y capacidades** ofrece Browser Use, Computer Use y Auto review. El instalador incluye los conectores y dependencias de Playwright MCP, Chrome DevTools MCP para configurarlos sin conexión; otros backends como Stagehand y Cua Driver MCP se instalan bajo demanda. La configuración inicial solo selecciona Playwright si hay un navegador local disponible y no existe una elección previa. Se conservan las elecciones y desactivaciones explícitas, y los servicios solo se inician para las sesiones correspondientes. El control nativo requiere activación explícita y permisos del sistema; si falta Chrome/Chromium local, se muestra una indicación para instalarlo. Estas capacidades siguen siendo experimentales. Computer Use integrado está activado por defecto en macOS y Windows. Se puede desactivar en los ajustes de plugins integrados. Los controladores existentes se siguen usando si están habilitados y disponibles.
 
 ## Temas y fondos
 
@@ -194,7 +193,7 @@ Admite sistema, claro, oscuro y ocho temas de producto, ocho ilustraciones inclu
 
 ## Descargar e instalar
 
-Descarga el archivo apropiado desde [GitHub Releases](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.3.0-rc.2).
+Descarga el archivo apropiado desde [GitHub Releases](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.3.0-rc.3).
 
 | Sistema | Arquitectura | Paquete |
 | --- | --- | --- |

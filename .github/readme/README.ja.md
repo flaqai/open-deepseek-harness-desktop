@@ -16,9 +16,9 @@
 
 > [!IMPORTANT]
 >
-> **[v0.3.0-rc.2 を公開しました](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.3.0-rc.2)** · [CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/odsh-v0.3.0-rc.2) · [SHA256SUMS](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.2/SHA256SUMS)
+> **[v0.3.0-rc.3 を公開しました](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.3.0-rc.3)** · [CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/odsh-v0.3.0-rc.3) · [SHA256SUMS](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.3/SHA256SUMS)
 >
-> [DeepSeek Harness `dsh-v0.3.0-rc.2`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.2) · DeepSeek 4.1-1017（DeepSeek-V4.1-Flash、1017 更新）に対応。
+> [DeepSeek Harness `dsh-v0.3.0-rc.3`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.3) · DeepSeek 4.1-1017（DeepSeek-V4.1-Flash、1017 更新）に対応。
 
 Open DeepSeek Harness Desktop は、[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) を基盤とする、コミュニティ運営の独立したデスクトップ配布版です。Node.js、pnpm、Harness ランタイムをインストーラーに同梱し、モデル設定、コーディングセッション、実行履歴、プラグイン、Skill、外部コーディングツール、IM ボットを一つのアプリで扱えます。
 
@@ -26,18 +26,17 @@ Open DeepSeek Harness Desktop は、[DeepSeek Harness](https://github.com/deepse
 >
 > 本リポジトリは DeepSeek の公式製品ではありません。現在もプレビュー段階であり、データ形式、互換性ポリシー、インストール方法は今後変更される可能性があります。
 
-## 0.3.0-rc.2 の新機能
+## 0.3.0-rc.3 の新機能
 
-- アップグレード後の起動画面で、更新する npm プラグインを個別に選択できます。確認をスキップして起動することもできます。同名の同梱プラグインより、既存のオンラインソースが優先されます。
-- macOS と Windows では、組み込みプラグインの設定で公式の Computer Use を有効にできます。既存の TryCua 設定も引き続き利用できます。
-- 起動画面の背景がデスクトップテーマに連動します。旧プロファイルの `agents` フィールドとセッションパネルの展開に関する上流の修正も取り込みました。
+- macOS と Windows では公式の Computer Use が既定で有効です。内蔵プラグインの設定で無効にできます。既存のドライバーが有効で利用可能な場合は引き続き使用します。
+- プラグイン一覧は必要に応じて更新します。旧データを別のデータ領域に取り込む際に、セッションの添付ファイルもコピーします。
 
 ## 現在の主な機能
 
 - **コミュニティ版の設定カスタマイズ**：長押しで並べ替え、グループ間移動、カスタムグループと折りたたみに対応。中央に配置される設定画面とサイドバーを個別にリサイズし、既定のサイズへ戻せます。
 - **ローカルのスペルチェックと右クリック操作**：編集可能な入力欄では元に戻す、やり直す、切り取り、コピー、貼り付け、すべて選択と修正候補を利用できます。本文の選択箇所はコピー、現在の会話への引用、新規会話またはサイド会話での質問に使え、自動送信されません。
 - **回答の下に生成画像をプレビュー**：回答内の解決可能なローカル画像パスを、回答下のサムネイルとして表示。実行トレースを探さず、プレビューやファイルマネージャーでの表示を直接開けます。
-- **ブラウザー・デスクトップ操作機能を同梱**：Playwright MCP と Chrome DevTools MCP の接続プラグイン・依存関係、および Computer Use Native の依存関係を含みます。本機の Chrome／Chromium を再利用し、別のブラウザーは同梱しません。デスクトップ操作には明示的な有効化とシステム権限が必要です。
+- 同梱の Playwright MCP と Chrome DevTools MCP はローカルの Chrome または Chromium を使用します。公式の Computer Use は OS の権限を使用します。
 - **9 言語のインターフェースを標準搭載**：簡体字中国語、英語、日本語、韓国語、ドイツ語、フランス語、スペイン語、ポルトガル語（ブラジル）、ロシア語。追加の言語プラグインなしで、設定から切り替えられます。
 - 調整可能な本文、ターン移動、正確な Token 使用量、送信キューを備えた AI 会話ワークスペース。
 - 公式設定の独立環境へのコピー、既存ディレクトリの共有、または新規作成。
@@ -169,11 +168,11 @@ Cordis の Context、Service、Symbol はバージョン番号だけでなく物
 
 ### プリセットプラグイン
 
-インストーラーには、Plugin Marketplace、dsh-im、`dsh-pocket`、`@agents-anywhere/dsh-bridge-next`、`@ychris12138/dsh-usage-stats`、`dsh-mermaid`、`dsh-whale-widget`、`@weibaohui/skills-management`、`@dsh-plugins/mcp-panel`、`dsh-context` の 10 個の起動プリセットが、整合性を検証したローカルアーカイブとして含まれます。Agents Anywhere はユーザーが明示的に有効にするまで無効です。Smooth Stream は起動プリセットに含まれません。`dsh-font` は診断演習用のサンプルとしてのみ同梱します。ユーザーがプリセットをアンインストールした場合、クライアントは自動で再インストールしません。
+インストーラーには、Plugin Marketplace、dsh-im、`dsh-pocket`、`@agents-anywhere/dsh-bridge-next`、`@ychris12138/dsh-usage-stats`、`dsh-mermaid`、`dsh-whale-widget`、`@weibaohui/skills-management`、`@dsh-plugins/mcp-panel`、`dsh-context` の 10 個の同梱プリセットが、整合性を検証したローカルアーカイブとして含まれます。Agents Anywhere はユーザーが明示的に有効にするまで無効です。Smooth Stream は起動プリセットに含まれません。`dsh-font` は診断演習用のサンプルとしてのみ同梱します。ユーザーがプリセットをアンインストールした場合、クライアントは自動で再インストールしません。
 
 #### プリセットプラグインへの謝辞
 
-現在の 10 個の起動プリセットの作者とメンテナーに感謝します：[`dshmarket`](https://github.com/dsh-market/dsh-market), [`@xmanrui/dsh-im`](https://github.com/xmanrui/dsh-im), [`dsh-pocket`](https://github.com/shaobeichen/dsh-pocket), [`@agents-anywhere/dsh-bridge-next`](https://github.com/anywhere-labs/Agents-Anywhere/tree/main/dsh-bridge-next), [`@ychris12138/dsh-usage-stats`](https://github.com/Ychris12138/dsh-usage-stats), [`dsh-mermaid`](https://github.com/MrmoLabs/dsh-mermaid), [`dsh-whale-widget`](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget), [`@weibaohui/skills-management`](https://github.com/weibaohui/skills-management), [`@dsh-plugins/mcp-panel`](https://github.com/seanchen88/dsh-pluginHive/tree/0998f5ac4e730d6c709e0638441892dab172c57e/packages/mcp-panel), [`dsh-context`](https://github.com/bowenliang123/dsh-context)。MCP パネルは dsh-pluginHive の MCP サブパッケージです。本プロジェクトはデスクトップ統合と整合性を検証した配布を担当し、コード、素材、ライセンスと保守は各プロジェクトに帰属します。同梱する操作機能の依存関係を提供する Playwright MCP、Chrome DevTools MCP、Cua Driver のメンテナーにも感謝します。DSH Smooth Stream は現在の起動プリセットではありませんが、これまでの貢献に感謝します。
+現在の 10 個の同梱プリセットの作者とメンテナーに感謝します：[`dshmarket`](https://github.com/dsh-market/dsh-market), [`@xmanrui/dsh-im`](https://github.com/xmanrui/dsh-im), [`dsh-pocket`](https://github.com/shaobeichen/dsh-pocket), [`@agents-anywhere/dsh-bridge-next`](https://github.com/anywhere-labs/Agents-Anywhere/tree/main/dsh-bridge-next), [`@ychris12138/dsh-usage-stats`](https://github.com/Ychris12138/dsh-usage-stats), [`dsh-mermaid`](https://github.com/MrmoLabs/dsh-mermaid), [`dsh-whale-widget`](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget), [`@weibaohui/skills-management`](https://github.com/weibaohui/skills-management), [`@dsh-plugins/mcp-panel`](https://github.com/seanchen88/dsh-pluginHive/tree/0998f5ac4e730d6c709e0638441892dab172c57e/packages/mcp-panel), [`dsh-context`](https://github.com/bowenliang123/dsh-context)。MCP パネルは dsh-pluginHive の MCP サブパッケージです。本プロジェクトはデスクトップ統合と整合性を検証した配布を担当し、コード、素材、ライセンスと保守は各プロジェクトに帰属します。同梱する操作機能の依存関係を提供する Playwright MCP、Chrome DevTools MCP、Cua Driver のメンテナーにも感謝します。DSH Smooth Stream は現在の起動プリセットではありませんが、これまでの貢献に感謝します。
 
 既存の Pocket のインストールと設定はアップグレード後も保持され、プラグイン管理から手動でアンインストールできます。
 
@@ -191,7 +190,7 @@ Cordis の Context、Service、Symbol はバージョン番号だけでなく物
 
 ### 実験的な操作機能
 
-**設定 → ツールと機能** から Browser Use、Computer Use、Auto review を管理できます。Playwright MCP、Chrome DevTools MCP、Computer Use Native の接続プラグインと依存関係はインストーラーに含まれ、オフラインで構成できます。Stagehand や Cua Driver MCP などは必要に応じてインストールします。本機のブラウザーを利用でき、既存の選択がない場合のみ、初回設定で Playwright を選択します。既存の選択と明示的な無効化は保持され、サービスは関連するセッションでのみ起動します。Computer Use Native は明示的な有効化とシステム権限が必要です。Chrome／Chromium がない場合はインストールを案内します。これらは引き続き実験的な機能です。
+**設定 → ツールと機能** から Browser Use、Computer Use、Auto review を管理できます。Playwright MCP、Chrome DevTools MCP の接続プラグインと依存関係はインストーラーに含まれ、オフラインで構成できます。Stagehand や Cua Driver MCP などは必要に応じてインストールします。本機のブラウザーを利用でき、既存の選択がない場合のみ、初回設定で Playwright を選択します。既存の選択と明示的な無効化は保持され、サービスは関連するセッションでのみ起動します。Chrome／Chromium がない場合はインストールを案内します。これらは引き続き実験的な機能です。 macOS と Windows では公式の Computer Use が既定で有効です。内蔵プラグインの設定で無効にできます。既存のドライバーが有効で利用可能な場合は引き続き使用します。
 
 ## テーマと背景
 
@@ -207,7 +206,7 @@ Cordis の Context、Service、Symbol はバージョン番号だけでなく物
 
 ## ダウンロードとインストール
 
-[GitHub Releases](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.3.0-rc.2) から対象パッケージを入手してください。
+[GitHub Releases](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.3.0-rc.3) から対象パッケージを入手してください。
 
 | OS | アーキテクチャ | パッケージ |
 | --- | --- | --- |

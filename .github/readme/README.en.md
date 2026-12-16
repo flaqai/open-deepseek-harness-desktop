@@ -14,9 +14,9 @@ Languages: [简体中文](../../README.md) · English · [日本語](README.ja.m
 
 > [!IMPORTANT]
 >
-> **[v0.3.0-rc.2 is available](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.3.0-rc.2)** · [CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/odsh-v0.3.0-rc.2) · [SHA256SUMS](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.2/SHA256SUMS)
+> **[v0.3.0-rc.3 is available](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.3.0-rc.3)** · [CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/odsh-v0.3.0-rc.3) · [SHA256SUMS](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.3/SHA256SUMS)
 >
-> [DeepSeek Harness `dsh-v0.3.0-rc.2`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.2) · Supports DeepSeek 4.1-1017 (DeepSeek-V4.1-Flash, update 1017).
+> [DeepSeek Harness `dsh-v0.3.0-rc.3`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.3) · Supports DeepSeek 4.1-1017 (DeepSeek-V4.1-Flash, update 1017).
 
 <p align="center">
   <a href="https://github.com/flaqai/open-deepseek-harness-desktop/releases"><img src="https://img.shields.io/github/downloads/flaqai/open-deepseek-harness-desktop/total.svg?style=flat" alt="Downloads"></a>
@@ -32,23 +32,22 @@ Installers include Node.js, pnpm, and the Harness runtime, so users do not need 
 >
 > This repository is not an official DeepSeek product. It is an open-source community project built on DeepSeek Harness and remains in preview; local data formats, plugin compatibility policies, and installation details may continue to evolve.
 
-## New in 0.3.0-rc.2
+## New in 0.3.0-rc.3
 
-- After an upgrade, choose which npm plugins to update on the startup screen or skip the check. Existing online sources take precedence over bundled plugins with the same name.
-- Enable upstream Computer Use from the built-in plugin settings on macOS and Windows. Existing TryCua configurations remain usable.
-- The startup background now follows the desktop theme. This release also includes upstream fixes for the legacy Profile `agents` field and session panel expansion.
+- Built-in Computer Use is on by default on macOS and Windows and can be turned off in the built-in plugin settings. Existing drivers stay in use if they are enabled and available.
+- The plugin list refreshes on demand. Importing older data into a separate home now copies session attachments.
 
 ## Current feature highlights
 
 - **Community Settings customization**: long-press reordering, cross-group moves, custom groups and collapse controls; resize the centered dialog and its sidebar independently, or restore default dimensions.
 - **Local spellchecking and context actions**: editable inputs offer undo, redo, cut, copy, paste, select-all and spelling suggestions. Selected message text can be copied, quoted into the current conversation, or used to ask in a new or side conversation without sending automatically.
 - **Generated-image previews below answers**: resolvable local image paths in an answer appear as thumbnails beneath it, with preview and reveal-in-file-manager actions, without searching the execution trace.
-- **Preinstalled browser and computer-use capabilities**: Playwright MCP and Chrome DevTools MCP connectors and dependencies, plus Computer Use Native dependencies. Browser control reuses local Chrome/Chromium without bundling another browser; desktop control still requires explicit enablement and system permissions.
+- Bundled Playwright MCP and Chrome DevTools MCP use your local Chrome or Chromium. Built-in Computer Use uses operating system permissions.
 - **Built-in support for 9 interface languages**: Simplified Chinese, English, Japanese, Korean, German, French, Spanish, Portuguese (Brazil), and Russian. Switch languages in Settings without installing a language plugin.
 - [AI conversation workspace](#ai-conversation-workspace): adjustable content, turn navigation, exact token usage, queued messages, and richer image and file handling.
 - [First launch and independent data environments](#first-launch-and-independent-data-environments): import an official configuration, share a directory directly, or start fresh.
 - [Plugin discovery, installation, and updates](#plugin-discovery-installation-and-updates): live market data, categories, local status, direct installation, and online updates.
-- [Experimental capabilities](#experimental-capabilities): preinstalled Browser Use and Computer Use Native, with Auto review and other backends available on demand.
+- [Experimental capabilities](#experimental-capabilities) · Bundled Playwright MCP and Chrome DevTools MCP use your local Chrome or Chromium. Built-in Computer Use uses operating system permissions.
 - [Bundled work runtimes](#bundled-work-runtimes): use bundled or local Python with the Office toolkit.
 - [Supercharged diagnostics](#supercharged-diagnostics): inspect pnpm, Cordis, and Loader state before startup, then exercise, quarantine, or recover plugins.
 - [Customizable Settings navigation](#customizable-settings-navigation): scroll, reorder, and preserve the user's Settings layout.
@@ -241,10 +240,10 @@ Each desktop installer contains managed CPython 3.12, Office document dependenci
 
 ### Experimental capabilities
 
-**Settings → Tools & capabilities** provides Browser Use, Computer Use and Auto review. The installer includes the Playwright MCP, Chrome DevTools MCP and Computer Use Native connectors and dependencies for offline configuration; other backends such as Stagehand and Cua Driver MCP remain on-demand installations. First setup selects Playwright only when a local browser is available and no choice exists; existing selections and explicit disabled states remain unchanged. Services start only for relevant sessions. Native computer control requires explicit enablement and system permissions; a missing local Chrome/Chromium produces an installation prompt. These capabilities remain experimental.
+**Settings → Tools & capabilities** provides Browser Use, Computer Use and Auto review. The installer includes the Playwright MCP, Chrome DevTools MCP connectors and dependencies for offline configuration; other backends such as Stagehand and Cua Driver MCP remain on-demand installations. First setup selects Playwright only when a local browser is available and no choice exists; existing selections and explicit disabled states remain unchanged. Services start only for relevant sessions. Native computer control requires explicit enablement and system permissions; a missing local Chrome/Chromium produces an installation prompt. These capabilities remain experimental. Built-in Computer Use is on by default on macOS and Windows and can be turned off in the built-in plugin settings. Existing drivers stay in use if they are enabled and available.
 
 - **[Browser Use](../../packages/browser-use/README.md):** choose Playwright MCP, Chrome DevTools MCP, or Stagehand. Playwright and Chrome DevTools suit ordinary browser automation and debugging, while Stagehand suits model-assisted observation, actions, and extraction. Isolated mode reuses an installed Chrome or Chromium executable with a separate profile and does not download another browser application.
-- **[Computer Use](../../packages/computer-use/README.md):** choose Cua Driver MCP or the native driver. MCP is appropriate when a separate Cua Driver application should own system permissions and execution; native mode avoids that external process and lets Harness operate the host directly. Both modes can capture screenshots and control windows, so screen-recording and accessibility permissions must be reviewed before use.
+- **[Computer Use](../../packages/computer-use/README.md):** Built-in Computer Use is on by default on macOS and Windows and can be turned off in the built-in plugin settings. Existing drivers stay in use if they are enabled and available.
 - **[Auto review](../../packages/experimental/auto-review/README.md):** use the current Agent's model to assess each supported tool call before it runs; an allowed call executes with Full access. Installation attempts to switch the active session to Auto review, while users without an active session can enable it later from the session permission picker. It adds model calls and token usage and does not replace user judgment for high-risk actions.
 
 ## Desktop enhancements to the upstream Web experience
@@ -277,11 +276,11 @@ The Electron host grants sanitized clipboard-write permission to the supervised 
 
 ### Preset plugins
 
-The installer carries integrity-checked archives for ten startup presets and a complete platform-specific prebuilt Profile: Plugin Marketplace, IM connections, Pocket, `@agents-anywhere/dsh-bridge-next`, `@ychris12138/dsh-usage-stats`, `dsh-mermaid`, `dsh-whale-widget`, `@weibaohui/skills-management`, `@dsh-plugins/mcp-panel`, and `dsh-context`. Context Insights shows session context composition and token usage and provides the `/context` command. First setup deploys the verified template transactionally, rewrites paths, and checks every preset before opening the main UI; it neither downloads nor installs each preset separately. The archives remain available for repair and bounded compatibility fallback. They remain ordinary Harness dependencies that users can uninstall.
+The installer carries integrity-checked archives for ten bundled presets and a complete platform-specific prebuilt Profile: Plugin Marketplace, IM connections, Pocket, `@agents-anywhere/dsh-bridge-next`, `@ychris12138/dsh-usage-stats`, `dsh-mermaid`, `dsh-whale-widget`, `@weibaohui/skills-management`, `@dsh-plugins/mcp-panel`, and `dsh-context`. Context Insights shows session context composition and token usage and provides the `/context` command. First setup deploys the verified template transactionally, rewrites paths, and checks every preset before opening the main UI; it neither downloads nor installs each preset separately. The archives remain available for repair and bounded compatibility fallback. They remain ordinary Harness dependencies that users can uninstall.
 
 #### Preset plugin acknowledgements
 
-Thank you to the authors and maintainers of the current ten startup presets: [`dshmarket`](https://github.com/dsh-market/dsh-market), [`@xmanrui/dsh-im`](https://github.com/xmanrui/dsh-im), [`dsh-pocket`](https://github.com/shaobeichen/dsh-pocket), [`@agents-anywhere/dsh-bridge-next`](https://github.com/anywhere-labs/Agents-Anywhere/tree/main/dsh-bridge-next), [`@ychris12138/dsh-usage-stats`](https://github.com/Ychris12138/dsh-usage-stats), [`dsh-mermaid`](https://github.com/MrmoLabs/dsh-mermaid), [`dsh-whale-widget`](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget), [`@weibaohui/skills-management`](https://github.com/weibaohui/skills-management), [`@dsh-plugins/mcp-panel`](https://github.com/seanchen88/dsh-pluginHive/tree/0998f5ac4e730d6c709e0638441892dab172c57e/packages/mcp-panel), [`dsh-context`](https://github.com/bowenliang123/dsh-context). The MCP panel comes from the MCP subpackage of dsh-pluginHive. This project provides desktop integration and integrity-checked distribution; plugin code, assets, licensing and maintenance belong to the original projects. We also thank the Playwright MCP, Chrome DevTools MCP and Cua Driver maintainers for the bundled capability dependencies.
+Thank you to the authors and maintainers of the current ten bundled presets: [`dshmarket`](https://github.com/dsh-market/dsh-market), [`@xmanrui/dsh-im`](https://github.com/xmanrui/dsh-im), [`dsh-pocket`](https://github.com/shaobeichen/dsh-pocket), [`@agents-anywhere/dsh-bridge-next`](https://github.com/anywhere-labs/Agents-Anywhere/tree/main/dsh-bridge-next), [`@ychris12138/dsh-usage-stats`](https://github.com/Ychris12138/dsh-usage-stats), [`dsh-mermaid`](https://github.com/MrmoLabs/dsh-mermaid), [`dsh-whale-widget`](https://github.com/MeteorNOX/DeepSeek-Balance-Whale-Widget), [`@weibaohui/skills-management`](https://github.com/weibaohui/skills-management), [`@dsh-plugins/mcp-panel`](https://github.com/seanchen88/dsh-pluginHive/tree/0998f5ac4e730d6c709e0638441892dab172c57e/packages/mcp-panel), [`dsh-context`](https://github.com/bowenliang123/dsh-context). The MCP panel comes from the MCP subpackage of dsh-pluginHive. This project provides desktop integration and integrity-checked distribution; plugin code, assets, licensing and maintenance belong to the original projects. We also thank the Playwright MCP, Chrome DevTools MCP and Cua Driver maintainers for the bundled capability dependencies.
 
 Existing Pocket installations and configuration are preserved on upgrade; Pocket can be uninstalled manually through plugin management.
 
@@ -368,9 +367,9 @@ Switch between system, light, dark, and eight product themes; pair them with eig
   </tr>
 </table>
 
-### Synchronized with DeepSeek Harness 0.3.0-rc.2
+### Synchronized with DeepSeek Harness 0.3.0-rc.3
 
-This community release integrates official [`dsh-v0.3.0-rc.2`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.2). Before upgrading, you can export important sessions in the previous version and back up workspaces.
+This community release integrates official [`dsh-v0.3.0-rc.3`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.3). Before upgrading, you can export important sessions in the previous version and back up workspaces.
 
 ## What you can do
 
@@ -383,17 +382,17 @@ This community release integrates official [`dsh-v0.3.0-rc.2`](https://github.co
 
 ## Installation
 
-Download builds only from this project's [`v0.3.0-rc.2` Release](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.3.0-rc.2):
+Download builds only from this project's [`v0.3.0-rc.3` Release](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.3.0-rc.3):
 
 | Platform | Architecture | Release package | Status |
 | --- | --- | --- | --- |
-| macOS | Apple Silicon (`arm64`) | [`DeepSeek-Harness-macos-arm64.dmg`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.2/DeepSeek-Harness-macos-arm64.dmg) / [`.zip`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.2/DeepSeek-Harness-macos-arm64.zip) | Available |
-| macOS | Intel (`x64`) | [`DeepSeek-Harness-macos-x64.dmg`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.2/DeepSeek-Harness-macos-x64.dmg) / [`.zip`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.2/DeepSeek-Harness-macos-x64.zip) | Available |
-| Windows | `x64` | [`DeepSeek-Harness-windows-x64.exe`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.2/DeepSeek-Harness-windows-x64.exe) / [`.zip`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.2/DeepSeek-Harness-windows-x64.zip) | Available |
-| Linux | Debian / Ubuntu (`x64`) | [`DeepSeek-Harness-linux-x64.deb`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.2/DeepSeek-Harness-linux-x64.deb) | Available |
-| Linux | Fedora / RHEL (`x64`) | [`DeepSeek-Harness-linux-x64.rpm`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.2/DeepSeek-Harness-linux-x64.rpm) | Available |
+| macOS | Apple Silicon (`arm64`) | [`DeepSeek-Harness-macos-arm64.dmg`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.3/DeepSeek-Harness-macos-arm64.dmg) / [`.zip`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.3/DeepSeek-Harness-macos-arm64.zip) | Available |
+| macOS | Intel (`x64`) | [`DeepSeek-Harness-macos-x64.dmg`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.3/DeepSeek-Harness-macos-x64.dmg) / [`.zip`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.3/DeepSeek-Harness-macos-x64.zip) | Available |
+| Windows | `x64` | [`DeepSeek-Harness-windows-x64.exe`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.3/DeepSeek-Harness-windows-x64.exe) / [`.zip`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.3/DeepSeek-Harness-windows-x64.zip) | Available |
+| Linux | Debian / Ubuntu (`x64`) | [`DeepSeek-Harness-linux-x64.deb`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.3/DeepSeek-Harness-linux-x64.deb) | Available |
+| Linux | Fedora / RHEL (`x64`) | [`DeepSeek-Harness-linux-x64.rpm`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.3/DeepSeek-Harness-linux-x64.rpm) | Available |
 
-The Release also includes [`SHA256SUMS`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.2/SHA256SUMS). Verify downloads before installation; only files actually present on this project's Releases page are public release artifacts.
+The Release also includes [`SHA256SUMS`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.3/SHA256SUMS). Verify downloads before installation; only files actually present on this project's Releases page are public release artifacts.
 
 ### macOS
 
@@ -522,7 +521,7 @@ Scan the QR code to join the Open DeepSeek Harness Desktop WeChat group for usag
 
 Thank you to the [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) maintainers for the official Codex and Claude Code Providers, and to [OpenAI Codex](https://github.com/openai/codex) and [Anthropic Claude Code](https://github.com/anthropics/claude-code) for their product runtimes. This project integrates user-triggered npm installation of those official connectors with the desktop connection center.
 
-The current ten startup presets and their project links are listed under “Preset plugin acknowledgements” above: Marketplace, IM, Pocket, Bridge, Usage Stats, Mermaid, Whale Widget, Skills Management, MCP Panel and Context Insights. DSH Smooth Stream is no longer a current startup preset; we also thank its author for the earlier contribution.
+The current ten bundled presets and their project links are listed under “Preset plugin acknowledgements” above: Marketplace, IM, Pocket, Bridge, Usage Stats, Mermaid, Whale Widget, Skills Management, MCP Panel and Context Insights. DSH Smooth Stream is no longer a current startup preset; we also thank its author for the earlier contribution.
 
 ## About the FLAQ AI team
 
