@@ -332,7 +332,11 @@ export class ReactLoopAgent implements Agent {
       while (true) {
         signal.throwIfAborted()
         const step = phase.step + 1
+        const proposed = performance.now()
         const decision = await this.preStep(target, { turn, step })
+        if (step === 1) this.loopCtx.logger.debug('session-prompt.pre-step: %s', JSON.stringify({
+          turn, preStepMs: performance.now() - proposed, decision: decision.kind,
+        }))
         if (decision.kind === 'reject') {
           turnEnds = { kind: 'blocked' }
           return false
@@ -429,6 +433,7 @@ export class ReactLoopAgent implements Agent {
     const { assembly } = decision
     let firstAttempt = true
     while (true) {
+      const preparing = performance.now()
       const { config, preparedCall } = await this.prepareRequest(turn, step, decision.selection, signal)
       const currentContext = this.loopCtx.systemPrompt.refreshContext(assembly, {
         ...assembleContextFor(this, signal), modelSelection: decision.selection,
@@ -469,12 +474,23 @@ export class ReactLoopAgent implements Agent {
       )
       let started = false
       try {
+        const requesting = performance.now()
+        let awaitingFirstChunk = step === 1
+        if (awaitingFirstChunk) this.loopCtx.logger.debug('session-prompt.request: %s', JSON.stringify({
+          turn, prepareMs: requesting - preparing,
+        }))
         const stream = preparedCall?.stream(request) ?? this.loopCtx.llm.stream(request)
         signal.throwIfAborted()
         live.start()
         started = true
         for await (const chunk of stream) {
           signal.throwIfAborted()
+          if (awaitingFirstChunk) {
+            awaitingFirstChunk = false
+            this.loopCtx.logger.debug('session-prompt.stream: %s', JSON.stringify({
+              turn, firstChunkMs: performance.now() - requesting,
+            }))
+          }
           live.push(chunk)
         }
         signal.throwIfAborted()

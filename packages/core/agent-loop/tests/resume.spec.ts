@@ -601,7 +601,7 @@ describe('the session-persistence Agent Note: AgentLoop factory create/resume', 
     const seed = buildForkSeed(repaired, SessionSeq(repaired.length - 1))
     const inheritedEventCount = SessionLogOffset(repaired.length)
 
-    // Lifecycle 1: the live fork keeps the parent's queue and does not revive its claim.
+    // The child retains the history without executing the parent's pending work.
     const fork = await ctx1.agents.create({
       sessionId: brandString<SessionId>('live-fork'),
       seed,
@@ -610,7 +610,8 @@ describe('the session-persistence Agent Note: AgentLoop factory create/resume', 
       meta: { isSeeded: true },
       agentOptions: { provider: 'mock', model: 'mock' },
     })
-    expect(fork.agent.inbox.nextTurn.map(message => text(message))).toEqual(['still queued in the parent'])
+    expect(fork.agent.inbox.nextTurn).toEqual([])
+    expect(fork.agent.inbox.nextStep).toEqual([])
     expect(fork.agent.session.snapshotEvents().filter(event => event.type === 'agent/inbox/spliced')).toHaveLength(2)
     await fork.dispose()
 
@@ -625,9 +626,14 @@ describe('the session-persistence Agent Note: AgentLoop factory create/resume', 
 
     const ctx2 = await mountPersistentHarness(root, new MockAdapter([]))
     const handle = await ctx2.agents.resume({ resumeSessionId: storedForkId, agentOptions: { provider: 'mock', model: 'mock' } })
-    expect(handle.agent.inbox.nextTurn.map(message => text(message))).toEqual(['still queued in the parent'])
+    expect(handle.agent.inbox.nextTurn).toEqual([])
+    expect(handle.agent.inbox.nextStep).toEqual([])
     expect(handle.agent.session.snapshotEvents().filter(event => event.type === 'agent/inbox/spliced')).toHaveLength(2)
     await handle.dispose()
+
+    const parent = await ctx2.agents.resume({ resumeSessionId: parentId, agentOptions: { provider: 'mock', model: 'mock' } })
+    expect(parent.agent.inbox.nextTurn).toEqual([claimed, queued])
+    await parent.dispose()
     await ctx2.fiber.dispose()
   })
 

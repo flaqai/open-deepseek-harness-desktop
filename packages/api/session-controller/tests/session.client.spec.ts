@@ -1210,7 +1210,7 @@ describe('remaining branches', () => {
     expect(notified).toBe(seen)
   })
 
-  it('appends live Assistant chunks to the event feed without publishing a Session snapshot', async ({ mock, start }) => {
+  it('presents adjacent Assistant text in order without publishing a Session snapshot', async ({ mock, start }) => {
     const session = await sessionBench(mock, start, SID)
     mock.stream(FOLLOW, followScript(history([])))
     await session.open()
@@ -1223,18 +1223,25 @@ describe('remaining branches', () => {
       type: 'assistant-stream',
       frame: { type: 'start', attemptId, revision: 1, startedAfterSeq: -1, turn: 1, step: 1 },
     })
-    for (const index of [0, 1, 2]) {
+    for (const [index, text] of ['first ', 'second ', 'third'].entries()) {
       mock.streams.push(FOLLOW, {
         type: 'assistant-stream',
         frame: {
           type: 'chunk', attemptId, revision: index + 2, index, time: 1,
-          chunk: { type: 'text-delta', index: 0, text: 'live' },
+          chunk: { type: 'text-delta', index: 0, text },
         },
       })
     }
     await mock.streams.drained(FOLLOW)
     await vi.waitFor(() => {
-      expect(windowEntries(session).map(entry => entry.event.type)).toEqual(Array(3).fill('assistant/live-chunk'))
+      const parts = windowEntries(session).map(({ event }) => {
+        if (event.type !== 'assistant/live-chunk' || event.data.chunk.type !== 'text-delta') {
+          throw new Error('expected a transient text delta')
+        }
+        expect(event.data).toMatchObject({ attemptId, turn: 1, step: 1, chunk: { index: 0 } })
+        return event.data.chunk.text
+      })
+      expect(parts.join('')).toBe('first second third')
     })
     await new Promise(resolve => setTimeout(resolve, 0))
 

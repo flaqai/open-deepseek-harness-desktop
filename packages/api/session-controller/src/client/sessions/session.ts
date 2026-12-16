@@ -280,6 +280,7 @@ export class Session implements SessionFace {
     signal?: AbortSignal,
     requestId?: SessionRequestId,
   ): Promise<RemoteResult<{ accepted: true }>> {
+    const started = performance.now()
     this.promptError = null
     this.lastAgentError = null
     // Before the first await, so a turn observed ahead of the receipt clears it.
@@ -317,6 +318,9 @@ export class Session implements SessionFace {
       }, signal)
       result = routed.ok ? { ok: true, value: { accepted: true } } : routed
     }
+    this.actx?.logger.debug('session-prompt.client: %s', JSON.stringify({
+      roundTripMs: performance.now() - started, accepted: result.ok, mode,
+    }))
     if (!result.ok) {
       // Rejection must leave a first prompt blank and eligible for workspace reuse.
       if (firstPrompt) this.firstPromptPendingTurn = false

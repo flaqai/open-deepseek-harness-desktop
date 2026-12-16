@@ -302,7 +302,17 @@ export class SessionController extends TypertRemoteService {
       ...(clientTimeZone === undefined ? {} : { clientTimeZone }),
       ...(principal === undefined ? {} : { principal }),
     }
-    return this.commands.prompt(request, source)
+    const started = performance.now()
+    const logger = this.ctx.logger
+    // One event-loop observation per submission. No idle timer or session content.
+    setImmediate(() => {
+      logger.debug('session-prompt.loop: %s', JSON.stringify({ nextImmediateMs: performance.now() - started }))
+    }).unref()
+    try {
+      return await this.commands.prompt(request, source)
+    } finally {
+      logger.debug('session-prompt.host: %s', JSON.stringify({ admissionMs: performance.now() - started }))
+    }
   }
 
   /**

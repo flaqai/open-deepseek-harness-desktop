@@ -114,7 +114,7 @@ export const inboxProjectionDefinition = {
         return { ...state, claim: { pending: [], interrupted: event.data.reason.kind === 'interrupted' ? pending : [] } }
       }
       case 'session/end-seed': {
-        // A fork inherits its parent's queue, never a claim the parent's turn left unopened.
+        // The inherited prefix was skipped. Clear residual claims without touching locally queued input.
         const { pending, interrupted } = state.claim
         if (event.data.inherited !== true || (pending.length === 0 && interrupted.length === 0)) return state
         return { ...state, claim: { pending: [], interrupted: [] } }

@@ -79,7 +79,7 @@ describe('inbox settlement over the loop', () => {
     expect(events.filter(event => event.type === 'agent/inbox/spliced' && event.data.inserted.length > 0)).toHaveLength(2)
   })
 
-  it('forks a crashed parent without restoring the claim its interrupted turn left', async () => {
+  it('keeps both claimed and queued parent messages out of the fork', async () => {
     const { ctx } = await harness()
     const claimed = message('claimed by the parent')
     const queued = message('still queued in the parent')
@@ -98,7 +98,9 @@ describe('inbox settlement over the loop', () => {
       agentOptions: { provider: 'mock', model: 'mock' },
     })
     onTestFinished(() => handle.dispose())
-    expect(handle.agent.inbox.nextTurn).toEqual([queued])
+    expect(handle.agent.inbox.nextTurn).toEqual([])
+    expect(handle.agent.inbox.nextStep).toEqual([])
+    expect(parent.snapshotEvents()).toEqual(stored)
     expect(handle.agent.session.snapshotEvents().filter(event => event.type === 'agent/inbox/spliced')).toHaveLength(2)
   })
 

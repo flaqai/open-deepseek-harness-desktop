@@ -132,7 +132,7 @@ const transitionRows: TransitionRow[] = [
     to: state({ nextTurn: [b] }),
   },
   {
-    name: 'an inherited seed cut keeps the parent queue and drops the parent claims',
+    name: 'an inherited marker clears residual claims without changing the local queue',
     from: state({ nextTurn: [b], pending: [a], interrupted: [c] }),
     event: (await scratch(rowsCtx)).append('session/end-seed', { inherited: true }),
     to: state({ nextTurn: [b] }),
