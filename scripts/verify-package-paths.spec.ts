@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { findPackagePathViolations } from './verify-package-paths.ts'
+import { findPackagePathViolations, realPackageNames } from './verify-package-paths.ts'
 
 const historicalPath = 'docs/persistence-changes/historical-formats/v3.md'
 const removedReference = 'packages/fs/tool-present/src/types.ts'
@@ -16,10 +16,12 @@ function scan(file: string, source: string) {
     const current = join(root, currentReference)
     mkdirSync(dirname(current), { recursive: true })
     writeFileSync(current, 'export {}\n')
+    writeFileSync(join(root, 'packages/deliverables/tool-present/package.json'), '{}')
+    mkdirSync(join(root, 'packages/fs/tool-removed/lib'), { recursive: true })
     const path = join(root, file)
     mkdirSync(dirname(path), { recursive: true })
     writeFileSync(path, source)
-    return findPackagePathViolations(root, path, new Set(['tool-present']))
+    return findPackagePathViolations(root, path, realPackageNames(root))
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
@@ -67,7 +69,8 @@ describe('historical package references', () => {
 
   it('retains existing-path and hypothetical-package handling outside historical content', () => {
     const file = 'docs/current.md'
-    expect(scan(file, [currentReference, 'packages/hypothetical/unpublished/src/types.ts', removedReference].join('\n')))
-      .toEqual([{ file, line: 3, ref: removedReference }])
+    expect(scan(file, [currentReference, 'packages/hypothetical/unpublished/src/types.ts',
+      'packages/fs/tool-removed/README.md', removedReference].join('\n')))
+      .toEqual([{ file, line: 4, ref: removedReference }])
   })
 })

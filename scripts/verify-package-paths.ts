@@ -6,7 +6,7 @@
  */
 
 import { existsSync, globSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { basename, dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { historicalSchemaRegion } from './historical-schema-region.ts'
 import {
@@ -39,13 +39,12 @@ const isExcluded = (p: string): boolean =>
  * reference is only flagged when one of its segments is in this set — that is
  * what scopes the gate to DRIFT (a moved real package) rather than typos or
  * not-yet-existing packages named in a proposal.
+ * @param repoRoot - checkout containing workspace manifests.
+ * @returns leaf names of packages that have a package.json.
  */
-function realPackageNames(repoRoot: string): Set<string> {
-  const names = new Set<string>()
-  for (const pkg of globSync('packages/*/*', { cwd: repoRoot, withFileTypes: true })) {
-    if (pkg.isDirectory()) names.add(pkg.name)
-  }
-  return names
+export function realPackageNames(repoRoot: string): Set<string> {
+  return new Set(globSync('packages/*/*/package.json', { cwd: repoRoot })
+    .map(manifest => basename(dirname(manifest))))
 }
 
 /**

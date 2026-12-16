@@ -59,7 +59,6 @@ Examples:
   dsh tui --resume <session>                arguments after the launcher flags reach the app
   dsh web --help                            the web app's own flags and help
   dsh plugin --profile tui add <package>    install a plugin into the tui profile
-  dsh nas-admin-recovery                    issue a temporary NAS administrator code on the server
 
 ```
 
@@ -224,8 +223,9 @@ Usage: dsh --profile web [options]
 Serve the DeepSeek Harness browser UI.
 
 Options:
-  --host <host>                  bind address: one concrete IPv4 or IPv6
-                                 literal; 0.0.0.0 requires --nas
+  --host <host>                  bind address: one concrete IPv4 or IPv6 literal
+                                 of a local interface; wildcard addresses are
+                                 rejected
   --no-open                      do not open the Web UI in the default browser
   --port <port>                  listen port; pass 0 to let the OS pick a free
                                  one
@@ -234,13 +234,6 @@ Options:
                                  grants no trust
   --trusted-host <authority...>  extra authority the /api browser-trust fence
                                  accepts (host or host:port; repeatable)
-  --nas                          serve as a remote NAS runtime behind a trusted
-                                 HTTPS reverse proxy
-  --nas-name <name>              operator-visible NAS name
-  --pairing-code <code>          fixed initial 8-digit pairing code (otherwise
-                                 generated)
-  --device-lifetime-days <days>  paired device credential lifetime (default:
-                                 "90")
   --tls-cert <file>              PEM server certificate chain; requires
                                  --tls-key
   --tls-key <file>               unencrypted PEM private key; requires

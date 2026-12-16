@@ -2,6 +2,9 @@
  * Guarantee tests for the tool-schema catalog generator (`scripts/gen-tool-catalog.ts`).
  */
 
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import ScheduleService from '@deepseek-ai/dsh-schedule'
 import {
@@ -121,6 +124,20 @@ describe('gen-tool-catalog collectToolCatalog', () => {
 })
 
 describe('gen-tool-catalog assertManifestComplete', () => {
+  it('only counts tool directories with a workspace manifest', () => {
+    const root = mkdtempSync(join(tmpdir(), 'dsh-tool-catalog-'))
+    try {
+      const tool = join(root, 'packages/core/tool-leftover')
+      mkdirSync(join(tool, 'lib'), { recursive: true })
+      expect(() => { assertManifestComplete([], root) }).not.toThrow()
+
+      writeFileSync(join(tool, 'package.json'), '{}')
+      expect(() => { assertManifestComplete([], root) }).toThrow(/tool-leftover/)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
   it('passes when the manifest lists every on-disk tool package (the default)', () => {
     expect(() => { assertManifestComplete() }).not.toThrow()
   })
