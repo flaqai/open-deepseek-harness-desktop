@@ -324,8 +324,8 @@ export type ExternalToolId = 'codex' | 'claude-code'
 export interface ExternalToolsSnapshot {
   /** Browser providers already supplied locally, requiring configuration only. */
   readonly preinstalledBrowserBackends?: readonly ('playwright' | 'devtools')[]
-  /** Native Computer Use supplied locally; it remains disabled until explicitly configured. */
-  readonly preinstalledComputerNative?: boolean
+  /** Whether the active profile currently provides the built-in Computer Use service. */
+  readonly builtInComputerUseActive?: boolean
   readonly scope: 'complete-presets'
   readonly codex: boolean
   readonly claudeCode: boolean

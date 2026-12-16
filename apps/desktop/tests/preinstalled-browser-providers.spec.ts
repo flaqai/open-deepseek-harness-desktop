@@ -45,3 +45,15 @@ it('rejects a missing optional delivery bundle', () => {
   const root = fixture(); rmSync(join(root, 'node_modules/@deepseek-ai/dsh-browser-use-bundle'), { recursive: true })
   expect(() => { verifyPreinstalledBrowserProviders(root) }).toThrow('missing offline dependency')
 })
+
+it.each([
+  '@deepseek-ai/dsh-computer-use-native-bundle',
+  '@deepseek-ai/dsh-experimental-computer-use-cua-driver-native',
+  '@deepseek-ai/dsh-experimental-computer-use-cua-driver-mcp',
+  '@trycua/cua-driver',
+  '@trycua/cua-driver-win32-x64-msvc',
+])('rejects a nested community Computer Use dependency %s', (name) => {
+  const root = fixture()
+  mkdirSync(join(root, 'node_modules', 'nested', 'node_modules', name), { recursive: true })
+  expect(() => { verifyPreinstalledBrowserProviders(root) }).toThrow('unexpected community provider')
+})

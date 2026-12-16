@@ -27,13 +27,13 @@ kind: "package-reference"
 <a id="use-this-package"></a>
 ## 使用本包
 
-本地提供的 Native Computer Use 标为已预装，卡片及 Native 确认按钮显示「立即启用」，只有用户显式启用时才执行配置，不安装依赖。仅预装不会启动服务或请求操作系统权限。MCP 后端仍需单独下载；平均下载量把已预装选项按零新增字节计算。
+macOS 和 Windows 默认启用官方电脑操作，可在内置插件中关闭。官方后端启用时隐藏重复的外部入口。关闭后可按需安装 Cua Driver MCP。已有旧版后端的用户可查看停用提示。
 
 Browser Use 将本地提供的 Playwright 与 Chrome DevTools 标为已预装。选择后仅配置并启用，不运行 npm 安装。连接现有浏览器必须填写调试地址；本机缺少 Chrome／Chromium 时显示明确提示，不下载浏览器。
 
 打开**诊断**可检查加载、隔离和依赖健康记录。通过**插件恢复**选择要从导入记录重新安装的插件。普通插件管理由独立的插件页面负责。
 
-独立的「**工具与能力**」分区会先展示 Browser Use、Computer Use 与 Auto review，再展示外部产品连接。上下两组共用同一套双栏网格，窄设置面板中统一收成单栏。Browser Use 提供 Playwright MCP、Chrome DevTools MCP、Stagehand，以及隔离启动或连接现有浏览器的说明；Computer Use 提供 Cua Driver Native、MCP 选择，并明确操作系统权限边界。配置弹窗会把当前选择解析为经过审核的固定版本 Provider，预装项直接配置，其余项通过受控安装器下载，并在卡片中提供终端输出、进度、暂停与停止。可见的隔离 Playwright/DevTools 会识别并复用本机已安装的 Chrome 或 Chromium 可执行程序，通过隔离配置运行，不会另外下载 Chrome for Testing；该配方和两种 Computer Use 都会连同共享能力层一起安装，并写进由事务保护、重启后生效的 Profile 组合。连接现有浏览器和 Stagehand 在补齐端点或模型凭据前只下载，不会错误提示“仅重启即可启用”。Auto review 沿用同一受控安装流程，激活后仍只作用于当前会话。
+独立的「**工具与能力**」分区会先展示 Browser Use、Computer Use 与 Auto review，再展示外部产品连接。上下两组共用同一套双栏网格，窄设置面板中统一收成单栏。Browser Use 提供 Playwright MCP、Chrome DevTools MCP、Stagehand，以及隔离启动或连接现有浏览器的说明；Computer Use 提供 可选的 Cua Driver MCP，并明确操作系统权限边界。配置弹窗会把当前选择解析为经过审核的固定版本 Provider，预装项直接配置，其余项通过受控安装器下载，并在卡片中提供终端输出、进度、暂停与停止。可见的隔离 Playwright/DevTools 会识别并复用本机已安装的 Chrome 或 Chromium 可执行程序，通过隔离配置运行，不会另外下载 Chrome for Testing；该配方和Computer Use MCP 都会连同共享能力层一起安装，并写进由事务保护、重启后生效的 Profile 组合。连接现有浏览器和 Stagehand 在补齐端点或模型凭据前只下载，不会错误提示“仅重启即可启用”。Auto review 沿用同一受控安装流程，激活后仍只作用于当前会话。
 
 安装失败且存在待审批的 pnpm 构建权限时，页面提供“允许这些脚本并重试”。该操作展示准确包名和持久授权范围，再使用原来的包规格及启用选项重试。一次点击批准整个列表，其中可能包括此前安装留下的待审批包。关闭页面不会授予权限。
 

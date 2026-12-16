@@ -159,7 +159,7 @@ Windows 与 macOS 安装版可以注册由桌面客户端管理的 `dsh` 命令�
 <a id="desktop-packages"></a>
 ## 桌面发行包
 
-Computer Use Native 同时预装当前官方接入及 `@trycua/cua-driver` 原生 SDK。打包仅保留目标系统的原生库、Node 扩展、加载器依赖和声明文件，并在不导入 SDK 代码的情况下检查资源完整性。预装不会启用 Computer Use、启动服务或请求系统权限；MCP 方案仍为单独的可选配置。
+桌面安装包不再预装社区版 Cua Driver Native 或其 SDK。安装包校验会检查官方 CUA 依赖，并拒绝意外带入的旧驱动。
 
 桌面运行时预装 Playwright MCP 与 Chrome DevTools MCP 浏览器接入及其生产依赖。本机存在 Chrome 或 Chromium 且没有既有浏览器偏好时，一次性启动候选会启用 Playwright，DevTools 保持未选择。既有后端选择和明确停用配置保持不变。缺少浏览器时应用继续启动并显示可操作的诊断，下次启动可重试默认配置。浏览器 MCP 进程只随会话启动。构建禁止浏览器下载，并检查运行时不含浏览器可执行文件或 Playwright 浏览器缓存；接入复用另外安装的 Chrome 或 Chromium。
 
@@ -231,7 +231,7 @@ DEB 与 RPM 文件写入 `.artifacts/desktop-linux/`。与 macOS 相同，它们
 
 社区桌面版 0.2.3-alpha.2 启动本机 Harness。旧 NAS 上的会话、工作区和配置仍留在原服务器，桌面启动不读取旧配对凭据。升级前可从旧版导出会话并备份工作区。官方远程访问继续通过本机 Harness 提供。
 
-在 macOS 和 Windows 上，通过 **插件 → 内置插件配置 → 电脑操作** 开启官方后端，默认关闭。若当前 Profile 已启用 Cua Driver，请先在插件页禁用该后端，再启用内置后端并重新授权。需要切回时，先关闭内置后端，再重新启用原来的 Cua Driver 条目。Linux 继续使用现有外部后端设置。`dsh --profile cua-mcp` 按需启动独立的 stdio 服务，默认由 MCP 客户端转发授权请求。
+macOS 和 Windows 默认开启官方电脑操作。可在 **插件 → 内置插件配置 → 电脑操作** 关闭。明确关闭的设置保持有效。升级后若旧驱动缺失，启动器会沿用内置后端的设置，并保留原驱动配置。若当前 Profile 已启用 Cua Driver，请先在插件页禁用该后端，再启用内置后端并重新授权。需要切回时，先关闭内置后端，再重新启用原来的 Cua Driver 条目。Linux 继续使用现有外部后端设置。`dsh --profile cua-mcp` 按需启动独立的 stdio 服务，默认由 MCP 客户端转发授权请求。
 
 ## 进程生命周期
 

@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Carries the native CUA provider; selecting this bundle enables its tools and may require system permissions. It is shipped but never selected by a default CLI profile. Desktop capability controls select one provider through their existing candidate transaction.
+This legacy bundle provides the native Cua Driver and requires system permissions. Desktop no longer ships it.
 
 ## Table of Contents
 
@@ -22,11 +22,11 @@ Carries the native CUA provider; selecting this bundle enables its tools and may
 
 ## Use this package
 
-Add this optional bundle to a custom Profile to opt in. Desktop uses Tools & capabilities to configure providers instead; do not combine that configuration with this bundle. Preinstallation alone does not start an MCP process or enable native Computer Use.
+Use this bundle only in custom Profiles. Keep official Computer Use disabled while using it.
 
 ## Understand the implementation
 
-[`cordis.patch.yml`](cordis.patch.yml) selects the provider. Declared dependencies carry its offline closure. The Desktop startup candidate may select Playwright once when a local Chrome or Chromium is available; existing choices remain intact.
+[`cordis.patch.yml`](cordis.patch.yml) selects the provider. Declared dependencies carry its offline closure.
 
 ## Further Exploration
 
@@ -38,7 +38,7 @@ Add this optional bundle to a custom Profile to opt in. Desktop uses Tools & cap
 
 #### What the model sees
 
-Selecting the bundle exposes the [native CUA provider](../computer-use-cua-driver-native/README.md#model-experience) tools named `cua_driver_native__<tool>` and its computer-use guidance. Preinstallation alone contributes neither tools nor guidance; Desktop requires explicit activation for Native Computer Use.
+Selecting the bundle exposes the [native CUA provider](../computer-use-cua-driver-native/README.md#model-experience) tools named `cua_driver_native__<tool>` and its computer-use guidance.
 
 #### Token effect
 
@@ -50,7 +50,7 @@ Provider selection or removal changes the tool and guidance prefix. Keeping the 
 
 ## Known Limitations and Deferred Work
 
-- Browser modes require an installed Chrome or Chromium. Native Computer Use requires supported platform resources and system permissions.
+- Native Computer Use requires supported platform resources and system permissions.
 - Final offline installers need platform-specific packaging acceptance; unit tests do not substitute for it.
 
 ### Dev Note

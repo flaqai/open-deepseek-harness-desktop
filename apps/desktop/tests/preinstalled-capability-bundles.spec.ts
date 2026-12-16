@@ -16,7 +16,6 @@ function readPackage(path: string): Manifest { return JSON.parse(readFileSync(re
 
 it.each([
   ['browser-use-bundle', ['@deepseek-ai/dsh-experimental-browser-use-playwright-mcp', '@deepseek-ai/dsh-experimental-browser-use-chrome-devtools-mcp'], '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp'],
-  ['computer-use-native-bundle', ['@deepseek-ai/dsh-experimental-computer-use-cua-driver-native'], '@deepseek-ai/dsh-experimental-computer-use-cua-driver-native'],
 ] as const)('carries %s through the admitted optional bundle and activates only its selected provider', (directory, providers, selected) => {
   const cli = readPackage('apps/cli')
   const bundle = readPackage(`packages/experimental/${directory}`)
@@ -35,6 +34,10 @@ it.each([
 })
 
 it('carries built-in Computer Use through Web and exposes its MCP server through a standalone CLI profile', () => {
+  const cli = readPackage('apps/cli')
+  expect(cli.dependencies?.['@deepseek-ai/dsh-computer-use-native-bundle']).toBeUndefined()
+  expect(cli.dependencies?.['@deepseek-ai/dsh-experimental-computer-use-cua-driver-native']).toBeUndefined()
+  expect(OPTIONAL_BUNDLES).not.toContain('@deepseek-ai/dsh-computer-use-native-bundle')
   expect(readPackage('packages/bundle/web-app').dependencies?.['@deepseek-ai/dsh-cua']).toBe('workspace:*')
   expect(readPackage('apps/cli').dependencies?.['@deepseek-ai/dsh-cua-mcp']).toBe('workspace:*')
   expect(PROFILE_TEMPLATES['cua-mcp']?.bundles).toEqual(['@deepseek-ai/dsh-cua-mcp'])

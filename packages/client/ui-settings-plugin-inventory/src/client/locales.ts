@@ -9,7 +9,7 @@ import { inventoryExtraFr } from './inventory-extra-fr.ts'
 
 /** Simplified Chinese dictionary and key source of truth. */
 export const zh = {
-  'external.capability.computer.enable': '立即启用',
+  'external.capability.computer.legacy': '旧版后端已启用。如需切换到内置电脑操作，请先在 cordis.patch.yml 中停用旧后端并重启。',
   'diagnostics.startup.browserDefault': '浏览器自动启用提示',
   'diagnostics.startup.solution.browserDefaultMissing': '未找到本机 Chrome 或 Chromium，已跳过自动启用 Playwright，桌面可继续使用。安装浏览器后重新启动桌面版，或在“工具与能力”中手动配置。',
   'diagnostics.startup.solution.browserDefaultFailed': 'Playwright 自动启用未完成，桌面可继续使用。请在“工具与能力”中手动选择后端，具体原因请查看日志。',
@@ -452,7 +452,7 @@ export const zh = {
   'external.title': '扩展 Harness 的工作能力',
   'external.description': '配置实验能力，并管理 Codex、Claude Code 等外部 AI 工具连接。',
   'external.capability.title': '实验能力',
-  'external.capability.description': '本机桌面默认启用 Playwright（需要已安装浏览器）；其余能力按需启用。请确认后端、权限和当前会话范围。',
+  'external.capability.description': '安装浏览器后本机桌面默认启用 Playwright。Windows 和 macOS 默认启用内置电脑操作，可在内置插件中关闭。',
   'external.capability.status.ready': '已就绪',
   'external.capability.status.configuration': '需要配置',
   'external.capability.status.permission': '需要权限',
@@ -475,12 +475,9 @@ export const zh = {
   'external.capability.browser.mode.attach': '连接现有浏览器',
   'external.capability.browser.mode.launchNotice': '最适合不想影响日常浏览器、需要隔离标签页和登录状态的任务。Harness 会复用本机已安装的 Chrome 或 Chromium 程序，使用隔离配置启动可见窗口，不会另行下载浏览器。',
   'external.capability.browser.mode.attachNotice': '最适合必须复用现有 Chrome 标签页、登录状态或扩展的任务。Agent 会看到这些内容，且同一连接一次只供一个活动会话使用。',
-  'external.capability.computer.description': '通过 Cua Driver Native 或 MCP 操作本机，并在启用前检查系统权限。',
-  'external.capability.computer-use.dialogDescription': '选择 Cua Driver 后端。系统录屏与辅助功能权限缺失时不会标记为已就绪。',
-  'external.capability.computer.backend': 'Computer Use 后端',
-  'external.capability.computer.backend.native': 'Cua Driver Native（推荐）',
+  'external.capability.computer.description': '通过独立的 Cua Driver MCP 服务操作本机。',
+  'external.capability.computer-use.dialogDescription': 'Cua Driver MCP 需要系统权限。',
   'external.capability.computer.backend.mcp': 'Cua Driver MCP',
-  'external.capability.computer.backend.nativeNotice': '最适合当前电脑上的日常桌面操作。原生驱动链路更短、响应更直接；启用前仍需授予系统录屏与辅助功能权限。',
   'external.capability.computer.backend.mcpNotice': '最适合需要标准 MCP 接口、由独立服务管理驱动，或与其他 MCP 客户端保持一致配置的场景。需先启动并配置 Cua Driver MCP，系统录屏与辅助功能权限仍然必需。',
   'external.capability.review.description': '在以完全权限执行工具前，使用当前 Agent 的模型审查每次调用。',
   'external.capability.auto-review.dialogDescription': '安装实验性 Auto review，并明确确认它的无沙箱风险和额外 token 消耗。',
@@ -684,7 +681,7 @@ export type PluginInventoryLocaleKey = keyof typeof zh
 
 /** English dictionary checked against the Chinese key set. */
 export const en = {
-  'external.capability.computer.enable': 'Enable now',
+  'external.capability.computer.legacy': 'A legacy provider is enabled. Disable it in cordis.patch.yml and restart before switching to built-in Computer Use.',
   'diagnostics.startup.browserDefault': 'Browser automatic setup notice',
   'diagnostics.startup.solution.browserDefaultMissing': 'Local Chrome or Chromium was not found. Automatic Playwright setup was skipped; Desktop remains usable. Install a browser and restart Desktop, or configure it in Tools and capabilities.',
   'diagnostics.startup.solution.browserDefaultFailed': 'Automatic Playwright setup did not complete; Desktop remains usable. Select a backend in Tools and capabilities and inspect the logs for details.',
@@ -1127,7 +1124,7 @@ export const en = {
   'external.title': 'Extend what Harness can do',
   'external.description': 'Configure experimental capabilities and manage connections to external AI tools such as Codex and Claude Code.',
   'external.capability.title': 'Experimental capabilities',
-  'external.capability.description': 'Local Desktop enables Playwright by default when a browser is installed; other capabilities are opt-in. Confirm the backend, permissions, and current-session scope.',
+  'external.capability.description': 'Desktop enables Playwright by default with a local browser. Built-in Computer Use defaults to on for Windows and macOS. You can turn it off in built-in plugins.',
   'external.capability.status.ready': 'Ready',
   'external.capability.status.configuration': 'Needs configuration',
   'external.capability.status.permission': 'Needs permission',
@@ -1150,12 +1147,9 @@ export const en = {
   'external.capability.browser.mode.attach': 'Attach an existing browser',
   'external.capability.browser.mode.launchNotice': 'Best when the task should not affect your everyday browser and needs isolated tabs and sign-in state. Harness reuses an installed Chrome or Chromium executable with an isolated profile and visible window; it does not download another browser.',
   'external.capability.browser.mode.attachNotice': 'Best when a task must reuse existing Chrome tabs, signed-in state, or extensions. The agent can see that content, and only one active session owns the connection at a time.',
-  'external.capability.computer.description': 'Operate the local computer through Cua Driver Native or MCP, with an operating-system permission check before readiness.',
-  'external.capability.computer-use.dialogDescription': 'Choose a Cua Driver backend. Missing Screen Recording or Accessibility permission never reports as ready.',
-  'external.capability.computer.backend': 'Computer Use backend',
-  'external.capability.computer.backend.native': 'Cua Driver Native (recommended)',
+  'external.capability.computer.description': 'Operate this computer through a separate Cua Driver MCP service.',
+  'external.capability.computer-use.dialogDescription': 'Cua Driver MCP requires system permissions.',
   'external.capability.computer.backend.mcp': 'Cua Driver MCP',
-  'external.capability.computer.backend.nativeNotice': 'Best for everyday desktop actions on this computer. The native driver has a shorter, more direct control path; operating-system Screen Recording and Accessibility permissions are still required.',
   'external.capability.computer.backend.mcpNotice': 'Best when you need a standard MCP interface, an independently managed driver service, or configuration shared with other MCP clients. Start and configure Cua Driver MCP first; Screen Recording and Accessibility permissions are still required.',
   'external.capability.review.description': 'Use the current agent model to review every tool call before it runs with full access.',
   'external.capability.auto-review.dialogDescription': 'Install experimental Auto review and explicitly acknowledge its unsandboxed risk and additional token use.',
@@ -1357,7 +1351,7 @@ export const en = {
 /** Japanese copy, checked against the English keys. */
 export const ja = {
   ...en,
-  'external.capability.computer.enable': '今すぐ有効化',
+  'external.capability.computer.legacy': '旧バックエンドが有効です。標準のコンピューター操作に切り替えるには、cordis.patch.yml で旧バックエンドを無効にして再起動してください。',
   'diagnostics.startup.browserDefault': 'ブラウザーの自動設定通知',
   'diagnostics.startup.solution.browserDefaultMissing': 'Chrome または Chromium が見つからないため Playwright の自動設定をスキップしました。デスクトップは使用できます。ブラウザーをインストールして再起動するか、ツールと機能で設定してください。',
   'diagnostics.startup.solution.browserDefaultFailed': 'Playwright の自動設定が完了しませんでした。デスクトップは使用できます。ツールと機能でバックエンドを選択し、ログを確認してください。',
@@ -1875,7 +1869,7 @@ export const ja = {
 /** Spanish dictionary, checked against the English keys. */
 export const es = {
   ...en,
-  'external.capability.computer.enable': 'Activar ahora',
+  'external.capability.computer.legacy': 'El proveedor anterior está activo. Desactívalo en cordis.patch.yml y reinicia antes de usar el control integrado.',
   'diagnostics.startup.browserDefault': 'Aviso de configuración automática del navegador',
   'diagnostics.startup.solution.browserDefaultMissing': 'No se encontró Chrome ni Chromium. Se omitió la configuración automática de Playwright; el escritorio sigue disponible. Instala un navegador y reinicia o configúralo en Herramientas y capacidades.',
   'diagnostics.startup.solution.browserDefaultFailed': 'La configuración automática de Playwright no se completó; el escritorio sigue disponible. Elige un backend en Herramientas y capacidades y consulta los registros.',
@@ -2393,7 +2387,7 @@ export const es = {
 /** French dictionary, checked against the English keys. */
 export const fr = {
   ...en,
-  'external.capability.computer.enable': 'Activer maintenant',
+  'external.capability.computer.legacy': 'L’ancien fournisseur est activé. Désactivez-le dans cordis.patch.yml et redémarrez avant d’utiliser le contrôle intégré.',
   'diagnostics.startup.browserDefault': 'Notification de configuration automatique du navigateur',
   'diagnostics.startup.solution.browserDefaultMissing': 'Chrome ou Chromium est introuvable. La configuration automatique de Playwright a été ignorée ; le bureau reste utilisable. Installez un navigateur puis redémarrez ou configurez-le dans Outils et capacités.',
   'diagnostics.startup.solution.browserDefaultFailed': 'La configuration automatique de Playwright ne s’est pas terminée ; le bureau reste utilisable. Choisissez un moteur dans Outils et capacités et consultez les journaux.',
@@ -2908,7 +2902,7 @@ export const fr = {
 /** German dictionary, checked against the English keys. */
 export const de = {
   ...en,
-  'external.capability.computer.enable': 'Jetzt aktivieren',
+  'external.capability.computer.legacy': 'Der bisherige Anbieter ist aktiv. Deaktivieren Sie ihn in cordis.patch.yml und starten Sie die App neu, bevor Sie die integrierte Steuerung nutzen.',
   'diagnostics.startup.browserDefault': 'Hinweis zur automatischen Browsereinrichtung',
   'diagnostics.startup.solution.browserDefaultMissing': 'Chrome oder Chromium wurde nicht gefunden. Die automatische Playwright-Einrichtung wurde übersprungen; der Desktop bleibt nutzbar. Installieren Sie einen Browser und starten Sie neu oder konfigurieren Sie ihn unter Tools und Fähigkeiten.',
   'diagnostics.startup.solution.browserDefaultFailed': 'Die automatische Playwright-Einrichtung wurde nicht abgeschlossen; der Desktop bleibt nutzbar. Wählen Sie unter Tools und Fähigkeiten ein Backend und prüfen Sie die Protokolle.',
@@ -3424,7 +3418,7 @@ export const de = {
 /** Russian dictionary, checked against the English keys. */
 export const ru = {
   ...en,
-  'external.capability.computer.enable': 'Включить сейчас',
+  'external.capability.computer.legacy': 'Включён прежний провайдер. Отключите его в cordis.patch.yml и перезапустите приложение перед переходом на встроенное управление.',
   'diagnostics.startup.browserDefault': 'Уведомление об автоматической настройке браузера',
   'diagnostics.startup.solution.browserDefaultMissing': 'Chrome или Chromium не найден. Автонастройка Playwright пропущена; клиент доступен. Установите браузер и перезапустите клиент или настройте его в разделе инструментов и возможностей.',
   'diagnostics.startup.solution.browserDefaultFailed': 'Автонастройка Playwright не завершена; клиент доступен. Выберите бэкенд в разделе инструментов и возможностей и проверьте журналы.',
@@ -3943,7 +3937,7 @@ export const ru = {
 /** Portuguese dictionary, checked against the English keys. */
 export const pt = {
   ...en,
-  'external.capability.computer.enable': 'Ativar agora',
+  'external.capability.computer.legacy': 'O provedor anterior está ativo. Desative-o em cordis.patch.yml e reinicie antes de usar o controle integrado.',
   'diagnostics.startup.browserDefault': 'Aviso de configuração automática do navegador',
   'diagnostics.startup.solution.browserDefaultMissing': 'Chrome ou Chromium não foi encontrado. A configuração automática do Playwright foi ignorada; o desktop continua disponível. Instale um navegador e reinicie ou configure-o em Ferramentas e recursos.',
   'diagnostics.startup.solution.browserDefaultFailed': 'A configuração automática do Playwright não foi concluída; o desktop continua disponível. Escolha um backend em Ferramentas e recursos e consulte os logs.',
@@ -4460,11 +4454,11 @@ export const pt = {
 /** Korean migration guidance; existing inventory copy falls back to English. */
 export const ko = {
   ...en,
-  'external.capability.computer.enable': '지금 활성화',
+  'external.capability.computer.legacy': '이전 공급자가 활성화되어 있습니다. 내장 컴퓨터 제어로 전환하기 전에 cordis.patch.yml에서 기존 공급자를 끄고 다시 시작하세요.',
   'diagnostics.startup.browserDefault': '브라우저 자동 설정 알림',
   'diagnostics.startup.solution.browserDefaultMissing': 'Chrome 또는 Chromium을 찾지 못해 Playwright 자동 설정을 건너뛰었습니다. 데스크톱은 계속 사용할 수 있습니다. 브라우저 설치 후 다시 시작하거나 도구 및 기능에서 설정하세요.',
   'diagnostics.startup.solution.browserDefaultFailed': 'Playwright 자동 설정을 완료하지 못했습니다. 데스크톱은 계속 사용할 수 있습니다. 도구 및 기능에서 백엔드를 선택하고 로그를 확인하세요.',
-  'external.capability.description': '로컬 데스크톱은 브라우저가 설치되어 있으면 Playwright를 기본 활성화하며, 다른 기능은 선택적으로 활성화합니다. 백엔드, 권한 및 세션 범위를 확인하세요.',
+  'external.capability.description': '브라우저가 있으면 Playwright가 기본으로 켜집니다. Windows와 macOS에서는 기본 컴퓨터 제어도 켜지며 내장 플러그인에서 끌 수 있습니다.',
   'external.capability.browser.endpoint': 'Chrome / Chromium 디버깅 주소',
   'external.capability.browser.preinstalled': '사전 설치됨 · 다운로드 불필요',
   'external.capability.browser.enable': '설정 및 활성화',

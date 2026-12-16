@@ -274,20 +274,20 @@ const REPAIR_REPORT_PREFIX = 'dsh: profile dependency health '
 
 const EXPERIMENTAL_CAPABILITY_RECIPES = {
   'browser-use-playwright-visible': {
-    packageSpec: '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp@0.3.0-rc.2',
-    dependencies: ['@deepseek-ai/dsh-browser-use@0.3.0-rc.2'],
+    packageSpec: '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp@0.3.0-rc.3',
+    dependencies: ['@deepseek-ai/dsh-browser-use@0.3.0-rc.3'],
   },
   'browser-use-devtools-visible': {
-    packageSpec: '@deepseek-ai/dsh-experimental-browser-use-chrome-devtools-mcp@0.3.0-rc.2',
-    dependencies: ['@deepseek-ai/dsh-browser-use@0.3.0-rc.2'],
+    packageSpec: '@deepseek-ai/dsh-experimental-browser-use-chrome-devtools-mcp@0.3.0-rc.3',
+    dependencies: ['@deepseek-ai/dsh-browser-use@0.3.0-rc.3'],
   },
   'computer-use-native': {
-    packageSpec: '@deepseek-ai/dsh-experimental-computer-use-cua-driver-native@0.3.0-rc.2',
-    dependencies: ['@deepseek-ai/dsh-computer-use@0.3.0-rc.2'],
+    packageSpec: '@deepseek-ai/dsh-experimental-computer-use-cua-driver-native@0.3.0-rc.3',
+    dependencies: ['@deepseek-ai/dsh-computer-use@0.3.0-rc.3'],
   },
   'computer-use-mcp': {
-    packageSpec: '@deepseek-ai/dsh-experimental-computer-use-cua-driver-mcp@0.3.0-rc.2',
-    dependencies: ['@deepseek-ai/dsh-computer-use@0.3.0-rc.2'],
+    packageSpec: '@deepseek-ai/dsh-experimental-computer-use-cua-driver-mcp@0.3.0-rc.3',
+    dependencies: ['@deepseek-ai/dsh-computer-use@0.3.0-rc.3'],
   },
 } as const satisfies Record<ExperimentalCapabilityRecipe, {
   readonly packageSpec: string
@@ -726,10 +726,9 @@ export class PluginInventoryGateway extends TypertRemoteService {
     const preinstalledBrowserBackends = (['playwright', 'devtools'] as const).filter(backend => this.browserProviderAvailable(backend))
     const state = presets === undefined ? { scope: 'complete-presets' as const, codex: false, claudeCode: false }
       : await presets.externalToolsState()
-    const preinstalledComputerNative = this.computerNativeAvailable()
     return { ...state,
       ...(preinstalledBrowserBackends.length === 0 ? {} : { preinstalledBrowserBackends }),
-      ...(preinstalledComputerNative ? { preinstalledComputerNative: true } : {}),
+      builtInComputerUseActive: this.ctx.get('cuaEnabled') === true,
     }
   }
 
@@ -992,6 +991,10 @@ export class PluginInventoryGateway extends TypertRemoteService {
   @Remote('startInstall')
   startInstall(request: PluginInstallRequest): PluginInstallSnapshot {
     validateInstallRequest(request)
+    if ((request.experimentalCapability === 'computer-use-native' || request.experimentalCapability === 'computer-use-mcp')
+      && this.ctx.get('cuaEnabled') === true) {
+      throw new Error('pluginInventory: disable built-in Computer Use before configuring another provider')
+    }
     const target = `add\0${request.profile}\0${request.packageSpec}\0${request.experimentalCapability ?? ''}\0${request.browserEndpoint ?? ''}`
     const activeId = this.activeTargets.get(target)
     if (activeId !== undefined) return this.expectJob(activeId).snapshot
@@ -1010,7 +1013,7 @@ export class PluginInventoryGateway extends TypertRemoteService {
       ...(request.browserEndpoint === undefined ? [] : ['--browser-url', request.browserEndpoint])]
     const preinstalledBrowser = experimentalCapability === 'browser-use-playwright-visible' ? this.browserProviderAvailable('playwright')
       : experimentalCapability === 'browser-use-devtools-visible' && this.browserProviderAvailable('devtools')
-    const steps: InstallJob['steps'] = preinstalledBrowser || (experimentalCapability === 'computer-use-native' && this.computerNativeAvailable())
+    const steps: InstallJob['steps'] = preinstalledBrowser
       ? [{ args: configurationArgs }]
       : experimentalCapability === undefined
         ? [{ args: ['add', request.packageSpec] }]
@@ -1030,15 +1033,6 @@ export class PluginInventoryGateway extends TypertRemoteService {
     this.activeTargets.set(target, installId)
     this.launchInstall(job)
     return snapshot
-  }
-
-  private computerNativeAvailable(): boolean {
-    const packages = this.ctx.get('pluginPackages')
-    const base = this.ctx.baseUrl
-    if (packages === undefined || base === undefined) return false
-    const version = getDshRuntimeVersion()
-    return packages.packageOf('@deepseek-ai/dsh-experimental-computer-use-cua-driver-native', base)?.version === version
-      && packages.packageOf('@deepseek-ai/dsh-computer-use', base)?.version === version
   }
 
   private browserProviderAvailable(backend: 'playwright' | 'devtools'): boolean {

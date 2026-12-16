@@ -159,7 +159,7 @@ The launcher always uses the app's embedded Node, Harness, and pnpm paths. It re
 <a id="desktop-packages"></a>
 ## Desktop packages
 
-Computer Use Native is also carried with the current official provider and `@trycua/cua-driver` native SDK. Packaging retains only the target system’s native library, Node addon, loader dependencies and notice, and verifies their presence without importing SDK code. This preinstallation neither enables Computer Use nor starts its service or requests operating-system permissions; the MCP alternative remains a separate optional setup.
+Desktop packages no longer ship the community Cua Driver Native provider or its SDK. Deployment checks verify the official CUA dependencies and reject accidentally bundled legacy drivers.
 
 Desktop runtimes carry the Playwright MCP and Chrome DevTools MCP browser connectors with their production dependencies. When a local Chrome or Chromium is available and no prior browser preference exists, a one-time startup candidate enables Playwright; DevTools stays unselected. Existing backend selections and explicit disabled configuration remain unchanged. Without a browser, startup continues with an actionable diagnostic and retries the default on a later launch. Browser MCP processes start only for Sessions. Builds suppress browser downloads and verify that no browser executable or Playwright browser cache enters the runtime; these connectors reuse a separately installed Chrome or Chromium.
 
@@ -231,7 +231,7 @@ The DEB and RPM files are written to `.artifacts/desktop-linux/`. Like macOS, th
 
 Community Desktop 0.2.3-alpha.2 starts the local Harness. Sessions, workspaces and configuration on the former NAS stay on its server. The Desktop startup path leaves the old pairing credentials in place. Export needed sessions and back up the remote workspace before upgrading. Official Remote Access continues through the local Harness.
 
-On macOS and Windows, open **Plugins → Built-in plugin settings → Computer use** to enable the official provider. It starts disabled. If a Profile already enables a Cua Driver provider, disable that provider in Plugins before enabling the built-in one and grant the new provider its own permissions. To switch back, turn off the built-in provider and re-enable the existing Cua Driver entry. Linux continues to use the existing external provider settings. Running `dsh --profile cua-mcp` starts a separate stdio server only when requested and forwards approval requests to the MCP client by default.
+On macOS and Windows, official Computer Use is on by default. Turn it off in **Plugins → Built-in plugin settings → Computer use**. Explicit off settings remain in effect. If the old driver is missing after an upgrade, the built-in setting applies. The launcher keeps your saved driver configuration. If a Profile already enables a Cua Driver provider, disable that provider in Plugins before enabling the built-in one and grant the new provider its own permissions. To switch back, turn off the built-in provider and re-enable the existing Cua Driver entry. Linux continues to use the existing external provider settings. Running `dsh --profile cua-mcp` starts a separate stdio server only when requested and forwards approval requests to the MCP client by default.
 
 ## Process lifecycle
 

@@ -8,9 +8,8 @@ export const PREINSTALLED_BROWSER_PROVIDERS: readonly [string, string]
 export function verifyPreinstalledBrowserProviders(root: string): void
 
 /**
- * Verify the optional native Computer Use resources without loading code or requesting OS permissions.
- * @param root Expanded Harness runtime root after platform pruning.
- * @param target Supported native target, for example darwin-arm64 or win32-x64.
- * @returns Returns after the native SDK, library, addon, resolver and notice checks pass.
+ * Verify built-in Computer Use without activating any driver.
+ * @param root Expanded Harness runtime root after deployment and pruning.
+ * @returns Returns after the Web bundle and Computer Use version checks pass.
  */
-export function verifyPreinstalledComputerUse(root: string, target: string): void
+export function verifyPreinstalledComputerUse(root: string): void

@@ -469,5 +469,5 @@ console.log(`prepare-windows-runtime: pruned ${pruned.packages} additional forei
 await stageNodeRuntime()
 await stagePackageManager()
 verifyPreinstalledBrowserProviders(harnessRoot)
-verifyPreinstalledComputerUse(harnessRoot, 'win32-x64')
+verifyPreinstalledComputerUse(harnessRoot)
 await verifyRuntime(officeEngine)

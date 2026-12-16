@@ -88,6 +88,15 @@ describe('ExternalToolsSection download progress', () => {
 
     await screen.findByRole('heading', { name: 'Browser Use' })
     expect(screen.queryByRole('heading', { name: 'Computer Use' }) !== null).toBe(legacy)
+    if (legacy) expect(screen.getByText(en['external.capability.computer.legacy'])).toBeTruthy()
+  })
+
+  it('hides the optional provider while built-in CUA is active even without an inventory row', async () => {
+    render(<ExternalToolsSection {...props({
+      externalTools: async () => ({ scope: 'complete-presets', codex: false, claudeCode: false, builtInComputerUseActive: true }),
+    })} />)
+    await screen.findByRole('heading', { name: 'Browser Use' })
+    expect(screen.queryByRole('heading', { name: 'Computer Use' })).toBeNull()
   })
 
   it('renders the workspace-runtime download terminal with the shared localized labels', async () => {
@@ -158,10 +167,7 @@ describe('ExternalToolsSection download progress', () => {
     fireEvent.click(screen.getByRole('button', { name: en['external.capability.dialog.close'] }))
     fireEvent.click(screen.getAllByRole('button', { name: en['external.capability.action.configure'] })[1]!)
 
-    expect(await screen.findByText(en['external.capability.computer.backend.nativeNotice'])).toBeTruthy()
-    fireEvent.click(screen.getByLabelText(en['external.capability.computer.backend.mcp']))
     expect(screen.getByText(en['external.capability.computer.backend.mcpNotice'])).toBeTruthy()
-    expect(screen.queryByText(en['external.capability.computer.backend.nativeNotice'])).toBeNull()
   })
 
   it('installs the selected Browser Use provider and exposes its live terminal controls', async () => {
@@ -214,7 +220,6 @@ describe('ExternalToolsSection download progress', () => {
 
     await screen.findByRole('heading', { name: 'Computer Use' })
     fireEvent.click(screen.getAllByRole('button', { name: en['external.capability.action.configure'] })[1]!)
-    fireEvent.click(screen.getByLabelText(en['external.capability.computer.backend.mcp']))
     fireEvent.click(screen.getByRole('button', { name: en['external.capability.action.installSelected'] }))
 
     await waitFor(() => { expect(installExternalTool).toHaveBeenCalledWith('computer-use-mcp', 'computer-use-mcp') })
@@ -522,17 +527,21 @@ describe('ExternalToolsSection download progress', () => {
   })
 })
 
-it('offers preinstalled Native Computer Use without downloading or starting it', async () => {
+it('offers only manual MCP after the user switches off built-in CUA', async () => {
   const install = vi.fn()
   render(<ExternalToolsSection {...props({
-    externalTools: async () => ({ scope: 'complete-presets', codex: false, claudeCode: false, preinstalledComputerNative: true }),
+    list: async () => ({
+      entries: [{ entryId: 'ui-cua' as PluginEntryId, moduleName: '@deepseek-ai/dsh-cua', enabled: true, fiberPhase: 'active' }],
+      dependencyHealth: { lastRepair: null, quarantined: [], issues: [], diagnosticMode: null },
+    }),
+    externalTools: async () => ({ scope: 'complete-presets', codex: false, claudeCode: false, builtInComputerUseActive: false }),
     installExternalTool: install,
   })} />)
-  await screen.findByRole('heading', { name: 'Computer Use' })
-  expect(install).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('button', { name: en['external.capability.computer.enable'] }))
+  const card = within((await screen.findByRole('heading', { name: 'Computer Use' })).closest('li')!)
+  expect(card.queryByText(en['external.capability.browser.preinstalled'])).toBeNull()
+  fireEvent.click(card.getByRole('button', { name: en['external.capability.action.configure'] }))
   const dialog = await screen.findByRole('dialog', { name: 'Computer Use' })
-  expect(within(dialog).getByText(en['external.capability.browser.preinstalled'])).toBeTruthy()
-  expect(within(dialog).getByRole('button', { name: en['external.capability.computer.enable'] })).toBeTruthy()
+  expect(within(dialog).getByText('Cua Driver MCP')).toBeTruthy()
+  expect(dialog.textContent).not.toContain('Native')
   expect(install).not.toHaveBeenCalled()
 })

@@ -168,6 +168,28 @@ function preflight(
   return { rows, blocked: check(rows, parentURL) }
 }
 
+// These two rows were inserted together by the former desktop recipe. They
+// share the official runtime's service name and must be admitted as a pair.
+function reconcileDesktopComputerUse(ctx: Context, rows: EntryOptions[], base: string): void {
+  const official = rows.find(row => row.id === 'ui-cua' && row.name === '@deepseek-ai/dsh-cua')
+  if (!official) return
+  const legacy = rows.filter(row =>
+    (row.id === 'community-desktop.experimental.computer-use' || row.id === 'computer-use')
+      && row.name === '@deepseek-ai/dsh-computer-use'
+    || (row.id === 'community-desktop.experimental.computer-use-provider' || row.id === 'computer-use-provider')
+      && (row.name === '@deepseek-ai/dsh-experimental-computer-use-cua-driver-native'
+        || row.name === '@deepseek-ai/dsh-experimental-computer-use-cua-driver-mcp'))
+  if (legacy.length === 0) return
+  if (legacy.length !== 2 || !legacy.some(row => row.name === '@deepseek-ai/dsh-computer-use')
+    || legacy.some(row => row.disabled === true || manifestOf(ctx, row.name, base) === undefined)) {
+    for (const row of legacy) row.disabled = true
+    return
+  }
+  // Keep the user's stored choice untouched. A later boot without the legacy
+  // provider reads the original preference, including an explicit opt-out.
+  official.config = { ...official.config as object, enabled: false }
+}
+
 /** Apply compatibility policy to the complete patch composition over a profile's empty root.
  * The caller passes every patch layer of the profile, because this returns one insertion patch for
  * that empty root: a non-empty root config would lose the caller's override patches by id.
@@ -183,5 +205,6 @@ export function prepareProfilePatches(
   if (ctx.get('profileContext') === undefined) return patches
   const entries = applyEntryPatches([], structuredClone(patches), patchWarning(ctx)).data
   const rows = prepareProfileEntries(ctx, entries, parentURL, binName)
+  reconcileDesktopComputerUse(ctx, rows, parentURL)
   return rows.length === 0 ? [] : [{ insert: rows }]
 }

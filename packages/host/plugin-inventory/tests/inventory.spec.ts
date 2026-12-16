@@ -338,6 +338,7 @@ describe('PluginInventoryGateway', () => {
     const { inventory } = await harness()
     await expect(inventory.externalTools()).resolves.toEqual({
       scope: 'complete-presets',
+      builtInComputerUseActive: false,
       codex: false,
       claudeCode: false,
     })
@@ -744,24 +745,18 @@ describe('PluginInventoryGateway', () => {
     expect(subprocess.spawns[0]?.argv).toContain('configure-experimental-capability')
   })
 
-  it('configures current preinstalled Native Computer Use without package installation or automatic startup', async () => {
-    const root = temporaryDirectory()
-    const baseUrl = pathToFileURL(join(root, 'index.js')).href
-    for (const name of ['@deepseek-ai/dsh-computer-use', '@deepseek-ai/dsh-experimental-computer-use-cua-driver-native']) {
-      const dir = join(root, 'node_modules', name)
-      mkdirSync(dir, { recursive: true })
-      writeFileSync(join(dir, 'package.json'), JSON.stringify({ name, version: getDshRuntimeVersion(), main: 'index.js' }))
-      writeFileSync(join(dir, 'index.js'), 'throw new Error("metadata must not activate Computer Use")')
+  it('blocks legacy Computer Use recipes while the official provider is active', async () => {
+    const { ctx, inventory, subprocess } = await harness()
+    ctx.provide('cuaEnabled', true)
+    expect((await inventory.externalTools()).builtInComputerUseActive).toBe(true)
+    for (const backend of ['native', 'mcp'] as const) {
+      expect(() => inventory.startInstall({
+        profile: 'web',
+        packageSpec: `@deepseek-ai/dsh-experimental-computer-use-cua-driver-${backend}@${getDshRuntimeVersion()}`,
+        experimentalCapability: `computer-use-${backend}`,
+      })).toThrow('disable built-in Computer Use')
     }
-    const { ctx, inventory, subprocess } = await harness(baseUrl)
-    await ctx.plugin(PluginPackages)
-    expect((await inventory.externalTools()).preinstalledComputerNative).toBe(true)
     expect(subprocess.spawns).toEqual([])
-    inventory.startInstall({ profile: 'web', packageSpec: `@deepseek-ai/dsh-experimental-computer-use-cua-driver-native@${getDshRuntimeVersion()}`,
-      experimentalCapability: 'computer-use-native' })
-    await expect.poll(() => subprocess.spawns.length).toBe(1)
-    expect(subprocess.spawns[0]?.argv).not.toContain('add')
-    expect(subprocess.spawns[0]?.argv).toContain('configure-experimental-capability')
   })
 
   it.each([

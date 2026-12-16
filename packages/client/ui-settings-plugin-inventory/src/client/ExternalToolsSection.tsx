@@ -78,11 +78,6 @@ const BROWSER_PROVIDER_INSTALL_IDS = {
   stagehand: 'browser-use-stagehand',
 } as const satisfies Readonly<Record<'playwright' | 'devtools' | 'stagehand', ExperimentalCapabilityInstallId>>
 
-const COMPUTER_PROVIDER_INSTALL_IDS = {
-  native: 'computer-use-native',
-  mcp: 'computer-use-mcp',
-} as const satisfies Readonly<Record<'native' | 'mcp', ExperimentalCapabilityInstallId>>
-
 const TOOLS: readonly ToolDefinition[] = [
   {
     id: 'codex',
@@ -184,7 +179,6 @@ export function ExternalToolsSection(props: ExternalToolsSectionProps): ReactNod
   const downloadLabel = (choices: readonly string[], average = false, id?: string): ReactNode => {
     const locallyAvailable = (choice: string): boolean => {
       if (state.phase !== 'ready') return false
-      if (choice === 'computer-use-native') return state.managed.preinstalledComputerNative === true
       const backend = choice.startsWith('browser-use-playwright-') ? 'playwright'
         : choice.startsWith('browser-use-devtools-') ? 'devtools' : undefined
       return backend !== undefined && state.managed.preinstalledBrowserBackends?.includes(backend) === true
@@ -213,7 +207,6 @@ export function ExternalToolsSection(props: ExternalToolsSectionProps): ReactNod
   const [browserBackend, setBrowserBackend] = useState<'playwright' | 'devtools' | 'stagehand'>('playwright')
   const [browserEndpoint, setBrowserEndpoint] = useState('')
   const [browserMode, setBrowserMode] = useState<'launch' | 'attach'>('launch')
-  const [computerBackend, setComputerBackend] = useState<'native' | 'mcp'>('native')
   const [autoReviewAcknowledged, setAutoReviewAcknowledged] = useState(false)
   const [autoReviewOutcome, setAutoReviewOutcome] = useState<'switched' | 'no-session' | null>(null)
   const [transcripts, setTranscripts] = useState<Readonly<Record<string, TranscriptState>>>({})
@@ -407,7 +400,7 @@ export function ExternalToolsSection(props: ExternalToolsSectionProps): ReactNod
     )
   }
 
-  const hasBuiltInComputerUse = state.inventory.entries.some(entry =>
+  const hasBuiltInComputerUse = state.managed.builtInComputerUseActive ?? state.inventory.entries.some(entry =>
     entry.entryId === 'ui-cua' && entry.moduleName === '@deepseek-ai/dsh-cua' && entry.enabled)
 
   return (
@@ -435,10 +428,10 @@ export function ExternalToolsSection(props: ExternalToolsSectionProps): ReactNod
       <ul className={css.grid} data-testid="experimental-capability-grid">
         {EXPERIMENTAL_CAPABILITIES.map((capability) => {
           const entries = state.inventory.entries.filter(entry => capability.moduleNames.includes(entry.moduleName))
-          if (capability.id === 'computer-use' && hasBuiltInComputerUse && !entries.some(entry => entry.enabled)) return null
+          const legacyComputer = capability.id === 'computer-use' && entries.some(entry => entry.enabled)
+          if (capability.id === 'computer-use' && hasBuiltInComputerUse && !legacyComputer) return null
           const active = entries.some(entry => entry.enabled && entry.fiberPhase === 'active')
           const installed = entries.length > 0 || (capability.id === 'browser-use' && (state.managed.preinstalledBrowserBackends?.length ?? 0) > 0)
-            || (capability.id === 'computer-use' && state.managed.preinstalledComputerNative === true)
           const installState = installs[capability.id]
           const installSucceeded = installState?.phase === 'succeeded' || installState?.phase === 'repaired'
           const restartRequired = installSucceeded && composedInstalls[capability.id] === true
@@ -448,7 +441,7 @@ export function ExternalToolsSection(props: ExternalToolsSectionProps): ReactNod
           const selectedInstallId: InstallableExternalToolId = capability.id === 'browser-use'
             ? BROWSER_PROVIDER_INSTALL_IDS[browserBackend]
             : capability.id === 'computer-use'
-              ? COMPUTER_PROVIDER_INSTALL_IDS[computerBackend]
+              ? 'computer-use-mcp'
               : 'auto-review'
           const selectedRecipe: ExperimentalCapabilityRecipe | undefined = capability.id === 'browser-use'
             ? browserBackend === 'playwright'
@@ -457,7 +450,7 @@ export function ExternalToolsSection(props: ExternalToolsSectionProps): ReactNod
                 ? 'browser-use-devtools-visible'
                 : undefined
             : capability.id === 'computer-use'
-              ? computerBackend === 'native' ? 'computer-use-native' : 'computer-use-mcp'
+              ? 'computer-use-mcp'
               : undefined
           const status = active
             ? t('external.capability.status.ready')
@@ -482,16 +475,16 @@ export function ExternalToolsSection(props: ExternalToolsSectionProps): ReactNod
               </div>
               <div className={css.cardBody}>
                 <div className={css.toolTitle}><h3>{capability.name}</h3></div>
-                <p>{t(capability.descriptionKey)}</p>
+                <p>{t(legacyComputer ? 'external.capability.computer.legacy' : capability.descriptionKey)}</p>
                 {capability.id === 'browser-use' && installState?.phase === 'failed'
                   && /(?:Chrome or Chromium|system Chrome)/u.test(installState.diagnostic ?? '')
                   ? <p role="alert">{t('external.capability.browser.missingBrowser')}</p> : null}
               </div>
               <div className={css.cardAction}>
-                {downloadLabel(capability.id === 'browser-use'
+                {!legacyComputer && downloadLabel(capability.id === 'browser-use'
                   ? [`browser-use-playwright-${browserMode === 'launch' ? 'visible' : 'attach'}`, `browser-use-devtools-${browserMode === 'launch' ? 'visible' : 'attach'}`, 'browser-use-stagehand']
-                  : capability.id === 'computer-use' ? ['computer-use-native', 'computer-use-mcp'] : ['auto-review'], capability.id !== 'auto-review')}
-                {active ? (
+                  : capability.id === 'computer-use' ? ['computer-use-mcp'] : ['auto-review'], capability.id === 'browser-use')}
+                {legacyComputer && !restartRequired ? null : active ? (
                   <Button variant="outline" disabled>{t('external.capability.action.ready')}</Button>
                 ) : (
                   <>
@@ -573,8 +566,7 @@ export function ExternalToolsSection(props: ExternalToolsSectionProps): ReactNod
                           ? t('external.action.resume')
                           : cancelled || installState?.phase === 'failed' || installState?.phase === 'quarantined'
                             ? t('external.action.retryDownload')
-                            : capability.id === 'computer-use' && computerBackend === 'native' && state.managed.preinstalledComputerNative
-                              ? t('external.capability.computer.enable') : t('external.capability.action.configure')}
+                            : t('external.capability.action.configure')}
                       </Button>
                     )}
                   </>
@@ -833,30 +825,19 @@ export function ExternalToolsSection(props: ExternalToolsSectionProps): ReactNod
           </div>
         ) : capabilityDialog === 'computer-use' ? (
           <div className={css.capabilityForm}>
-            <fieldset>
-              <legend>{t('external.capability.computer.backend')}</legend>
-              {(['native', 'mcp'] as const).map(value => (
-                <label key={value}>
-                  <input type="radio" name="computer-backend" aria-label={t(`external.capability.computer.backend.${value}`)} aria-describedby={`computer-size-${value}`} value={value} checked={computerBackend === value} onChange={() => { setComputerBackend(value) }} />
-                  <span>{t(`external.capability.computer.backend.${value}`)}{downloadLabel([`computer-use-${value}`], false, `computer-size-${value}`)}</span>
-                </label>
-              ))}
-              <p className={css.capabilityOptionHint} aria-live="polite">
-                {t(`external.capability.computer.backend.${computerBackend}Notice`)}
-              </p>
-            </fieldset>
+            <div>{t('external.capability.computer.backend.mcp')}{downloadLabel(['computer-use-mcp'])}</div>
+            <p className={css.capabilityOptionHint}>{t('external.capability.computer.backend.mcpNotice')}</p>
             <div className={css.dialogActions}>
               <Button
                 variant="primary"
                 disabled={running !== undefined}
                 onClick={() => { void installCapability(
                   'computer-use',
-                  COMPUTER_PROVIDER_INSTALL_IDS[computerBackend],
-                  computerBackend === 'native' ? 'computer-use-native' : 'computer-use-mcp',
+                  'computer-use-mcp',
+                  'computer-use-mcp',
                 ) }}
               >
-                {computerBackend === 'native' && state.managed.preinstalledComputerNative
-                  ? t('external.capability.computer.enable') : t('external.capability.action.installSelected')}
+                {t('external.capability.action.installSelected')}
               </Button>
             </div>
           </div>

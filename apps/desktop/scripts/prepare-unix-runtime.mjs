@@ -307,7 +307,7 @@ const pruned = await pruneDesktopRuntime(join(staging, 'node_modules'), {
 console.log(`prepare-unix-runtime: pruned ${pruned.packages} foreign packages, ${pruned.directories} directories, and ${pruned.files} files`)
 await stagePackageRuntime()
 verifyPreinstalledBrowserProviders(staging)
-verifyPreinstalledComputerUse(staging, target)
+verifyPreinstalledComputerUse(staging)
 await verifyRuntime(officeEngine)
 await preparePrebuiltProfile({
   destination: prebuilt,

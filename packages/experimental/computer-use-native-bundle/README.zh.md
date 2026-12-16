@@ -9,7 +9,7 @@ kind: "package-bundle"
 
 ## 概述
 
-携带原生 CUA 后端；选择组合包后启用工具，可能需要系统权限。 它随安装交付，但默认 CLI Profile 不选择此组合包。桌面能力页通过已有候选事务选择单个后端。
+此旧版组合包提供原生 Cua Driver，需要系统权限。桌面版不再预装它。
 
 ## 目录
 
@@ -23,12 +23,12 @@ kind: "package-bundle"
 <a id="use-this-package"></a>
 ## 使用本包
 
-将此可选组合包加入自定义 Profile 即可启用。桌面通过“工具与能力”配置后端，请勿同时叠加这两种配置。仅预装不会启动 MCP 进程，也不会启用原生 Computer Use。
+仅供自定义 Profile 使用。请勿与官方电脑操作同时启用。
 
 <a id="understand-the-implementation"></a>
 ## 理解实现
 
-[`cordis.patch.yml`](cordis.patch.yml) 选择后端，声明依赖携带离线闭包。桌面启动候选可在找到本机 Chrome 或 Chromium 时一次性选择 Playwright；已有选择保持不变。
+[`cordis.patch.yml`](cordis.patch.yml) 选择后端，声明依赖携带离线闭包。
 
 <a id="further-exploration"></a>
 ## 进一步探索
@@ -42,7 +42,7 @@ kind: "package-bundle"
 
 #### What the model sees
 
-选择组合包后提供 [原生 CUA 后端](../computer-use-cua-driver-native/README.zh.md#model-experience) 的 `cua_driver_native__<tool>` 工具与计算机操作引导。仅预装不贡献工具或引导；桌面原生 Computer Use 需要明确启用。
+选择组合包后提供 [原生 CUA 后端](../computer-use-cua-driver-native/README.zh.md#model-experience) 的 `cua_driver_native__<tool>` 工具与计算机操作引导。
 
 #### Token effect
 
@@ -55,7 +55,7 @@ kind: "package-bundle"
 <a id="known-limitations-and-deferred-work"></a>
 ## 已知限制与后续工作
 
-- 浏览器模式需要本机 Chrome 或 Chromium。原生 Computer Use 需要支持的平台资源及系统权限。
+- 原生 Computer Use 需要支持的平台资源及系统权限。
 - 最终离线安装包仍须完成对应平台的打包验收，单元测试不能替代。
 
 <a id="dev-note"></a>

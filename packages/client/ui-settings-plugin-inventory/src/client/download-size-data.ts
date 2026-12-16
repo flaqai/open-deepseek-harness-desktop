@@ -19,7 +19,7 @@ export const downloadSizeData: {
   'choices': {
     'browser-use-playwright-attach': {
       'specs': [
-        '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp@0.3.0-rc.2',
+        '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp@0.3.0-rc.3',
       ],
       'targets': {
         'darwin-arm64': {
@@ -50,7 +50,7 @@ export const downloadSizeData: {
     },
     'browser-use-devtools-attach': {
       'specs': [
-        '@deepseek-ai/dsh-experimental-browser-use-chrome-devtools-mcp@0.3.0-rc.2',
+        '@deepseek-ai/dsh-experimental-browser-use-chrome-devtools-mcp@0.3.0-rc.3',
       ],
       'targets': {
         'darwin-arm64': {
@@ -81,7 +81,7 @@ export const downloadSizeData: {
     },
     'browser-use-stagehand': {
       'specs': [
-        '@deepseek-ai/dsh-experimental-browser-use-stagehand-native@0.3.0-rc.2',
+        '@deepseek-ai/dsh-experimental-browser-use-stagehand-native@0.3.0-rc.3',
       ],
       'targets': {
         'darwin-arm64': {
@@ -112,7 +112,7 @@ export const downloadSizeData: {
     },
     'auto-review': {
       'specs': [
-        '@deepseek-ai/dsh-experimental-auto-review@0.3.0-rc.2',
+        '@deepseek-ai/dsh-experimental-auto-review@0.3.0-rc.3',
       ],
       'targets': {
         'darwin-arm64': {
@@ -174,8 +174,8 @@ export const downloadSizeData: {
     },
     'browser-use-playwright-visible': {
       'specs': [
-        '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp@0.3.0-rc.2',
-        '@deepseek-ai/dsh-browser-use@0.3.0-rc.2',
+        '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp@0.3.0-rc.3',
+        '@deepseek-ai/dsh-browser-use@0.3.0-rc.3',
       ],
       'targets': {
         'darwin-arm64': {
@@ -206,8 +206,8 @@ export const downloadSizeData: {
     },
     'browser-use-devtools-visible': {
       'specs': [
-        '@deepseek-ai/dsh-experimental-browser-use-chrome-devtools-mcp@0.3.0-rc.2',
-        '@deepseek-ai/dsh-browser-use@0.3.0-rc.2',
+        '@deepseek-ai/dsh-experimental-browser-use-chrome-devtools-mcp@0.3.0-rc.3',
+        '@deepseek-ai/dsh-browser-use@0.3.0-rc.3',
       ],
       'targets': {
         'darwin-arm64': {
@@ -238,8 +238,8 @@ export const downloadSizeData: {
     },
     'computer-use-native': {
       'specs': [
-        '@deepseek-ai/dsh-experimental-computer-use-cua-driver-native@0.3.0-rc.2',
-        '@deepseek-ai/dsh-computer-use@0.3.0-rc.2',
+        '@deepseek-ai/dsh-experimental-computer-use-cua-driver-native@0.3.0-rc.3',
+        '@deepseek-ai/dsh-computer-use@0.3.0-rc.3',
       ],
       'targets': {
         'darwin-arm64': {
@@ -270,8 +270,8 @@ export const downloadSizeData: {
     },
     'computer-use-mcp': {
       'specs': [
-        '@deepseek-ai/dsh-experimental-computer-use-cua-driver-mcp@0.3.0-rc.2',
-        '@deepseek-ai/dsh-computer-use@0.3.0-rc.2',
+        '@deepseek-ai/dsh-experimental-computer-use-cua-driver-mcp@0.3.0-rc.3',
+        '@deepseek-ai/dsh-computer-use@0.3.0-rc.3',
       ],
       'targets': {
         'darwin-arm64': {
@@ -310,7 +310,7 @@ export const downloadSizeData: {
     },
     'codex': {
       'specs': [
-        '@deepseek-ai/dsh-subagent-codex@0.3.0-rc.2',
+        '@deepseek-ai/dsh-subagent-codex@0.3.0-rc.3',
         '@openai/codex@0.153.4',
       ],
       'targets': {
@@ -342,7 +342,7 @@ export const downloadSizeData: {
     },
     'claude-code': {
       'specs': [
-        '@deepseek-ai/dsh-subagent-claude-code@0.3.0-rc.2',
+        '@deepseek-ai/dsh-subagent-claude-code@0.3.0-rc.3',
         '@anthropic-ai/claude-agent-sdk@0.3.263',
       ],
       'targets': {

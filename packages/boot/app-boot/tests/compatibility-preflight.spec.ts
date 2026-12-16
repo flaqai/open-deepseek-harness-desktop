@@ -347,6 +347,34 @@ describe('manifest resolution', () => {
     expect(f.warnings.join('\n')).toContain('never rewritten')
   })
 
+  it.each(['native', 'mcp'])('keeps an installed desktop %s provider exclusive without rewriting preferences', async (backend) => {
+    const f = fixture()
+    const ctx = context(f)
+    const base = pathToFileURL(f.dir).href + '/'
+    const official = { id: 'ui-cua', name: '@deepseek-ai/dsh-cua', config: { blockPreview: true } }
+    const registry = { id: 'community-desktop.experimental.computer-use', name: '@deepseek-ai/dsh-computer-use' }
+    const provider = { id: registry.id + '-provider', name: '@deepseek-ai/dsh-experimental-computer-use-cua-driver-' + backend }
+    const insert = [official, registry, provider]
+    f.plugin(registry.name)
+    await ctx.plugin(PluginPackages)
+    // The test runner can expose every workspace through NODE_PATH.
+    const resolve = ctx.pluginPackages.packageOf.bind(ctx.pluginPackages)
+    const lookup = vi.spyOn(ctx.pluginPackages, 'packageOf')
+    lookup.mockImplementation((name, url) => name === provider.name ? undefined : resolve(name, url))
+    expect(prepareProfilePatches(ctx, [{ insert }], base)).toEqual([{ insert: [
+      official, { ...registry, disabled: true }, { ...provider, disabled: true },
+    ] }])
+    lookup.mockRestore()
+    f.plugin(provider.name)
+    expect(prepareProfilePatches(ctx, [{ insert }], base)).toEqual([{ insert: [
+      { ...official, config: { blockPreview: true, enabled: false } }, registry, provider,
+    ] }])
+    expect(official.config).toEqual({ blockPreview: true })
+    const off = { ...official, config: { enabled: false } }
+    expect(prepareProfilePatches(ctx, [{ insert: [off, registry, { ...provider, disabled: true }] }], base))
+      .toEqual([{ insert: [off, { ...registry, disabled: true }, { ...provider, disabled: true }] }])
+  })
+
   it('returns no patches for a profile whose composition has no rows and warns about an unmatched patch', () => {
     const f = fixture()
     const ctx = context(f)
