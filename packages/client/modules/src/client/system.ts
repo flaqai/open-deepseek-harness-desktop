@@ -660,7 +660,10 @@ export class ClientModuleSystem implements ClientModuleLoader {
     await this.recordingImportError(normalized, () => this.arriveGraphRow(row))
   }
 
-  /** Identify one failed factory from the actual require call, excluding transport and cascade failures. */
+  /**
+   * Identify a failed factory from the actual require call.
+   * @returns The package and missing module, or undefined if no single direct failure can be confirmed.
+   */
   missingBootDependency(): { packageName: string; requestedModule: string } | undefined {
     let owner: { packageName: string; requestedModule: string } | undefined
     let direct = false
