@@ -265,6 +265,8 @@ $decoyStart.ArgumentList.Add('127.0.0.1')
 $decoy = [System.Diagnostics.Process]::Start($decoyStart)
 
 $required = @(
+  (Join-Path $installRoot 'resources/windows-update.ps1'),
+  (Join-Path $installRoot 'resources/windows-registration.ps1'),
   (Join-Path $installRoot 'Open DeepSeek Harness Desktop.exe'),
   (Join-Path $installRoot 'resources/harness/lib/bin.js'),
   (Join-Path $installRoot 'resources/harness/node_modules'),
@@ -376,6 +378,33 @@ try {
   # This fresh CI-only home contains no user credentials. Preserve first-boot
   # evidence before the restart clears the log.
   Write-Host "First installed startup log:`n$((Get-Content -LiteralPath $harnessLog -Tail 200) -join "`n")"
+  # Verify the shipped helper against the installed registration. EOF is never permission to install.
+  $probe = [System.Diagnostics.ProcessStartInfo]::new()
+  $probe.FileName = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+  $probe.UseShellExecute = $false
+  $probe.RedirectStandardInput = $true
+  $probe.RedirectStandardOutput = $true
+  $probe.RedirectStandardError = $true
+  $version = (Get-Content -LiteralPath (Join-Path $PSScriptRoot '../package.json') -Raw | ConvertFrom-Json).version
+  $hash = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash
+  foreach ($arg in @('-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'RemoteSigned',
+      '-File', (Join-Path $installRoot 'resources/windows-update.ps1'), '-DesktopPid', $app.Id,
+      '-Executable', $appStart.FileName, '-Installer', $installer, '-Checksum', $hash,
+      '-CurrentVersion', $version, '-TargetVersion', $version)) {
+    $probe.ArgumentList.Add([string]$arg)
+  }
+  $handoff = [Diagnostics.Process]::Start($probe)
+  $handoff.StandardInput.Close()
+  $probeOut = $handoff.StandardOutput.ReadToEndAsync()
+  $probeError = $handoff.StandardError.ReadToEndAsync()
+  if (-not $handoff.WaitForExit(120000)) {
+    $handoff.Kill($true)
+    throw 'Silent update preflight timed out.'
+  }
+  if ($handoff.ExitCode -ne 0 -or $probeOut.GetAwaiter().GetResult().Trim() -cne 'READY' -or $app.HasExited) {
+    throw "Silent update cancellation failed. $($probeError.GetAwaiter().GetResult())"
+  }
+  Write-Host 'Installed update helper verified the package and cancelled without stopping Desktop.'
   Start-SmokePhase -Name 'process-guard'
   $guardScript = Join-Path $PSScriptRoot '../build/installer-process-guard.ps1'
   $guardOutput = & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $guardScript -Action inspect -InstallDirectory $installRoot -AppExecutable 'Open DeepSeek Harness Desktop.exe' -ExcludeProcessId $PID 2>&1

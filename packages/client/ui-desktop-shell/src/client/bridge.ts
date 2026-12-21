@@ -118,6 +118,7 @@ export interface DesktopCapabilities {
   desktopVersion: string
   harnessVersion: string
   launchAtLoginAvailable: boolean
+  silentUpdateAvailable?: boolean
   sourceUpdateAvailable: boolean
   commandLineAvailable: boolean
   developmentRecoveryAvailable: boolean
@@ -169,6 +170,7 @@ export type DesktopReleaseStatus =
     currentVersion: string
     latestVersion: string
     tagName: string
+    source?: 'github' | 'cnb'
     publishedAt: string
     releaseUrl: string
   }
@@ -251,6 +253,7 @@ export interface DesktopReleasesBridge {
   startDownload(): Promise<DesktopReleaseDownloadStatus>
   cancelDownload(): Promise<DesktopReleaseDownloadStatus>
   openInstaller(): Promise<{ error: string }>
+  installWindowsUpdate?(version: string, tag: string, source: 'github' | 'cnb'): Promise<'blocked' | 'failed' | 'cancelled' | 'started'>
   onDownloadStatus(callback: (status: DesktopReleaseDownloadStatus) => void): () => void
 }
 

@@ -14,6 +14,7 @@ export interface DesktopShellSnapshot {
   capabilities: DesktopCapabilities | null
   preferences: DesktopPreferences | null
   release: DesktopReleaseStatus
+  silentUpdate?: 'pending' | 'blocked' | 'failed' | undefined
   simulatedReleaseAvailable: boolean
   releaseDownload: DesktopReleaseDownloadStatus
   commandLine: DesktopCliStatus | null
@@ -273,6 +274,20 @@ export class DesktopShellController {
       this.#publish({ releaseDownload: await this.bridge.releases.cancelDownload() })
     } catch (error) {
       this.#publish({ error: error instanceof Error ? error.message : String(error) })
+    }
+  }
+
+  /** Authorize only the version just confirmed in About. No preference survives the transfer. */
+  async installWindowsUpdate(): Promise<void> {
+    const { release, capabilities, silentUpdate } = this.#snapshot
+    if (release.phase !== 'available' || silentUpdate === 'pending' || !capabilities?.silentUpdateAvailable
+      || !this.bridge.releases.installWindowsUpdate) return
+    this.#publish({ silentUpdate: 'pending', error: null })
+    try {
+      const result = await this.bridge.releases.installWindowsUpdate(release.latestVersion, release.tagName, release.source ?? 'github')
+      this.#publish({ silentUpdate: result === 'blocked' || result === 'failed' ? result : undefined })
+    } catch {
+      this.#publish({ silentUpdate: 'failed' })
     }
   }
 

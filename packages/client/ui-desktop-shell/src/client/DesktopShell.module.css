@@ -23,6 +23,7 @@
 .toggle:disabled { cursor: not-allowed; opacity: .48; }
 .actions { display: flex; gap: 8px; }
 .aboutUpdateRow { flex-wrap: wrap; }
+.updateConfirmation { flex: 1 1 100%; min-width: 0; display: grid; gap: 10px; overflow-wrap: anywhere; }
 .aboutUpdateRow .text { flex: 1 1 220px; padding-right: 0; }
 .aboutUpdateRow .actions { flex-wrap: wrap; }
 .networkSection { display: grid; gap: 12px; padding: 18px 0; border-bottom: 0.5px solid var(--dsw-alias-border-l2); }

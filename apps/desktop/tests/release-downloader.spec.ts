@@ -82,11 +82,14 @@ afterEach(async () => {
 })
 
 describe('desktop Release downloader', () => {
-  it('retains the selected CNB release through transient checks and still refuses withdrawn installers', async () => {
+  it.each([
+    ['darwin', 'arm64', installerName],
+    ['win32', 'x64', 'DeepSeek-Harness-windows-x64.exe'],
+  ] as const)('retains the CNB release through checks and refuses withdrawn installers on %s', async (platform, arch, name) => {
     const directory = await temporaryDirectory()
     const installer = Buffer.from('verified CNB installer')
     const checksum = createHash('sha256').update(installer).digest('hex')
-    const cnbUrl = `https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/download/${tag}/${installerName}`
+    const cnbUrl = `https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/download/${tag}/${name}`
     const index = {
       schema: 'open-dsh-desktop/cnb-update-index/v1', revision: 1,
       generatedAt: new Date(Date.now() - 1_000).toISOString(),
@@ -94,7 +97,7 @@ describe('desktop Release downloader', () => {
       releases: [{
         version: '0.1.0-rc.8', tagName: tag, publishedAt: '2026-08-20T00:00:00Z', withdrawn: false,
         releaseUrl: `https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/${tag}`,
-        assets: [{ name: installerName, size: installer.byteLength, sha256: checksum, url: cnbUrl }],
+        assets: [{ name, size: installer.byteLength, sha256: checksum, url: cnbUrl }],
       }],
     }
     let selected: DesktopReleaseStatus = { ...releaseStatus(), source: 'cnb' }
@@ -106,18 +109,24 @@ describe('desktop Release downloader', () => {
     })
     const openPath = vi.fn(() => Promise.resolve(''))
     const manager = new DesktopReleaseDownloader({
-      platform: 'darwin', arch: 'arm64', downloadDirectory: directory,
+      platform, arch, downloadDirectory: directory,
       getRelease: () => selected,
       openPath, systemFetch: fetchMock,
     })
 
     await expect(manager.start()).resolves.toEqual({
-      phase: 'ready', version: '0.1.0-rc.8', fileName: installerName,
+      phase: 'ready', version: '0.1.0-rc.8', fileName: name,
     })
     await expect(manager.open()).resolves.toEqual({ error: '' })
     expect(fetchMock.mock.calls.filter(([input]) => requestUrl(input) === CNB_UPDATE_INDEX_URL)).toHaveLength(2)
     expect(openPath).toHaveBeenCalledOnce()
+    if (platform === 'win32') {
+      await expect(manager.verifiedWindowsInstaller()).rejects.toThrow('No verified')
+      selected = { ...releaseStatus(), source: 'cnb' }
+      await expect(manager.verifiedWindowsInstaller()).resolves.toMatchObject({ sha256: checksum })
+    }
     index.releases[0]!.withdrawn = true
+    if (platform === 'win32') await expect(manager.verifiedWindowsInstaller()).rejects.toThrow('no longer available')
     await expect(manager.open()).resolves.toEqual({ error: 'The CNB Release is no longer available for in-app updates.' })
     expect(openPath).toHaveBeenCalledOnce()
     await manager.dispose()
@@ -144,6 +153,52 @@ describe('desktop Release downloader', () => {
     expect(isAllowedReleaseTag('dsh-v0.1.2-rc.1', '0.1.2-rc.1')).toBe(true)
     expect(isAllowedReleaseTag('v0.1.2-rc.1', '0.1.2-rc.1')).toBe(true)
     expect(isAllowedReleaseTag('odsh-v0.1.2-rc.2', '0.1.2-rc.1')).toBe(false)
+  })
+
+  it('revalidates the Windows digest before silent installation and refuses replaced assets', async () => {
+    const directory = await temporaryDirectory()
+    const installer = Buffer.from('verified Windows installer')
+    const name = 'DeepSeek-Harness-windows-x64.exe'
+    let checksum = createHash('sha256').update(installer).digest('hex')
+    const fetcher: ReleaseFetch = async input => requestUrl(input) === releaseApiUrl
+      ? releaseResponse([releaseAsset(name, installer, 1, checksum)]) : new Response(installer)
+    const manager = new DesktopReleaseDownloader({
+      platform: 'win32', arch: 'x64', downloadDirectory: directory, getRelease: releaseStatus,
+      openPath: vi.fn(), apiFetch: fetcher, systemFetch: fetcher,
+    })
+    await expect(manager.verifiedWindowsInstaller()).rejects.toThrow('No verified')
+    await manager.start()
+    await expect(manager.verifiedWindowsInstaller()).resolves.toEqual({
+      path: join(directory, releaseStatus().latestVersion, name), sha256: checksum, version: releaseStatus().latestVersion,
+    })
+    checksum = '0'.repeat(64)
+    await expect(manager.verifiedWindowsInstaller()).rejects.toThrow('changed')
+    manager.invalidateInstaller(manager.status)
+    expect((await manager.open()).error).not.toBe('')
+    expect(manager.status.phase).toBe('idle')
+    await manager.dispose()
+  })
+
+  it('keeps ready state when Windows checksum revalidation falls back to the asset API', async () => {
+    const installer = Buffer.from('Windows installer')
+    const name = 'DeepSeek-Harness-windows-x64.exe'
+    const checksums = Buffer.from(createHash('sha256').update(installer).digest('hex') + '  ' + name)
+    const fetcher: ReleaseFetch = async (input) => {
+      const url = requestUrl(input)
+      if (url === releaseApiUrl) return releaseResponse([releaseAsset(name, installer, 1), releaseAsset('SHA256SUMS', checksums, 2)])
+      if (url === assetApiUrl(2)) return new Response(checksums)
+      if (url.endsWith('SHA256SUMS')) return new Response(null, { status: 503 })
+      return new Response(installer)
+    }
+    const manager = new DesktopReleaseDownloader({
+      platform: 'win32', arch: 'x64', downloadDirectory: await temporaryDirectory(), getRelease: releaseStatus,
+      openPath: vi.fn(), apiFetch: fetcher, systemFetch: fetcher,
+    })
+    const ready = await manager.start()
+    expect(ready.phase).toBe('ready')
+    await manager.verifiedWindowsInstaller()
+    expect(manager.status).toBe(ready)
+    await manager.dispose()
   })
 
   it('downloads the platform installer, verifies SHA-256, and opens only the verified file', async () => {

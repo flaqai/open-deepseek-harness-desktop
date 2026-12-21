@@ -28,6 +28,12 @@ export function DesktopAboutSection({ controller, feedback, downloadNetwork, ope
   const subscribe = useCallback((listener: () => void) => controller.subscribe(listener), [controller])
   const getSnapshot = useCallback(() => controller.getSnapshot(), [controller])
   const state = useSyncExternalStore(subscribe, getSnapshot)
+  const [confirmation, setConfirmation] = useState<string>()
+  const releaseKey = state.release.phase === 'available'
+    ? JSON.stringify([state.release.source, state.release.tagName, state.release.latestVersion]) : undefined
+  useEffect(() => { setConfirmation(undefined) }, [releaseKey])
+  const pending = state.silentUpdate === 'pending'
+  const confirming = confirmation !== undefined && confirmation === releaseKey
   const updateRow = useRef<HTMLElement>(null)
   useEffect(() => {
     if (state.capabilities === null || state.menuDestination !== 'updates') return
@@ -104,7 +110,7 @@ export function DesktopAboutSection({ controller, feedback, downloadNetwork, ope
           <div className={release.phase === 'error' ? css.error : css.description}>{releaseText}</div>
           {release.phase === 'available' && state.capabilities.platform === 'darwin' && state.capabilities.packaged
             && <div className={css.description}>{t('release.macosInstallHint')}</div>}
-          {downloadActive && <div className={css.description}>{t('release.background.hint')}</div>}
+          {downloadActive && !pending && <div className={css.description}>{t('release.background.hint')}</div>}
           {downloadText !== null
             && <div className={selectedDownload.phase === 'error' ? css.error : css.description}>{downloadText}</div>}
           {selectedDownload.phase === 'downloading' && <progress className={css.progress}
@@ -116,22 +122,49 @@ export function DesktopAboutSection({ controller, feedback, downloadNetwork, ope
             onClick={() => { controller.toggleSimulatedRelease() }}>
             {t(state.simulatedReleaseAvailable ? 'release.developmentOpen' : 'release.check')}
           </Button> : <>
-            <Button variant="outline" disabled={release.phase === 'checking' || downloadActive}
+            <Button variant="outline" disabled={release.phase === 'checking' || downloadActive || pending}
               onClick={() => { void controller.checkRelease() }}>{t('release.check')}</Button>
             {selectedDownload.phase === 'error' && release.phase === 'available' && controller.downloadNetwork !== undefined
               && <Button variant="outline" disabled={state.busy} onClick={() => { void controller.switchReleaseSource() }}>
                 {t('release.download.switchSource')}</Button>}
             {(release.phase === 'available' || downloadActive || selectedDownload.phase === 'ready') && (installerDownloadSupported
               ? selectedDownload.phase === 'ready'
-                ? <Button variant="primary" onClick={() => { void controller.openInstaller() }}>{t('release.download.open')}</Button>
+                ? <Button variant="primary" disabled={pending || confirming} onClick={() => { void controller.openInstaller() }}>
+                  {t('release.download.open')}
+                </Button>
                 : downloadActive
-                  ? <Button variant="outline" onClick={() => { void controller.cancelReleaseDownload() }}>{t('release.download.cancel')}</Button>
-                  : <Button variant="primary" onClick={() => { void controller.downloadRelease() }}>
+                  ? <Button variant="outline" onClick={() => {
+                    setConfirmation(undefined)
+                    void controller.cancelReleaseDownload()
+                  }}>{t('release.download.cancel')}</Button>
+                  : <Button variant="primary" disabled={pending || confirming} onClick={() => { void controller.downloadRelease() }}>
                     {t(selectedDownload.phase === 'error' || selectedDownload.phase === 'cancelled'
                       ? 'release.download.retry' : 'release.download.start')}</Button>
               : <Button variant="primary" onClick={() => { void controller.openRelease() }}>{t('release.open')}</Button>)}
+            {state.capabilities.platform === 'win32' && state.capabilities.packaged && state.capabilities.silentUpdateAvailable
+              && release.phase === 'available' && !pending && !confirming
+              && <Button variant="outline" onClick={() => { setConfirmation(releaseKey) }}>{t('release.silent.action')}</Button>}
           </>}
         </div>
+        {confirming && release.phase === 'available' && !pending
+          && <div className={css.updateConfirmation}>
+            <div role="alert" id="silent-install-warning" className={css.description}>
+              {t('release.silent.warning', { version: release.latestVersion })}
+            </div>
+            <div className={css.actions}>
+              <Button variant="outline" onClick={() => { setConfirmation(undefined) }}>{t('dataHome.cancel')}</Button>
+              <Button variant="primary" aria-describedby="silent-install-warning" onClick={() => {
+                setConfirmation(undefined)
+                void controller.installWindowsUpdate()
+              }}>{t('release.silent.confirm')}</Button>
+            </div>
+          </div>}
+        {state.silentUpdate !== undefined && confirmation === undefined
+          && <div role="status" className={css.updateConfirmation}>
+            <div className={pending ? css.description : css.error}>
+              {t(pending ? 'release.silent.pending' : state.silentUpdate === 'blocked' ? 'release.silent.blocked' : 'release.silent.failed')}
+            </div>
+          </div>}
       </div>
     </section>
     <FeedbackForm feedback={feedback} openIssues={() => openLink('issues')} t={t} />

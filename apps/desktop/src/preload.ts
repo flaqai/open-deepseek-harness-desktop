@@ -77,6 +77,7 @@ export interface DesktopCapabilities {
   desktopVersion: string
   harnessVersion: string
   launchAtLoginAvailable: boolean
+  silentUpdateAvailable?: boolean
   sourceUpdateAvailable: boolean
   commandLineAvailable: boolean
   developmentRecoveryAvailable: boolean
@@ -133,6 +134,7 @@ export interface DesktopReleasesBridge {
   startDownload(): Promise<DesktopReleaseDownloadStatus>
   cancelDownload(): Promise<DesktopReleaseDownloadStatus>
   openInstaller(): Promise<{ error: string }>
+  installWindowsUpdate?(version: string, tag: string, source: 'github' | 'cnb'): Promise<'blocked' | 'failed' | 'cancelled' | 'started'>
   onDownloadStatus(callback: (status: DesktopReleaseDownloadStatus) => void): () => void
 }
 
@@ -300,6 +302,9 @@ const releasesBridge: DesktopReleasesBridge = {
   cancelDownload: () => ipcRenderer.invoke(
     DESKTOP_IPC.releasesDownloadCancel,
   ) as Promise<DesktopReleaseDownloadStatus>,
+  installWindowsUpdate: (version, tag, source) => ipcRenderer.invoke(
+    DESKTOP_IPC.releasesInstallWindows, version, tag, source,
+  ) as Promise<'blocked' | 'failed' | 'cancelled' | 'started'>,
   openInstaller: () => ipcRenderer.invoke(
     DESKTOP_IPC.releasesDownloadOpen,
   ) as Promise<{ error: string }>,

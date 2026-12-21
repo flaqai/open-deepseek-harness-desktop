@@ -126,6 +126,7 @@ import { CandidateWelcomeGate } from './candidate-welcome-gate.ts'
 import { connectDesktopWelcome, type DesktopWelcomeBackend } from './welcome-backend.ts'
 import { WELCOME_IPC } from './welcome-api.ts'
 import { resolveDesktopLocale as resolveWelcomeLocale } from './locale.ts'
+import { matchesUpdate, prepareWindowsUpdate, supportsWindowsUpdate, WindowsUpdate, type InstallResult } from './windows-update.ts'
 import { inspectLocalHarnessQuit } from './quit-inspection-client.ts'
 import { ApplicationMenuController } from './application-menu-controller.ts'
 import { DesktopCliMenu } from './desktop-cli-menu.ts'
@@ -571,6 +572,7 @@ interface DesktopCapabilities {
   desktopVersion: string
   harnessVersion: string
   launchAtLoginAvailable: boolean
+  silentUpdateAvailable: boolean
   sourceUpdateAvailable: boolean
   commandLineAvailable: boolean
   developmentRecoveryAvailable: boolean
@@ -595,6 +597,7 @@ function desktopCapabilities(): DesktopCapabilities {
     packaged: app.isPackaged,
     ...VERSION_IDENTITY,
     launchAtLoginAvailable: app.isPackaged && process.platform === 'darwin',
+    silentUpdateAvailable: supportsWindowsUpdate(app.isPackaged, process.execPath, process.resourcesPath),
     sourceUpdateAvailable: !app.isPackaged,
     // Keep the row discoverable in source builds as well. DesktopCliManager
     // reports `unsupported` there, while packaged macOS/Windows builds expose
@@ -2455,8 +2458,44 @@ async function startApplication(): Promise<void> {
     assertMainRenderer(event.sender)
     return releaseDownloader?.cancel() ?? { phase: 'unsupported' }
   })
+  const windowsUpdate = new WindowsUpdate()
+  ipcMain.handle(DESKTOP_IPC.releasesInstallWindows, async (
+    event, version: unknown, tag: unknown, source: unknown,
+  ): Promise<InstallResult> => {
+    assertMainRenderer(event.sender)
+    const downloader = releaseDownloader
+    const checker = releaseChecker
+    const host = lifecycle
+    const origin = harnessOrigin
+    const frame = event.senderFrame
+    const generation = workspaceGeneration
+    if (!downloader || !checker || !host || !origin || !frame || frame !== event.sender.mainFrame
+      || new URL(frame.url).origin !== origin || !desktopCapabilities().silentUpdateAvailable) return 'blocked'
+    const current = (): boolean => downloader === releaseDownloader && checker === releaseChecker
+      && matchesUpdate(checker.status, version, tag, source) && generation === workspaceGeneration
+      && !event.sender.isDestroyed() && event.sender.mainFrame === frame && origin === harnessOrigin
+      && !host.quitPending && supervisor?.isDiagnosticMode === false && reportedDesktopReadiness.size === 2
+      && !menuBusy() && !preparingFirstStart && !profileMutation?.hasCandidate && !profileMutation?.awaitingReadiness
+    try {
+      return await windowsUpdate.install({
+        downloader, current,
+        idle: async () => {
+          try {
+            const tasks = await inspectLocalHarnessQuit(origin, event.sender.session.cookies, fetch)
+            return !tasks.activeTasks && !tasks.scheduledTasks
+          } catch { return false }
+        },
+        prepare: installer => prepareWindowsUpdate(installer, process.execPath, process.resourcesPath, app.getVersion()),
+        restart: commit => host.requestRestart(commit),
+      })
+    } catch (error) {
+      console.warn('desktop: automatic Windows update stopped', error)
+      return 'failed'
+    }
+  })
   ipcMain.handle(DESKTOP_IPC.releasesDownloadOpen, (event) => {
     assertMainRenderer(event.sender)
+    if (windowsUpdate.active) return { error: 'Update already in progress.' }
     return releaseDownloader?.open() ?? Promise.resolve({ error: 'Release downloads are unavailable.' })
   })
   ipcMain.handle(DESKTOP_IPC.sourceUpdateCheck, (event) => {

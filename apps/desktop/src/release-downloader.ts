@@ -375,6 +375,7 @@ export class DesktopReleaseDownloader {
   #running: Promise<DesktopReleaseDownloadStatus> | undefined
   #abortController: AbortController | undefined
   #readyPath: string | undefined
+  #readyChecksum: string | undefined
   #selectedRelease: Extract<DesktopReleaseStatus, { phase: 'available' }> | undefined
   readonly #listeners = new Set<(status: DesktopReleaseDownloadStatus) => void>()
   readonly #apiFetch: ReleaseFetch
@@ -438,6 +439,7 @@ export class DesktopReleaseDownloader {
       if (!selected) this.#abortController?.abort()
     } else if (!selected) {
       this.#readyPath = undefined
+      this.#readyChecksum = undefined
       this.#selectedRelease = undefined
       this.#publish({ phase: 'idle' })
     }
@@ -551,7 +553,9 @@ export class DesktopReleaseDownloader {
       throwIfUserCancelled(signal)
       if (!(error instanceof ReleaseTransportError) || !error.retryable) throw error
       logTransportFailure(error)
-      this.#publish({ phase: 'switching', version, fileName: displayFileName, transferredBytes: 0, totalBytes, resumeFromBytes: 0 })
+      if (signal === this.#abortController?.signal) {
+        this.#publish({ phase: 'switching', version, fileName: displayFileName, transferredBytes: 0, totalBytes, resumeFromBytes: 0 })
+      }
       try {
         return await this.#requestSmall(
           'github-api', this.#apiFetch, asset.apiUrl,
@@ -681,7 +685,35 @@ export class DesktopReleaseDownloader {
     }
   }
 
-  async #download(version: string, tag: string, fileName: string, signal: AbortSignal): Promise<DesktopReleaseDownloadStatus> {
+  /** Revoke the affected Open action if metadata or the installed helper cannot verify this transfer. */
+  invalidateInstaller(download: DesktopReleaseDownloadStatus): void {
+    if (this.#status !== download || download.phase !== 'ready') return
+    this.#readyPath = undefined
+    this.#readyChecksum = undefined
+    this.#publish({ phase: 'idle' })
+  }
+
+  /** Revalidate availability and digest at the original source before an unattended launch. */
+  async verifiedWindowsInstaller(): Promise<{ path: string; sha256: string; version: string }> {
+    const release = this.#selectedRelease
+    const path = this.#readyPath
+    const fileName = this.#assetName
+    const current = this.options.getRelease()
+    if (this.#status.phase !== 'ready' || !release || !path || fileName !== 'DeepSeek-Harness-windows-x64.exe'
+      || current.phase !== 'available' || !this.#matchesSelection(current)) {
+      throw /* plain-error: internal downloader state, not a wire response */ new Error('No verified Windows installer')
+    }
+    const { latestVersion: version, tagName: tag } = release
+    const sha256 = release.source === 'cnb'
+      ? (await this.#cnbInstaller(version, tag, fileName)).sha256
+      : (await this.#githubInstaller(version, tag, fileName, new AbortController().signal)).expectedChecksum
+    if (this.#selectedRelease !== release || this.#readyPath !== path || sha256 !== this.#readyChecksum) {
+      throw /* plain-error: installation cancelled on source drift */ new Error('Windows release changed after download')
+    }
+    return { path, sha256, version }
+  }
+
+  async #githubInstaller(version: string, tag: string, fileName: string, signal: AbortSignal) {
     if (!isAllowedReleaseTag(tag, version)) throw new Error('Selected Release tag did not match its version.')
     const metadataRequest = await beginRequest(
       'github-api', this.#apiFetch, `${API_RELEASE_PREFIX}${encodeURIComponent(tag)}`,
@@ -715,6 +747,11 @@ export class DesktopReleaseDownloader {
     }
     if (expectedChecksum === undefined) throw new Error(`Release checksums do not contain ${fileName}.`)
 
+    return { installer, expectedChecksum }
+  }
+
+  async #download(version: string, tag: string, fileName: string, signal: AbortSignal): Promise<DesktopReleaseDownloadStatus> {
+    const { installer, expectedChecksum } = await this.#githubInstaller(version, tag, fileName, signal)
     const versionDirectory = join(this.options.downloadDirectory, version)
     const finalPath = join(versionDirectory, fileName)
     const partialPath = `${finalPath}.part`
@@ -732,6 +769,7 @@ export class DesktopReleaseDownloader {
       throwIfUserCancelled(signal)
       completed = true
       this.#readyPath = finalPath
+      this.#readyChecksum = actualChecksum
       return this.#publish({ phase: 'ready', version, fileName })
     } finally {
       if (!completed) {
@@ -741,14 +779,19 @@ export class DesktopReleaseDownloader {
     }
   }
 
-  async #downloadCnb(version: string, tag: string, fileName: string, signal: AbortSignal): Promise<DesktopReleaseDownloadStatus> {
-    throwIfUserCancelled(signal)
+  async #cnbInstaller(version: string, tag: string, fileName: string) {
     const index = await fetchCnbReleaseIndex(this.#systemFetch)
-    throwIfUserCancelled(signal)
     const entry = index.releases.find(candidate => candidate.version === version && candidate.tagName === tag)
     if (entry === undefined || entry.withdrawn) throw new Error('CNB Release is no longer available for in-app updates.')
     const candidate = entry.assets.find(asset => asset.name === fileName)
     if (candidate === undefined) throw new Error(`CNB Release ${version} does not contain ${fileName}.`)
+    return candidate
+  }
+
+  async #downloadCnb(version: string, tag: string, fileName: string, signal: AbortSignal): Promise<DesktopReleaseDownloadStatus> {
+    throwIfUserCancelled(signal)
+    const candidate = await this.#cnbInstaller(version, tag, fileName)
+    throwIfUserCancelled(signal)
     const asset: ReleaseAsset = { id: 1, name: candidate.name, size: candidate.size,
       browserUrl: candidate.url, apiUrl: candidate.url, sha256: candidate.sha256 }
     const versionDirectory = join(this.options.downloadDirectory, version)
@@ -794,6 +837,7 @@ export class DesktopReleaseDownloader {
       assertTransferCurrent()
       completed = true
       this.#readyPath = finalPath
+      this.#readyChecksum = actualChecksum
       return this.#publish({ phase: 'ready', version, fileName })
     } finally {
       clearInterval(recheckTimer)

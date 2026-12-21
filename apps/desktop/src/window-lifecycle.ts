@@ -25,6 +25,7 @@ export interface DesktopLifecycleOptions {
 /** Serialized desktop lifecycle actions. */
 export interface DesktopLifecycle {
   readonly isQuitting: boolean
+  readonly quitPending: boolean
   onWindowClose(event: Event): void
   showWindow(): void
   /** System session termination skips an interactive dialog but retains normal cleanup. */
@@ -89,6 +90,7 @@ export function createDesktopLifecycle(options: DesktopLifecycleOptions): Deskto
 
   return {
     get isQuitting() { return quitting },
+    get quitPending() { return quitting || quitOperation !== undefined },
     onWindowClose(event) {
       if (quitting) return
       event.preventDefault()

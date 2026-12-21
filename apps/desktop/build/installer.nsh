@@ -138,6 +138,12 @@ Var DesktopRegistrationPowerShellPath
   Pop $ProcessGuardOutput
   DetailPrint "$ProcessGuardOutput"
   ${If} $0 == 10
+    ${StdUtils.GetParameter} $1 "DSHAUTO" ""
+    ${If} $1 == "1"
+      !insertmacro DesktopLog "automatic-update-refused active-processes"
+      SetErrorLevel 20
+      Quit
+    ${EndIf}
     ${IfNot} ${Silent}
       MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "$(AppProcessesRunning)$\r$\n$ProcessGuardOutput" IDOK +3
         SetErrorLevel 1

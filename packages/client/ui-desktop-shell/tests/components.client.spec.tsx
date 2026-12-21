@@ -74,6 +74,7 @@ function setup(releaseStatus: DesktopReleaseStatus = {
     phase: 'ready' as const, version: '0.1.0-rc.8', fileName: 'DeepSeek-Harness-macos-arm64.dmg',
   }))
   const cancelDownload = vi.fn(() => Promise.resolve({ phase: 'cancelled' as const, version: '0.1.0-rc.8' }))
+  const installWindowsUpdate = vi.fn(async () => 'blocked' as const)
   const openInstaller = vi.fn(() => Promise.resolve({ error: '' }))
   const openDesktopWeb = vi.fn(() => Promise.resolve({ opened: true as const, hidden: true }))
   const enterRecoveryMode = vi.fn(() => Promise.resolve({ entered: true as const }))
@@ -86,7 +87,7 @@ function setup(releaseStatus: DesktopReleaseStatus = {
     shell: {
       getCapabilities: () => Promise.resolve({
         runtimeKind: 'local',
-        platform, packaged, desktopVersion: '0.1.7-rc.2', harnessVersion: '0.2.0-rc.2', launchAtLoginAvailable: true, sourceUpdateAvailable: false,
+        platform, packaged, silentUpdateAvailable: platform === 'win32' && packaged, desktopVersion: '0.1.7-rc.2', harnessVersion: '0.2.0-rc.2', launchAtLoginAvailable: true, sourceUpdateAvailable: false,
         commandLineAvailable: true, developmentRecoveryAvailable: !packaged,
       }),
       getDataHome: () => Promise.resolve({
@@ -117,7 +118,7 @@ function setup(releaseStatus: DesktopReleaseStatus = {
       getDownloadStatus: () => Promise.resolve(downloadStatus),
       startDownload,
       cancelDownload,
-      openInstaller,
+      openInstaller, installWindowsUpdate,
       onDownloadStatus: (listener) => { downloadListener = listener; return () => { downloadListener = undefined } },
     },
     desktopWeb: {
@@ -129,7 +130,7 @@ function setup(releaseStatus: DesktopReleaseStatus = {
   const controller = new DesktopShellController(bridge)
   controller.start()
   return {
-    controller, updatePreferences, openDownload, startDownload, cancelDownload, openInstaller, installCommandLine,
+    controller, updatePreferences, openDownload, startDownload, cancelDownload, openInstaller, installWindowsUpdate, installCommandLine,
     openDataHomeChooser, openDesktopWeb, enterRecoveryMode,
     emitDownload: (value: DesktopReleaseDownloadStatus) => { downloadListener?.(value) },
   }
@@ -541,10 +542,29 @@ describe('desktop shell components', () => {
     b.controller.dispose()
   })
 
+  it('requires explicit confirmation for just this Windows update and keeps manual installation available when busy', async () => {
+    const b = setup(undefined, undefined, { phase: 'ready', version: '0.1.0-rc.8', fileName: 'installer.exe' }, undefined, 'win32')
+    render(<DesktopAboutSection {...aboutProps(b.controller)} />)
+    const action = () => screen.findByRole('button', { name: 'Install silently and restart' })
+    fireEvent.click(await action())
+    expect(screen.getByRole('alert').textContent).toContain('0.1.0-rc.8')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(b.installWindowsUpdate).not.toHaveBeenCalled()
+    fireEvent.click(await action())
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm update' }))
+    await screen.findByText(/Automatic installation was skipped/)
+    expect(b.installWindowsUpdate).toHaveBeenCalledExactlyOnceWith('0.1.0-rc.8', 'dsh-v0.1.0-rc.8', 'github')
+    expect(b.updatePreferences).not.toHaveBeenCalled()
+    expect(b.openInstaller).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Open installer' }).hasAttribute('disabled')).toBe(false)
+    b.controller.dispose()
+  })
+
   it('persists the background preference without requesting installation', async () => {
     const b = setup()
     render(<DesktopAboutSection {...aboutProps(b.controller)} />)
     const toggle = await screen.findByRole('switch', { name: 'Automatically download updates in the background' })
+    expect(screen.queryByRole('button', { name: 'Install silently and restart' })).toBeNull()
     expect(toggle.getAttribute('aria-checked')).toBe('false')
     fireEvent.click(toggle)
     await waitFor(() => { expect(b.updatePreferences).toHaveBeenCalledWith({ backgroundUpdateDownloadEnabled: true }) })
