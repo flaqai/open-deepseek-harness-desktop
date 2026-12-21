@@ -14,34 +14,34 @@ export const downloadSizeData: {
   }>
 } = {
   'schema': 1,
-  'generatedAt': '2026-12-14T10:55:10.076Z',
+  'generatedAt': '2026-12-21T06:58:10.637Z',
   'scope': 'npm-tarballs-no-cache',
   'choices': {
     'browser-use-playwright-attach': {
       'specs': [
-        '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp@0.3.0-rc.3',
+        '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp@0.3.0-rc.4',
       ],
       'targets': {
         'darwin-arm64': {
-          'downloadBytes': 4133246,
+          'downloadBytes': 4133248,
           'additionalUnknown': false,
           'packageCount': 9,
           'warnings': [],
         },
         'darwin-x64': {
-          'downloadBytes': 4133246,
+          'downloadBytes': 4133248,
           'additionalUnknown': false,
           'packageCount': 9,
           'warnings': [],
         },
         'win32-x64': {
-          'downloadBytes': 4133246,
+          'downloadBytes': 4133248,
           'additionalUnknown': false,
           'packageCount': 9,
           'warnings': [],
         },
         'linux-x64': {
-          'downloadBytes': 4133246,
+          'downloadBytes': 4133248,
           'additionalUnknown': false,
           'packageCount': 9,
           'warnings': [],
@@ -50,29 +50,29 @@ export const downloadSizeData: {
     },
     'browser-use-devtools-attach': {
       'specs': [
-        '@deepseek-ai/dsh-experimental-browser-use-chrome-devtools-mcp@0.3.0-rc.3',
+        '@deepseek-ai/dsh-experimental-browser-use-chrome-devtools-mcp@0.3.0-rc.4',
       ],
       'targets': {
         'darwin-arm64': {
-          'downloadBytes': 2551005,
+          'downloadBytes': 2551006,
           'additionalUnknown': false,
           'packageCount': 7,
           'warnings': [],
         },
         'darwin-x64': {
-          'downloadBytes': 2551005,
+          'downloadBytes': 2551006,
           'additionalUnknown': false,
           'packageCount': 7,
           'warnings': [],
         },
         'win32-x64': {
-          'downloadBytes': 2551005,
+          'downloadBytes': 2551006,
           'additionalUnknown': false,
           'packageCount': 7,
           'warnings': [],
         },
         'linux-x64': {
-          'downloadBytes': 2551005,
+          'downloadBytes': 2551006,
           'additionalUnknown': false,
           'packageCount': 7,
           'warnings': [],
@@ -81,29 +81,29 @@ export const downloadSizeData: {
     },
     'browser-use-stagehand': {
       'specs': [
-        '@deepseek-ai/dsh-experimental-browser-use-stagehand-native@0.3.0-rc.3',
+        '@deepseek-ai/dsh-experimental-browser-use-stagehand-native@0.3.0-rc.4',
       ],
       'targets': {
         'darwin-arm64': {
-          'downloadBytes': 9278018,
+          'downloadBytes': 9284141,
           'additionalUnknown': false,
           'packageCount': 85,
           'warnings': [],
         },
         'darwin-x64': {
-          'downloadBytes': 9278018,
+          'downloadBytes': 9284141,
           'additionalUnknown': false,
           'packageCount': 85,
           'warnings': [],
         },
         'win32-x64': {
-          'downloadBytes': 9278018,
+          'downloadBytes': 9284141,
           'additionalUnknown': false,
           'packageCount': 85,
           'warnings': [],
         },
         'linux-x64': {
-          'downloadBytes': 9278018,
+          'downloadBytes': 9284141,
           'additionalUnknown': false,
           'packageCount': 85,
           'warnings': [],
@@ -112,29 +112,29 @@ export const downloadSizeData: {
     },
     'auto-review': {
       'specs': [
-        '@deepseek-ai/dsh-experimental-auto-review@0.3.0-rc.3',
+        '@deepseek-ai/dsh-experimental-auto-review@0.3.0-rc.4',
       ],
       'targets': {
         'darwin-arm64': {
-          'downloadBytes': 134431,
+          'downloadBytes': 134429,
           'additionalUnknown': false,
           'packageCount': 2,
           'warnings': [],
         },
         'darwin-x64': {
-          'downloadBytes': 134431,
+          'downloadBytes': 134429,
           'additionalUnknown': false,
           'packageCount': 2,
           'warnings': [],
         },
         'win32-x64': {
-          'downloadBytes': 134431,
+          'downloadBytes': 134429,
           'additionalUnknown': false,
           'packageCount': 2,
           'warnings': [],
         },
         'linux-x64': {
-          'downloadBytes': 134431,
+          'downloadBytes': 134429,
           'additionalUnknown': false,
           'packageCount': 2,
           'warnings': [],
@@ -174,30 +174,30 @@ export const downloadSizeData: {
     },
     'browser-use-playwright-visible': {
       'specs': [
-        '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp@0.3.0-rc.3',
-        '@deepseek-ai/dsh-browser-use@0.3.0-rc.3',
+        '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp@0.3.0-rc.4',
+        '@deepseek-ai/dsh-browser-use@0.3.0-rc.4',
       ],
       'targets': {
         'darwin-arm64': {
-          'downloadBytes': 4140929,
+          'downloadBytes': 4140931,
           'additionalUnknown': false,
           'packageCount': 10,
           'warnings': [],
         },
         'darwin-x64': {
-          'downloadBytes': 4140929,
+          'downloadBytes': 4140931,
           'additionalUnknown': false,
           'packageCount': 10,
           'warnings': [],
         },
         'win32-x64': {
-          'downloadBytes': 4140929,
+          'downloadBytes': 4140931,
           'additionalUnknown': false,
           'packageCount': 10,
           'warnings': [],
         },
         'linux-x64': {
-          'downloadBytes': 4140929,
+          'downloadBytes': 4140931,
           'additionalUnknown': false,
           'packageCount': 10,
           'warnings': [],
@@ -206,30 +206,30 @@ export const downloadSizeData: {
     },
     'browser-use-devtools-visible': {
       'specs': [
-        '@deepseek-ai/dsh-experimental-browser-use-chrome-devtools-mcp@0.3.0-rc.3',
-        '@deepseek-ai/dsh-browser-use@0.3.0-rc.3',
+        '@deepseek-ai/dsh-experimental-browser-use-chrome-devtools-mcp@0.3.0-rc.4',
+        '@deepseek-ai/dsh-browser-use@0.3.0-rc.4',
       ],
       'targets': {
         'darwin-arm64': {
-          'downloadBytes': 2558688,
+          'downloadBytes': 2558689,
           'additionalUnknown': false,
           'packageCount': 8,
           'warnings': [],
         },
         'darwin-x64': {
-          'downloadBytes': 2558688,
+          'downloadBytes': 2558689,
           'additionalUnknown': false,
           'packageCount': 8,
           'warnings': [],
         },
         'win32-x64': {
-          'downloadBytes': 2558688,
+          'downloadBytes': 2558689,
           'additionalUnknown': false,
           'packageCount': 8,
           'warnings': [],
         },
         'linux-x64': {
-          'downloadBytes': 2558688,
+          'downloadBytes': 2558689,
           'additionalUnknown': false,
           'packageCount': 8,
           'warnings': [],
@@ -238,30 +238,30 @@ export const downloadSizeData: {
     },
     'computer-use-native': {
       'specs': [
-        '@deepseek-ai/dsh-experimental-computer-use-cua-driver-native@0.3.0-rc.3',
-        '@deepseek-ai/dsh-computer-use@0.3.0-rc.3',
+        '@deepseek-ai/dsh-experimental-computer-use-cua-driver-native@0.3.0-rc.4',
+        '@deepseek-ai/dsh-computer-use@0.3.0-rc.4',
       ],
       'targets': {
         'darwin-arm64': {
-          'downloadBytes': 23156132,
+          'downloadBytes': 23156140,
           'additionalUnknown': false,
           'packageCount': 27,
           'warnings': [],
         },
         'darwin-x64': {
-          'downloadBytes': 23171994,
+          'downloadBytes': 23172002,
           'additionalUnknown': false,
           'packageCount': 27,
           'warnings': [],
         },
         'win32-x64': {
-          'downloadBytes': 14060217,
+          'downloadBytes': 14060225,
           'additionalUnknown': false,
           'packageCount': 27,
           'warnings': [],
         },
         'linux-x64': {
-          'downloadBytes': 18428743,
+          'downloadBytes': 18428751,
           'additionalUnknown': false,
           'packageCount': 27,
           'warnings': [],
@@ -270,12 +270,12 @@ export const downloadSizeData: {
     },
     'computer-use-mcp': {
       'specs': [
-        '@deepseek-ai/dsh-experimental-computer-use-cua-driver-mcp@0.3.0-rc.3',
-        '@deepseek-ai/dsh-computer-use@0.3.0-rc.3',
+        '@deepseek-ai/dsh-experimental-computer-use-cua-driver-mcp@0.3.0-rc.4',
+        '@deepseek-ai/dsh-computer-use@0.3.0-rc.4',
       ],
       'targets': {
         'darwin-arm64': {
-          'downloadBytes': 4493617,
+          'downloadBytes': 4493623,
           'additionalUnknown': true,
           'packageCount': 22,
           'warnings': [
@@ -283,7 +283,7 @@ export const downloadSizeData: {
           ],
         },
         'darwin-x64': {
-          'downloadBytes': 4493617,
+          'downloadBytes': 4493623,
           'additionalUnknown': true,
           'packageCount': 22,
           'warnings': [
@@ -291,7 +291,7 @@ export const downloadSizeData: {
           ],
         },
         'win32-x64': {
-          'downloadBytes': 4493617,
+          'downloadBytes': 4493623,
           'additionalUnknown': true,
           'packageCount': 22,
           'warnings': [
@@ -299,7 +299,7 @@ export const downloadSizeData: {
           ],
         },
         'linux-x64': {
-          'downloadBytes': 4493617,
+          'downloadBytes': 4493623,
           'additionalUnknown': true,
           'packageCount': 22,
           'warnings': [
@@ -310,30 +310,30 @@ export const downloadSizeData: {
     },
     'codex': {
       'specs': [
-        '@deepseek-ai/dsh-subagent-codex@0.3.0-rc.3',
+        '@deepseek-ai/dsh-subagent-codex@0.3.0-rc.4',
         '@openai/codex@0.153.4',
       ],
       'targets': {
         'darwin-arm64': {
-          'downloadBytes': 115854665,
+          'downloadBytes': 115854699,
           'additionalUnknown': false,
           'packageCount': 9,
           'warnings': [],
         },
         'darwin-x64': {
-          'downloadBytes': 123726386,
+          'downloadBytes': 123726420,
           'additionalUnknown': false,
           'packageCount': 9,
           'warnings': [],
         },
         'win32-x64': {
-          'downloadBytes': 141677739,
+          'downloadBytes': 141677773,
           'additionalUnknown': false,
           'packageCount': 9,
           'warnings': [],
         },
         'linux-x64': {
-          'downloadBytes': 129454490,
+          'downloadBytes': 129454524,
           'additionalUnknown': false,
           'packageCount': 9,
           'warnings': [],
@@ -342,30 +342,30 @@ export const downloadSizeData: {
     },
     'claude-code': {
       'specs': [
-        '@deepseek-ai/dsh-subagent-claude-code@0.3.0-rc.3',
+        '@deepseek-ai/dsh-subagent-claude-code@0.3.0-rc.4',
         '@anthropic-ai/claude-agent-sdk@0.3.263',
       ],
       'targets': {
         'darwin-arm64': {
-          'downloadBytes': 94207913,
+          'downloadBytes': 94212706,
           'additionalUnknown': false,
           'packageCount': 108,
           'warnings': [],
         },
         'darwin-x64': {
-          'downloadBytes': 98208627,
+          'downloadBytes': 98213420,
           'additionalUnknown': false,
           'packageCount': 108,
           'warnings': [],
         },
         'win32-x64': {
-          'downloadBytes': 106728897,
+          'downloadBytes': 106733690,
           'additionalUnknown': false,
           'packageCount': 108,
           'warnings': [],
         },
         'linux-x64': {
-          'downloadBytes': 103881912,
+          'downloadBytes': 103886705,
           'additionalUnknown': false,
           'packageCount': 108,
           'warnings': [],
