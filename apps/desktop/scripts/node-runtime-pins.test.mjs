@@ -25,6 +25,11 @@ test('pins the official Node 24.22.3 desktop runtime archives', () => {
   })
 })
 
+test('keeps the nvm development version aligned with the packaged Node runtime', async () => {
+  const version = await readFile(new URL('../../../.nvmrc', import.meta.url), 'utf8')
+  assert.equal(version.trim(), nodeVersion)
+})
+
 test('keeps every runtime digest in canonical SHA-256 form', () => {
   assert.deepEqual(Object.keys(nodeRuntimeArchivesByTarget).sort(), [
     'darwin-arm64',
