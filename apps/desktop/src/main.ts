@@ -1659,16 +1659,18 @@ async function previewStartupPluginUpdates(): Promise<void> {
   await app.whenReady()
   menuLocale = resolveDesktopLocale(app.getLocale())
   const copy = startupOnlinePluginUpdateCopy(menuLocale)
-  const chinese = menuLocale === 'zh'
-  const previewTitle = chinese ? '插件更新 · 开发预览' : 'Plugin updates · Development preview'
+  const { previewTitle } = copy
   registerStartupPluginUpdateIPC()
   const window = createWindow()
   window.setTitle(previewTitle)
   window.once('closed', () => { app.quit() })
   for (const [channel, action] of [
-    ['dsh:window:close', () => window.close()],
-    ['dsh:window:minimize', () => window.minimize()],
-    ['dsh:window:toggle-maximize', () => window.isMaximized() ? window.unmaximize() : window.maximize()],
+    ['dsh:window:close', () => { window.close() }],
+    ['dsh:window:minimize', () => { window.minimize() }],
+    ['dsh:window:toggle-maximize', () => {
+      if (window.isMaximized()) window.unmaximize()
+      else window.maximize()
+    }],
   ] as const) {
     ipcMain.on(channel, (event) => {
       if (isDesktopRenderer(event.sender, mainSurface?.titlebarRenderer)) action()
@@ -1687,7 +1689,7 @@ async function previewStartupPluginUpdates(): Promise<void> {
     publishStartupProgress({ stage: 'checking-profile', progress: 28, detail: 'profile-read-only-check' })
     const check = await promptForStartupPluginUpdate({
       title: previewTitle, message: copy.check,
-      detail: chinese ? '使用模拟数据，仅预览界面。' : 'This preview uses simulated plugin updates.',
+      detail: copy.previewDetail,
       accept: copy.checkAction, dismiss: copy.continueAction,
     })
     if (window.isDestroyed()) return
@@ -1707,13 +1709,11 @@ async function previewStartupPluginUpdates(): Promise<void> {
     publishStartupProgress({ stage: 'ready', progress: 100 })
     const result = await promptForStartupPluginUpdate({
       title: previewTitle,
-      message: selected.length === 0
-        ? (chinese ? '已跳过更新' : 'Updates skipped')
-        : (chinese ? '已模拟更新选中的插件' : 'Simulated updates for selected plugins'),
+      message: selected.length === 0 ? copy.previewSkipped : copy.previewUpdated,
       detail: offers.filter(offer => selected.includes(offer.packageName))
         .map(offer => `${offer.packageName}  ${offer.installedVersion} → ${offer.version}`).join('\n'),
-      accept: chinese ? '再试一次' : 'Replay',
-      dismiss: chinese ? '关闭预览' : 'Close preview',
+      accept: copy.previewReplay,
+      dismiss: copy.previewClose,
     })
     if (window.isDestroyed()) return
     if (!result.accepted) { window.close(); return }
@@ -3869,7 +3869,7 @@ async function startApplication(): Promise<void> {
           const updates: StartupPluginUpdateOffer[] = []
           let unverified = 0
           for (let index = 0; index < candidates.length; index += 3) {
-            if (lifecycle?.isQuitting === true || Date.now() >= deadline) {
+            if (lifecycle.isQuitting || Date.now() >= deadline) {
               unverified += candidates.length - index
               break
             }
@@ -3889,13 +3889,13 @@ async function startApplication(): Promise<void> {
             }
           }
           let selected: StartupPluginUpdateOffer[] = []
-          if (lifecycle?.isQuitting !== true && updates.length === 0) {
+          if (!lifecycle.isQuitting && updates.length === 0) {
             await showStartupUpdateInfo(unverified > 0 ? copy.checkFailed : copy.noUpdates)
           } else if (updates.length > 0) {
             const names = await selectStartupPluginUpdates(updates, unverified)
             selected = updates.filter(plugin => names.includes(plugin.packageName))
           }
-          if (selected.length > 0 && lifecycle?.isQuitting !== true) {
+          if (selected.length > 0 && !lifecycle.isQuitting) {
             publishStartupProgress({ stage: 'checking-profile', progress: 30,
               detail: 'online-plugin-download', deadlineAt: Date.now() + PROFILE_REPAIR_TIMEOUT_MS })
             try {

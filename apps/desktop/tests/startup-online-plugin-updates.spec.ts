@@ -2,9 +2,23 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { compatibleOnlineUpdate, readStartupOnlinePlugins } from '../src/startup-online-plugin-updates.ts'
+import { DESKTOP_LOCALE_IDS } from '../src/desktop-locale.ts'
+import { compatibleOnlineUpdate, readStartupOnlinePlugins, startupOnlinePluginUpdateCopy } from '../src/startup-online-plugin-updates.ts'
 
 describe('startup online plugin updates', () => {
+  it('localizes the preview and real update prompts for every desktop locale', () => {
+    const copies = DESKTOP_LOCALE_IDS.map(startupOnlinePluginUpdateCopy)
+    for (const copy of copies) {
+      expect(Object.values(copy).every(text => text.trim().length > 0)).toBe(true)
+      expect(copy.previewSkipped).not.toBe(copy.previewUpdated)
+    }
+    expect(new Set(copies.map(copy => copy.previewTitle)).size).toBe(copies.length)
+    expect(new Set(copies.map(copy => copy.title)).size).toBe(copies.length)
+    expect(startupOnlinePluginUpdateCopy('zh-CN').previewClose).toBe('关闭预览')
+    expect(startupOnlinePluginUpdateCopy('pt')).toEqual(startupOnlinePluginUpdateCopy('pt-BR'))
+    expect(startupOnlinePluginUpdateCopy('unknown')).toEqual(startupOnlinePluginUpdateCopy('en'))
+  })
+
   it('retains user-owned online bindings while excluding local and disabled installs from offers', async () => {
     const home = await mkdtemp(join(tmpdir(), 'dsh-online-plugin-'))
     const profile = join(home, 'profiles', 'web')
@@ -34,7 +48,7 @@ describe('startup online plugin updates', () => {
   it('offers only newer stable updates with the same identity and compatible Harness requirements', () => {
     const installed = { packageName: 'dshmarket', version: '1.73.10' }
     const candidate = { name: 'dshmarket', version: '1.88.2', dsh: { bundle: { patch: './bundle.yml' } } }
-    const check = (metadata: Parameters<typeof compatibleOnlineUpdate>[1]) => (
+    const check = (metadata: unknown) => (
       compatibleOnlineUpdate(installed, metadata, '0.3.0-rc.2', 'darwin')
     )
     expect(check({
@@ -47,5 +61,22 @@ describe('startup online plugin updates', () => {
     expect(check({ ...candidate, version: installed.version })).toBeUndefined()
     expect(check({ ...candidate, name: 'other-plugin' })).toBeUndefined()
     expect(check({ ...candidate, dsh: { bundle: { patch: './bundle.yml', platforms: ['win32'] } } })).toBeUndefined()
+    expect(check({
+      ...candidate, engines: { dsh: '^0.3.0-alpha.1' }, peerDependencies: { '@deepseek-ai/dsh': '^0.2.0' },
+    })).toEqual({ packageName: 'dshmarket', version: '1.88.2' })
+  })
+
+  it('rejects malformed registry metadata before offering an update', () => {
+    const installed = { packageName: 'dshmarket', version: '1.73.10' }
+    const candidate = { name: 'dshmarket', version: '1.88.2', dsh: { bundle: { patch: './bundle.yml' } } }
+    for (const metadata of [
+      null, [candidate], { ...candidate, version: 42 }, { ...candidate, dsh: { bundle: null } },
+      { ...candidate, dsh: { bundle: { patch: ['./bundle.yml', 42] } } },
+      { ...candidate, dsh: { bundle: { patch: './bundle.yml', platforms: ['win32', null] } } },
+      { ...candidate, engines: [] }, { ...candidate, engines: { dsh: false } },
+      { ...candidate, peerDependencies: 'invalid' }, { ...candidate, peerDependencies: { '@deepseek-ai/dsh': null } },
+    ]) {
+      expect(compatibleOnlineUpdate(installed, metadata, '0.3.0-rc.3', 'win32')).toBeUndefined()
+    }
   })
 })
