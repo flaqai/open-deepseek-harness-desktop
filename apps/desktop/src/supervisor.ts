@@ -13,6 +13,8 @@ import { formatPersistentLogLine, TimestampedLogWriter } from './persistent-log.
 const RESTART_BASE_DELAY_MS = 500
 const RESTART_MAX_DELAY_MS = 15_000
 const PRE_READY_EXIT_LIMIT = 3
+const READY_EXIT_WINDOW_MS = 60_000
+const READY_EXIT_LIMIT = 3
 const STOP_TIMEOUT_MS = 10_000
 const DIAGNOSTIC_MODE_ELIGIBLE_MARKER = 'dsh: profile diagnostic mode eligible '
 const OPTIONAL_STARTUP_FAILURES_MARKER = 'dsh: optional startup failures '
@@ -82,6 +84,7 @@ export class HarnessSupervisor {
   #log: WriteStream | undefined
   #restartTimer: NodeJS.Timeout | undefined
   #restartCount = 0
+  #readyExits: number[] = []
   #preReadyExitCount = 0
   #failed = false
   #diagnosticMode = false
@@ -185,9 +188,9 @@ export class HarnessSupervisor {
     if (generation !== this.#generation) return
     mkdirSync(dirname(this.#options.logPath), { recursive: true })
     this.#log ??= createWriteStream(this.#options.logPath, { flags: 'a' })
-    this.#options.onState(this.#diagnosticMode
-      ? 'failed'
-      : this.#restartCount === 0 ? 'starting' : 'restarting')
+    // The exit handler already displayed the restart page before its backoff.
+    if (this.#diagnosticMode) this.#options.onState('failed')
+    else if (this.#restartCount === 0) this.#options.onState('starting')
 
     // Resident plugins may spawn ordinary CLI commands, never inherit Desktop's one-shot authority.
     const environment = Object.fromEntries(Object.entries({
@@ -317,6 +320,24 @@ export class HarnessSupervisor {
         if (this.#restartCheck === restartCheck) this.#restartCheck = undefined
       }
       if (restartCheck.signal.aborted || generation !== this.#generation) return
+      if (ready && this.#diagnosticMode) {
+        this.#failed = true
+        const message = `${this.#primaryStartupFailure ?? 'Harness startup failed.'} Diagnostics exited (code ${String(code)}, signal ${String(signal)}).`
+        await this.#reportStartupFailure(message, message)
+        return
+      }
+      if (ready) {
+        const now = performance.now()
+        this.#readyExits = this.#readyExits.filter(exit => now - exit < READY_EXIT_WINDOW_MS)
+        this.#readyExits.push(now)
+        if (this.#readyExits.length >= READY_EXIT_LIMIT) {
+          this.#primaryStartupFailure = 'Harness exited three times within one minute after readiness. Automatic restarts paused.'
+          this.#writeLog('warn', this.#primaryStartupFailure)
+          this.#diagnosticMode = true
+          this.#startAutomatically()
+          return
+        }
+      }
       if (!ready) {
         if (diagnosticModeEligible && !this.#diagnosticMode) {
           this.#primaryStartupFailure = spawnError === undefined
@@ -438,6 +459,7 @@ export class HarnessSupervisor {
   retry(): boolean {
     if (!this.#failed || this.#stopping) return false
     this.#failed = false
+    this.#readyExits = []
     this.#restartCount = 0
     this.#preReadyExitCount = 0
     this.#diagnosticMode = false
@@ -509,6 +531,7 @@ export class HarnessSupervisor {
     if (!this.#stopping || this.#child !== undefined) return false
     this.#stopping = false
     this.#failed = false
+    this.#readyExits = []
     this.#restartCount = 0
     this.#preReadyExitCount = 0
     this.#diagnosticMode = false

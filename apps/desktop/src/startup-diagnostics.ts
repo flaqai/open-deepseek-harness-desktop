@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path'
 export const STARTUP_DIAGNOSTIC_SCHEMA = 'dsh/desktop-startup-diagnostic/v1' as const
 
 export type StartupDiagnosticCode =
+  | 'runtime.client-plugin-disabled'
   | 'runtime.bundled-plugin-failed'
   | 'runtime.bundled-preset-version-marker-unavailable'
   | 'runtime.browser-default-missing'
@@ -23,6 +24,7 @@ export type StartupDiagnosticCode =
   | 'runtime.startup-rollback-failed'
 
 const STARTUP_DIAGNOSTIC_CODES = new Set<StartupDiagnosticCode>([
+  'runtime.client-plugin-disabled',
   'runtime.bundled-plugin-failed',
   'runtime.bundled-preset-version-marker-unavailable',
   'runtime.browser-default-missing',

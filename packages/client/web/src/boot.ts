@@ -19,6 +19,15 @@ import './base.css'
 /** Module transport hook replaced by jsdom tests. */
 export type BootSeams = Pick<ClientModuleCreateOptions, 'loadBundle' | 'resolveAsset'>
 
+interface DesktopClientBoot {
+  isolate(packageName: string, requestedModule: string): Promise<boolean>
+  mounted(): void
+}
+
+interface DesktopBootHost {
+  deepSeekHarnessDesktop?: { beginClientBoot?(): DesktopClientBoot | undefined }
+}
+
 /** Browser boot entry consumed by `apps/web`. */
 export class AppWebEntry {
   private readonly container: HTMLElement
@@ -50,6 +59,7 @@ export class AppWebEntry {
    */
   async run(onFailure?: (reason: unknown) => void): Promise<void> {
     try {
+      const desktop = (globalThis as DesktopBootHost).deepSeekHarnessDesktop?.beginClientBoot?.()
       // Boot-readiness gate: whichever bootstrap applies the injection table
       // settles this deferred once every row has taken effect — the served
       // index resolves it in the rendered tail, so the await returns on the
@@ -85,21 +95,40 @@ export class AppWebEntry {
       this.ctx = ctx
       this.page.setTotal(this.manifest.plugins.length)
       await prefetching
-      await bootClient({
-        ctx,
-        modules,
-        manifest: this.manifest,
-        // A failed entry may be optional; only the audit decides whether the boot page reports a failure.
-        onEntryState: (name, state) => {
-          if (state !== 'failed') this.page.setState(name, state)
-        },
-      })
+      let failure: { reason: unknown } | undefined
+      try {
+        await bootClient({
+          ctx,
+          modules,
+          manifest: this.manifest,
+          // A failed entry may be optional; only the audit decides whether the boot page reports a failure.
+          onEntryState: (name, state) => {
+            if (state !== 'failed') this.page.setState(name, state)
+          },
+        })
+      } catch (reason) {
+        failure = { reason }
+      }
+      if (desktop !== undefined) {
+        const missing = modules.missingBootDependency()
+        if (missing !== undefined && !missing.packageName.startsWith('@deepseek-ai/')) {
+          this.page.recover(missing.packageName)
+          const restarting = await desktop.isolate(missing.packageName, missing.requestedModule)
+            .catch((error: unknown) => {
+              console.warn('web boot: desktop recovery unavailable', error)
+              return false
+            })
+          if (restarting) return
+        }
+      }
+      if (failure !== undefined) throw failure.reason
       // The shell owns the one watcher that keeps Electron's window drag rects in
       // step with the rows that own them (electron#32341), so no chrome row has to
       // know that trap. It installs before the first mount, so the surface the
       // renderer draws is the one the first frame measures.
       this.stopDragRecall = installWindowDragRecall({ document: this.container.ownerDocument })
       await mountClient(ctx, this.container)
+      desktop?.mounted()
     } catch (reason) {
       console.error(reason)
       if (onFailure !== undefined) onFailure(reason)

@@ -151,6 +151,7 @@ export class ClientModuleSystem implements ClientModuleLoader {
   private readonly materializing = new Set<string>()
   private readonly graphRows = new Map<string, BootModuleRow>()
   readonly resolveAsset: (reference: string) => string
+  private readonly missingRequests = new WeakMap<Error, { packageName: string; requestedModule: string }>()
   /** Last import or prefetch failure per graph row, cleared by a later success or invalidation. */
   private readonly importErrors = new Map<string, Error>()
   /** Batch URLs whose transport or execution already failed; rows still missing from them go straight to their one-resource URL. */
@@ -496,10 +497,12 @@ export class ClientModuleSystem implements ClientModuleLoader {
       const record = this.loadCache.get(id)
       if (record !== undefined) return record.exports
       if (this.factories.has(id) || this.provided.has(id)) return this.materialize(id).exports
-      throw new Error(
+      const error = new Error(
         `client-modules: require("${spec}") missed the module table — not a materialized module, `
         + 'and no registered package factory (a build-time externals drift, or a dynamic dependency that did not arrive)',
       )
+      if (!this.graphRows.has(id)) this.missingRequests.set(error, { packageName: ownerId, requestedModule: spec })
+      throw error
     }
     const recordEdge = (spec: string): void => {
       if (edges.has(spec)) return
@@ -655,6 +658,22 @@ export class ClientModuleSystem implements ClientModuleLoader {
     if (row === undefined && this.factories.has(normalized)) return
     if (row === undefined) throw new Error(`client-modules: prefetch("${id}") — not a graph entry`)
     await this.recordingImportError(normalized, () => this.arriveGraphRow(row))
+  }
+
+  /** Identify one failed factory from the actual require call, excluding transport and cascade failures. */
+  missingBootDependency(): { packageName: string; requestedModule: string } | undefined {
+    let owner: { packageName: string; requestedModule: string } | undefined
+    let direct = false
+    for (const [id, error] of this.importErrors) {
+      const request = this.missingRequests.get(error)
+      if (request === undefined || (owner !== undefined && request.packageName !== owner.packageName)) return
+      owner = request
+      if (id !== request.packageName) continue
+      direct = true
+      const target = this.resolveModuleId(request.requestedModule)
+      if (this.factories.has(target) || this.provided.has(target) || this.loadCache.has(target)) return
+    }
+    return direct ? owner : undefined
   }
 
   importError(id: string): Error | undefined {

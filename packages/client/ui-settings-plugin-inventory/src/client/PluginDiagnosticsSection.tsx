@@ -178,6 +178,7 @@ function diagnosticIssueCopy(code: DiagnosticIssue['code']): PluginInventoryLoca
 }
 
 function startupDiagnosticSolution(code: string): PluginInventoryLocaleKey {
+  if (code === 'runtime.client-plugin-disabled') return 'diagnostics.startup.solution.clientDisabled'
   if (code === 'runtime.browser-default-missing') return 'diagnostics.startup.solution.browserDefaultMissing'
   if (code === 'runtime.browser-default-failed') return 'diagnostics.startup.solution.browserDefaultFailed'
   if (code === 'runtime.legacy-worktree-backup-failed') return 'diagnostics.startup.solution.legacyWorktreeBackupFailed'

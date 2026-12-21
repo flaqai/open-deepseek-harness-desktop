@@ -91,7 +91,7 @@ describe('Desktop Profile mutation interface', () => {
     const events: string[] = []
     const fixture = createFixture({
       isFirstStart: () => firstStart,
-      onFirstStartCommit: () => gate.committed(async () => { events.push('welcome') }),
+      onFirstStartCommit: () => gate.committed(),
       onRollback: () => { gate.rolledBack() },
     })
     expect(fixture.mutations.awaitingReadiness).toBe(false)
@@ -105,7 +105,7 @@ describe('Desktop Profile mutation interface', () => {
     fixture.mutations.observeHarness({ type: 'server-ready' })
     await gate.serverReady('http://127.0.0.1:1234/', fixture.mutations.awaitingReadiness, {
       loadClient: async () => { events.push('client') },
-      openWelcome: async () => { events.push('early-welcome') },
+      openWelcome: async () => { events.push('welcome') },
     })
     expect(events).toEqual(['client'])
     expect(fixture.mutations.awaitingReadiness).toBe(true)
@@ -122,12 +122,12 @@ describe('Desktop Profile mutation interface', () => {
     await fixture.mutations.finishStartup()
     await gate.serverReady('http://127.0.0.1:1234/', fixture.mutations.awaitingReadiness, {
       loadClient: async () => { events.push('client') },
-      openWelcome: async () => { events.push('early-welcome') },
+      openWelcome: async () => { events.push('welcome') },
     })
     fixture.mutations.observeHarness({ type: 'failed', error: new Error('client unavailable') })
     await vi.waitFor(() => { expect(fixture.calls.some(call => call.includes('transaction rollback'))).toBe(true) })
     await vi.waitFor(() => { expect(fixture.mutations.awaitingReadiness).toBe(false) })
-    await gate.committed(async () => { events.push('late-welcome') })
+    await gate.committed()
     expect(events).toEqual(['client'])
     expect(fixture.calls.some(call => call.includes('transaction commit'))).toBe(false)
   })
@@ -190,6 +190,22 @@ describe('Desktop Profile mutation interface', () => {
       'bootable:restart:managed-test settled',
     ]))
     expect(fixture.calls.some(call => call.startsWith('profile-transaction:transaction commit '))).toBe(true)
+  })
+
+  it('discards the prepared isolation without stopping Harness when a task starts during validation', async () => {
+    const fixture = createFixture()
+    await expect(fixture.mutations.applyManaged({
+      operation: 'client-module-unavailable',
+      run: async () => {},
+      beforeActivation: async () => {
+        expect(fixture.calls.some(call => call.startsWith('plugin-candidate-ready:'))).toBe(true)
+        throw new Error('active task')
+      },
+    })).rejects.toThrow('active task')
+    expect(fixture.calls.some(call => call.startsWith('plugin-candidate-discard:transaction rollback '))).toBe(true)
+    expect(fixture.calls).not.toContain('harness:stop')
+    expect(fixture.calls).not.toContain('harness:resume')
+    expect(fixture.environment.DSH_HOME).toBe(fixture.home)
   })
 
   it('discards an isolated candidate when its safety restore fails without blocking the untouched Profile', async () => {

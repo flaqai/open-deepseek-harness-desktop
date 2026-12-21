@@ -122,6 +122,8 @@ import { readDesktopLoginShellEnvironment, resolveDesktopLoginShellConfig } from
 import { DesktopQuitConfirmation } from './quit-confirmation.ts'
 import { openWelcomeWindow } from './welcome-window.ts'
 import { DesktopWelcomePresentation } from './welcome-presentation.ts'
+import { coverStartup } from './startup-cover.ts'
+import { ClientPluginRecovery } from './client-plugin-recovery.ts'
 import { CandidateWelcomeGate } from './candidate-welcome-gate.ts'
 import { connectDesktopWelcome, type DesktopWelcomeBackend } from './welcome-backend.ts'
 import { WELCOME_IPC } from './welcome-api.ts'
@@ -551,6 +553,15 @@ let startupProgress: DesktopStartupProgress = { stage: 'preparing-desktop', prog
 let desktopThemeSource: DesktopThemeSource = 'system'
 const reportedDesktopReadiness = new Set<'client' | 'event-dispatch'>()
 const candidateWelcomeGate = new CandidateWelcomeGate()
+let workspaceGeneration = 0
+let removeStartupCover: (() => void) | undefined
+
+function endWorkspaceEntry(): void {
+  workspaceGeneration++
+  candidateWelcomeGate.rolledBack()
+  removeStartupCover?.()
+  removeStartupCover = undefined
+}
 let profileMutation: DesktopProfileMutation | undefined
 let workspaceRuntimeManager: OptionalRuntimeManager | undefined
 let dataHomeChooserWindow: BrowserWindow | undefined
@@ -1141,6 +1152,8 @@ function showLoading(
   mode?: 'shutdown',
 ): void {
   if (mainSurface === undefined || mainSurface.window.isDestroyed() || state === 'ready' || state === 'stopped') return
+  endWorkspaceEntry()
+  void appendDesktopStartupLog(`Loading desktop page: ${mode ?? state}.`)
   if (failure !== undefined) {
     latestRecoveryFailure = failure.message
     latestRecoveryDiagnostic = failure.diagnosticCode === undefined ? undefined : {
@@ -1184,7 +1197,7 @@ function showLoading(
   })
 }
 
-async function loadAuthenticatedHarness(surface: DesktopWindowSurface, url: string): Promise<void> {
+async function loadAuthenticatedHarness(surface: DesktopWindowSurface, url: string, generation = workspaceGeneration): Promise<void> {
   const expectedOrigin = new URL(url).origin
   if (mainSurface !== surface || surface.window.isDestroyed() || harnessOrigin !== expectedOrigin) return
   try {
@@ -1196,35 +1209,47 @@ async function loadAuthenticatedHarness(surface: DesktopWindowSurface, url: stri
     await appendDesktopStartupLog(`Could not clear stale Harness authentication cookies: ${detail}`)
   }
   if (mainSurface !== surface || surface.window.isDestroyed() || harnessOrigin !== expectedOrigin) return
+  if (generation !== workspaceGeneration) return
+  void appendDesktopStartupLog('Navigating to authenticated workspace.')
   await surface.loadURL(withDesktopWindowMetadata(url, process.platform))
 }
 
 /** Show the native welcome once per local Harness home, then enter the workspace. */
-async function openInitialWorkspace(url: string, dshHome: string): Promise<void> {
+async function openInitialWorkspace(
+  url: string, dshHome: string, ensureLoaded: () => Promise<void>, current: () => boolean,
+): Promise<void> {
   const surface = mainSurface
   if (surface === undefined || surface.window.isDestroyed()) return
   const presentation = new DesktopWelcomePresentation(dshHome)
   const enterWorkspace = async (): Promise<void> => {
+    if (!current()) return
     disposeWelcomeWatch?.()
     disposeWelcomeWatch = undefined
     const previous = welcomeWindow
     welcomeWindow = undefined
     if (previous !== undefined && !previous.isDestroyed()) previous.close()
     if (!surface.window.isDestroyed()) {
-      await loadAuthenticatedHarness(surface, url)
+      await ensureLoaded()
+      if (!current()) return
+      removeStartupCover?.()
+      removeStartupCover = undefined
       if (!hiddenLaunch && lifecycle?.isQuitting !== true) surface.window.show()
       desktopWebAccess?.openAutomatically(preferences.openBrowserOnStartup)
     }
   }
   let backend: DesktopWelcomeBackend
+  let present: boolean
+  const alreadyPresented = await presentation.wasPresented().catch((error: unknown) => {
+    console.warn('desktop: native welcome record unavailable', error)
+    return false
+  })
+  if (!current()) return
+  if (alreadyPresented) return enterWorkspace()
   try {
     const cookie = await authenticateHarnessWelcome(url)
     backend = connectDesktopWelcome(url, cookie)
     const state = await backend.read()
-    if (!await presentation.shouldPresent(state)) {
-      await enterWorkspace()
-      return
-    }
+    present = await presentation.shouldPresent(state)
   } catch (error) {
     // Missing optional account or credentials APIs must not prevent the community
     // Web onboarding, data import, or diagnostic recovery from opening.
@@ -1233,6 +1258,8 @@ async function openInitialWorkspace(url: string, dshHome: string): Promise<void>
     return
   }
   if (mainSurface !== surface || surface.window.isDestroyed() || lifecycle?.isQuitting === true) return
+  if (!current()) return
+  if (!present) return enterWorkspace()
   const locale = resolveWelcomeLocale(menuLocale)
   const welcomeState = { entered: false }
   const openedLoginAttempts = new Set<string>()
@@ -1268,7 +1295,7 @@ async function openInitialWorkspace(url: string, dshHome: string): Promise<void>
       },
       skip: enter,
     }, surface.window.getBounds(), () => presentation.markPresented(), surface.window.isMaximized())
-    if (welcomeState.entered || mainSurface !== surface) {
+    if (welcomeState.entered || !current()) {
       window.close()
       return
     }
@@ -1551,7 +1578,10 @@ function createWindow(): BrowserWindow {
   })
   window.on('closed', () => {
     surface.dispose()
-    if (mainSurface === surface) mainSurface = undefined
+    if (mainSurface === surface) {
+      endWorkspaceEntry()
+      mainSurface = undefined
+    }
     if (mainWindow === window) mainWindow = undefined
   })
   mainWindow = window
@@ -1575,6 +1605,7 @@ function createWindow(): BrowserWindow {
   })
   surface.renderer.on('did-start-navigation', (_event, _url, isInPlace, isMainFrame) => {
     if (isMainFrame && !isInPlace) {
+      void appendDesktopStartupLog(`Main frame navigation (renderer ${rendererId}).`)
       iconManager?.discardOwner(rendererId)
       menuClientAvailable = false
       menuClientReady = false
@@ -3729,7 +3760,7 @@ async function startApplication(): Promise<void> {
       })
       await appendDesktopStartupLog(`Post-commit plugin archive cleanup: removed=${cleanup.removed.length}; deferred=${cleanup.deferred}.`)
         .catch((error: unknown) => { console.warn('desktop: archive cleanup evidence could not be retained', error) })
-      void candidateWelcomeGate.committed(url => openInitialWorkspace(url, dshHome)).catch((error: unknown) => {
+      void candidateWelcomeGate.committed().catch((error: unknown) => {
         console.error('desktop: could not open welcome after candidate verification', error)
       })
     },
@@ -3744,7 +3775,7 @@ async function startApplication(): Promise<void> {
     log: appendDesktopStartupLog,
     onRollback: (error) => {
       presetUpgradeReadyToComplete = false
-      candidateWelcomeGate.rolledBack()
+      endWorkspaceEntry()
       const detail = error instanceof Error ? error.message : String(error)
       void appendDesktopStartupLog(`Plugin activation failed; the previous Profile was restored: ${detail}`)
       if (firstStartPending) showIncompletePreparation(detail)
@@ -4532,6 +4563,40 @@ async function startApplication(): Promise<void> {
     notification.on('click', () => { lifecycle?.showWindow() })
     notification.show()
   }
+  const clientRecovery = new ClientPluginRecovery()
+  ipcMain.handle(DESKTOP_IPC.isolateClientPlugin, async (event, name: unknown, request: unknown) => {
+    assertMainRenderer(event.sender)
+    const frame = event.senderFrame
+    const origin = harnessOrigin
+    const generation = workspaceGeneration
+    if (frame === null || frame !== event.sender.mainFrame || origin === undefined || new URL(frame.url).origin !== origin) return false
+    try {
+      return await clientRecovery.recover({
+        home: dshHome,
+        mutation: desktopMutations,
+        current: () => generation === workspaceGeneration && origin === harnessOrigin
+          && reportedDesktopReadiness.size === 0 && lifecycle?.isQuitting !== true
+          && supervisor?.isDiagnosticMode === false && !event.sender.isDestroyed() && frame === event.sender.mainFrame,
+        idle: async () => {
+          const state = await inspectLocalHarnessQuit(origin, event.sender.session.cookies, fetch)
+          return !state.activeTasks && !state.scheduledTasks
+        },
+        disabled: async (packageName, requestedModule) => {
+          await appendDesktopStartupLog(`Disabled incompatible client plugin ${packageName} after verification (missing ${requestedModule}).`)
+          await retainStartupWarning('runtime.client-plugin-disabled', requestedModule.slice(0, 160),
+            ['diagnostics', 'open-log', 'snapshot-restore'], packageName)
+          showNotification('client-plugin-disabled', {
+            ...notificationCopy.clientDisabled,
+            body: `${packageName} · ${notificationCopy.clientDisabled.body}`,
+          })
+        },
+      }, name, request)
+    } catch (error) {
+      void appendDesktopStartupLog('Automatic client isolation was not completed. Retaining original boot evidence.')
+      console.warn('desktop: client isolation unavailable', error)
+      return false
+    }
+  })
   supervisor = new HarnessSupervisor({
     launch,
     beforeRestart: signal => desktopMutations.beforeHarnessRestart(signal),
@@ -4564,20 +4629,52 @@ async function startApplication(): Promise<void> {
       reportedDesktopReadiness.clear()
       reportedClientBootFailureOrigin = undefined
       publishStartupProgress({ stage: 'ready', progress: 100 })
-      const readyOrigin = harnessOrigin
+      endWorkspaceEntry()
+      const generation = workspaceGeneration
+      const surface = mainSurface
       setTimeout(() => {
-        if (harnessOrigin !== readyOrigin || mainSurface === undefined || mainSurface.window.isDestroyed()) return
-        // Candidate activation clears selection but still awaits client readiness.
-        // Both initial deployment and upgrades must verify before native welcome.
-        void candidateWelcomeGate.serverReady(url, desktopMutations.awaitingReadiness, {
+        if (!surface) return
+        const current = (): boolean => generation === workspaceGeneration && mainSurface === surface
+          && !surface.window.isDestroyed() && !surface.renderer.isDestroyed() && lifecycle?.isQuitting !== true
+        if (!current()) return
+        const verifying = desktopMutations.awaitingReadiness
+        void candidateWelcomeGate.serverReady(url, verifying, {
           loadClient: async (candidateUrl) => {
-            await appendDesktopStartupLog('Loading candidate client before native welcome; waiting for client and event-dispatch readiness.')
-            const surface = mainSurface
-            if (surface !== undefined && !surface.window.isDestroyed()) {
-              await loadAuthenticatedHarness(surface, candidateUrl)
+            if (!current()) return
+            if (verifying) {
+              void appendDesktopStartupLog('Loading candidate client before native welcome; waiting for client and event-dispatch readiness.')
+              const frame = surface.renderer.getURL()
+              if (frame.startsWith(pathToFileURL(LOADING_PAGE).href + '?')) {
+                const release = await coverStartup(surface, current).catch(() => {
+                  void appendDesktopStartupLog('Startup frame unavailable; continuing client validation.')
+                  return undefined
+                })
+                if (!current()) {
+                  release?.()
+                  return
+                }
+                removeStartupCover = release
+              }
+            }
+            if (!current()) return
+            try {
+              await loadAuthenticatedHarness(surface, candidateUrl, generation)
+            } catch (error) {
+              if (!current()) return
+              void appendDesktopStartupLog('Workspace navigation failed; waiting for manual retry.')
+              showLoading('failed', {
+                message: shellMessages(app.getLocale()).initializeFailed('desktop.workspace-navigation'),
+                logPath: harnessLogPath,
+              })
+              if (!hiddenLaunch) surface.window.show()
+              console.error('desktop: workspace navigation failed', error)
             }
           },
-          openWelcome: welcomeUrl => openInitialWorkspace(welcomeUrl, dshHome),
+          openWelcome: async (welcomeUrl, ensureLoaded) => {
+            if (!current()) return
+            if (verifying) void appendDesktopStartupLog('Reusing verified workspace after plugin commit.')
+            await openInitialWorkspace(welcomeUrl, dshHome, ensureLoaded, current)
+          },
         }).catch((error: unknown) => {
           console.error('desktop: could not open initial workspace', error)
         })
@@ -4630,6 +4727,7 @@ async function startApplication(): Promise<void> {
     onState: (state) => {
       if (state === 'starting') profileMutation?.observeHarness({ type: 'starting' })
       if (state === 'restarting' || state === 'failed' || state === 'stopped') {
+        endWorkspaceEntry()
         cancelBootableSnapshot()
         harnessOrigin = undefined
         harnessAuthenticationUrl = undefined

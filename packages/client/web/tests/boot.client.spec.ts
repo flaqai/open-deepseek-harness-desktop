@@ -387,3 +387,50 @@ it('draws the shared boot page before Host injections and resumes without replac
     vi.unstubAllGlobals()
   }
 })
+
+describe('desktop client isolation through the real boot loader', () => {
+  it.each(['isolated', 'busy', 'two owners', 'spoofed', 'required sibling', 'core'])('routes %s correctly', async (scenario) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const target = installFacade()
+    const name = scenario === 'core' ? REQUIRED_ID : 'dsh-font'
+    const ids = [name, 'renderer']
+    if (scenario === 'two owners') ids.push('second')
+    if (scenario === 'required sibling') ids.push(REQUIRED_ID)
+    win.__DSH_BOOT__ = {
+      rev: 'graph',
+      entries: ids.map(id => ({ id, url: `/${id}.js`, rev: '1' })),
+      batches: [{ phase: 'application', url: '/application.js', rev: '1', entries: ids }],
+    }
+    const mounted = vi.fn()
+    const isolate = vi.fn(async () => scenario !== 'busy')
+    vi.stubGlobal('deepSeekHarnessDesktop', { beginClientBoot: () => ({ isolate, mounted }) })
+    const mount = vi.fn(() => () => {})
+    const entry = new AppWebEntry(document.createElement('div'), {
+      loadBundle: async () => {
+        for (const id of ids) {
+          target.load({ id, factory: (require) => {
+            if (id === 'renderer') return { apply(ctx: Context) { ctx.reflect.provide('uiRenderer', { mount }) } }
+            if (scenario === 'spoofed') throw new Error('client-modules: require("missing") missed the module table')
+            if (scenario === 'required sibling' && id === REQUIRED_ID) return { inject: ['missingService'], apply() {} }
+            return { missing: require('missing/client'), apply() {} }
+          } })
+        }
+      },
+    })
+    const report = vi.fn()
+    try {
+      await entry.run(report)
+      if (['isolated', 'busy', 'required sibling'].includes(scenario)) {
+        expect(isolate).toHaveBeenCalledExactlyOnceWith(name, 'missing/client')
+      } else expect(isolate).not.toHaveBeenCalled()
+      const mounts = ['two owners', 'busy', 'spoofed'].includes(scenario) ? 1 : 0
+      expect(mount).toHaveBeenCalledTimes(mounts)
+      expect(mounted).toHaveBeenCalledTimes(mounts)
+      expect(report).toHaveBeenCalledTimes(scenario === 'core' ? 1 : 0)
+    } finally {
+      vi.unstubAllGlobals()
+      await entry.dispose()
+    }
+  })
+})

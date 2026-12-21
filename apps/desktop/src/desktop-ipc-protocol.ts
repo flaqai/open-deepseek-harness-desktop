@@ -16,6 +16,7 @@ export const DESKTOP_IPC = {
   conversationNavigation: 'dsh:desktop:conversation-navigation',
   chatBackgroundRead: 'dsh:desktop:chat-background:read',
   chatBackgroundWrite: 'dsh:desktop:chat-background:write',
+  isolateClientPlugin: 'dsh:desktop:isolate-client-plugin',
   clientBootFailure: 'dsh:desktop:client-boot-failure',
   cliGet: 'dsh:desktop:cli:get',
   cliInstall: 'dsh:desktop:cli:install',

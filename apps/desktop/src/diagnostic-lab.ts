@@ -9,6 +9,7 @@ import {
   dirname, isAbsolute, join, relative, resolve, sep,
 } from 'node:path'
 import { parseDocument } from 'yaml'
+import { readStartupDiagnostics } from './startup-diagnostics.ts'
 
 /** Diagnostic scenarios accepted by the restricted Electron bridge. */
 export type DiagnosticLabScenarioId =
@@ -1107,12 +1108,12 @@ export class DiagnosticLabManager {
 
       await this.#step(scenarioId, 'detect')
       resumeHarness()
-      await this.#waitForRuntimeLoaderQuarantine(packageName, reason, fixture.code)
+      await this.#waitForRuntimeLoaderQuarantine(packageName, reason, fixture.code, started)
       actualCode = fixture.code
 
       await this.#step(scenarioId, 'repair')
       await this.#step(scenarioId, 'verify')
-      if (!await this.#hasQuarantine(this.#options.activeDshHome, packageName, reason, fixture.code)) {
+      if (!await this.#hasQuarantine(this.#options.activeDshHome, packageName, reason, fixture.code, started)) {
         throw new Error(`${packageName} was not durably quarantined after runtime recovery`)
       }
       await this.#step(scenarioId, 'retain')
@@ -1145,10 +1146,11 @@ export class DiagnosticLabManager {
     packageName: 'dsh-font' | '@dsh-diagnostic-lab/loader-export-unavailable',
     reason: 'client-module-unavailable' | 'loader-dependency-unavailable',
     issueCode: string,
+    started: number,
   ): Promise<void> {
     const deadline = Date.now() + (this.#options.clientRecoveryTimeoutMs ?? 45_000)
     while (Date.now() <= deadline) {
-      if (await this.#hasQuarantine(this.#options.activeDshHome, packageName, reason, issueCode)) return
+      if (await this.#hasQuarantine(this.#options.activeDshHome, packageName, reason, issueCode, started)) return
       await new Promise<void>((resolvePromise) => { setTimeout(resolvePromise, 200) })
     }
     throw new Error(`timed out waiting for runtime recovery to quarantine ${packageName}`)
@@ -1180,8 +1182,20 @@ export class DiagnosticLabManager {
     packageName: string,
     reason: string,
     issueCode: string,
+    started = 0,
   ): Promise<boolean> {
     try {
+      if (reason === 'client-module-unavailable' && (await readStartupDiagnostics(home)).some(
+        incident => incident.code === 'runtime.client-plugin-disabled' && incident.packageName === packageName
+          && Date.parse(incident.createdAt) >= started,
+      )) {
+        const manifest = JSON.parse(await readFile(join(home, 'profiles', 'web', 'package.json'), 'utf8')) as {
+          dependencies?: Record<string, unknown>
+          dsh?: { profile?: { bundles?: unknown[] } }
+        }
+        if (manifest.dependencies?.[packageName] !== undefined
+          && manifest.dsh?.profile?.bundles?.includes(packageName) === false) return true
+      }
       const quarantine = JSON.parse(await readFile(join(home, 'quarantine', 'profile-plugins.json'), 'utf8')) as {
         plugins?: Array<{ packageName?: unknown; reason?: unknown }>
       }

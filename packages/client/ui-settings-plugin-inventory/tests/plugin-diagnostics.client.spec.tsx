@@ -47,6 +47,7 @@ function props(snapshot: PluginInventorySnapshot): PluginDiagnosticsSectionProps
 
 describe('PluginDiagnosticsSection', () => {
   it.each([
+    ['runtime.client-plugin-disabled', 'diagnostics.startup.solution.clientDisabled'],
     ['runtime.browser-default-missing', 'diagnostics.startup.solution.browserDefaultMissing'],
     ['runtime.browser-default-failed', 'diagnostics.startup.solution.browserDefaultFailed'],
     ['runtime.legacy-worktree-bundle', 'diagnostics.startup.solution.legacyWorktree'],

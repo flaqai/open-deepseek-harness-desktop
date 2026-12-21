@@ -8,6 +8,8 @@ import {
   type DiagnosticLabRunSnapshot,
   type DiagnosticLabStartRequest,
 } from '../src/diagnostic-lab.ts'
+import { recordStartupDiagnostic } from '../src/startup-diagnostics.ts'
+import { disableRecoveryPlugin } from '../src/recovery-plugins.ts'
 
 const roots: string[] = []
 
@@ -531,7 +533,7 @@ describe('DiagnosticLabManager', () => {
     expect(existsSync(join(b.home, 'profile-health', 'web.diagnostics.json'))).toBe(false)
   })
 
-  it('installs packaged dsh-font only for the active exercise and observes real client quarantine', async () => {
+  it.each(['disabled', 'quarantined'])('observes packaged dsh-font recovery in the active exercise (%s)', async (mode) => {
     const b = await bench()
     const manifestPath = join(b.home, 'profiles', 'web', 'package.json')
     const installDiagnosticPlugin = vi.fn(async (
@@ -559,6 +561,14 @@ describe('DiagnosticLabManager', () => {
       recoveryScheduled = true
       void (async () => {
         await new Promise((resolve) => { setTimeout(resolve, 15) })
+        if (mode === 'disabled') {
+          await disableRecoveryPlugin(b.home, 'dsh-font')
+          await recordStartupDiagnostic(b.home, {
+            code: 'runtime.client-plugin-disabled', operation: 'missing/client', packageName: 'dsh-font',
+            actions: ['diagnostics', 'snapshot-restore'],
+          })
+          return
+        }
         await mkdir(join(b.home, 'quarantine'), { recursive: true })
         await mkdir(join(b.home, 'profile-health'), { recursive: true })
         await writeFile(join(b.home, 'profile-health', 'web.json'), JSON.stringify({

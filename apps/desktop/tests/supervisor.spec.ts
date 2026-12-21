@@ -568,3 +568,35 @@ describe('Harness supervisor startup failures', () => {
     await supervisor.stop()
   }, 10_000)
 })
+
+it('bounds repeated ready exits, stops on diagnostic exit and permits a manual retry', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'dsh-ready-loop-'))
+  roots.push(root)
+  const script = join(root, 'exit-after-ready.mjs')
+  await writeFile(script, `
+    console.log('dsh web: http://127.0.0.1:43129')
+    setTimeout(() => process.exit(13), 150)
+  `)
+  const states: HarnessState[] = []
+  const failure = Promise.withResolvers<HarnessFailure>()
+  const retry = Promise.withResolvers<undefined>()
+  const diagnostic = vi.fn()
+  let launches = 0
+  const supervisor = new HarnessSupervisor({
+    launch: { command: process.execPath, args: [script] },
+    logPath: join(root, 'harness.log'), environment: { ...process.env },
+    onReady: () => { if (++launches === 5) retry.resolve(undefined) },
+    onDiagnosticReady: diagnostic, onState: (state) => { states.push(state) },
+    onFailure: failure.resolve,
+  })
+  try {
+    await supervisor.start()
+    expect((await failure.promise).message).toContain('Diagnostics exited')
+    expect(launches).toBe(3)
+    expect(diagnostic).toHaveBeenCalledTimes(1)
+    expect(states.filter(state => state === 'restarting')).toHaveLength(2)
+    expect(supervisor.retry()).toBe(true)
+    await retry.promise
+    expect(supervisor.isDiagnosticMode).toBe(false)
+  } finally { await supervisor.stop() }
+}, 15_000)

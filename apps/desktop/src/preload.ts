@@ -1,3 +1,4 @@
+import { ClientBootReadiness } from './client-boot-readiness.ts'
 import { createEditableMenuTarget } from './editable-menu-target.ts'
 import type { EditableMenuAction, EditableMenuRequest } from './editable-menu-protocol.ts'
 import type { FileSaveResult } from '@deepseek-ai/dsh-client-ui-file-actions/types'
@@ -281,7 +282,7 @@ const shellBridge: DesktopShellBridge = {
   enterRecoveryMode: () => ipcRenderer.invoke(
     DESKTOP_IPC.recoveryEnter,
   ) as Promise<{ entered: true }>,
-  reportReadiness: (phase) => { ipcRenderer.send(DESKTOP_IPC.readiness, phase) },
+  reportReadiness: (phase) => { clientBoot.ready(phase) },
 }
 
 const releasesBridge: DesktopReleasesBridge = {
@@ -539,7 +540,12 @@ ipcRenderer.on(DESKTOP_IPC.editableMenuOpen, (_event, request: EditableMenuReque
   if (editableMenuTarget === undefined || !editableMenuTarget.bind(request.token)) return
   for (const listener of editableMenuListeners) listener(request)
 })
+const clientBoot = new ClientBootReadiness(
+  (phase) => { ipcRenderer.send(DESKTOP_IPC.readiness, phase) },
+  (packageName, requestedModule) => ipcRenderer.invoke(DESKTOP_IPC.isolateClientPlugin, packageName, requestedModule) as Promise<boolean>,
+)
 const commonDesktopBridge = {
+  beginClientBoot: () => clientBoot.begin(),
   editableMenu: Object.freeze({
     subscribe(listener: (request: EditableMenuRequest) => void): () => void {
       editableMenuListeners.add(listener)

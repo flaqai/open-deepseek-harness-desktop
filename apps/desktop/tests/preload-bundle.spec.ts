@@ -30,9 +30,10 @@ it('boots every bundled preload before DOM globals are available with only Elect
       const addEventListener = vi.fn()
       const exposeInMainWorld = vi.fn()
       const invoke = vi.fn(() => Promise.resolve({ error: '' }))
+      const send = vi.fn()
       const require = vi.fn((id: string) => {
         if (id !== 'electron') throw new Error(`Sandbox cannot require ${id}`)
-        return { contextBridge: { exposeInMainWorld }, ipcRenderer: { invoke, on: vi.fn(), removeListener: vi.fn() } }
+        return { contextBridge: { exposeInMainWorld }, ipcRenderer: { invoke, send, on: vi.fn(), removeListener: vi.fn() } }
       })
       runInNewContext(await readFile(join(outDir, `${name}.cjs`), 'utf8'), {
         require, window: { addEventListener }, location: { protocol: 'http:', hostname: '127.0.0.1' },
@@ -50,10 +51,11 @@ it('boots every bundled preload before DOM globals are available with only Elect
         await shortcuts.shortcuts.get([])
         expect(invoke).toHaveBeenCalledWith('dsh:desktop:shortcuts:get', [])
         const exposed = exposeInMainWorld.mock.calls.find(([name]) => name === 'deepSeekHarnessDesktop')?.[1] as {
-          shell: { openLogDirectory(): Promise<{ error: string }> }
+          beginClientBoot(): { isolate(name: string, request: string): Promise<boolean>; mounted(): void } | undefined
+          shell: { openLogDirectory(): Promise<{ error: string }>; reportReadiness(phase: 'client'): void }
         }
         expect(Object.keys(exposed)).toEqual([
-          'editableMenu', 'communityFeedback', 'externalBrowser', 'menu', 'shell', 'releases', 'desktopWeb', 'workspaceRuntimes', 'icons', 'downloadNetwork',
+          'beginClientBoot', 'editableMenu', 'communityFeedback', 'externalBrowser', 'menu', 'shell', 'releases', 'desktopWeb', 'workspaceRuntimes', 'icons', 'downloadNetwork',
           'bundledPlugins', 'externalTools', 'importedPlugins', 'diagnosticLab', 'pluginSnapshots', 'startupDiagnostics', 'processes',
           'chatBackground',
         ])
@@ -64,6 +66,15 @@ it('boots every bundled preload before DOM globals are available with only Elect
         expect(invoke).toHaveBeenCalledWith('dsh:desktop:log-directory:open')
 
         expect(exposed).not.toHaveProperty('nas')
+        const boot = exposed.beginClientBoot()
+        if (!boot) throw new Error('Missing boot handle')
+        expect(exposed.beginClientBoot()).toBeUndefined()
+        exposed.shell.reportReadiness('client')
+        expect(send).not.toHaveBeenCalled()
+        await boot.isolate('dsh-font', 'missing/client')
+        expect(invoke).toHaveBeenCalledWith('dsh:desktop:isolate-client-plugin', 'dsh-font', 'missing/client')
+        boot.mounted()
+        expect(send.mock.calls).toEqual([['dsh:desktop:readiness', 'client']])
       }
     }
   } finally {

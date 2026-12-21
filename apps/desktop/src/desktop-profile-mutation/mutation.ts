@@ -67,6 +67,8 @@ export interface DesktopProfileMutationContext {
 export interface DesktopProfileMutationWork<T> {
   readonly operation: string
   readonly expectedPackages?: readonly string[]
+  /** Last chance to abort before stopping the current Harness and promoting the candidate. */
+  readonly beforeActivation?: () => Promise<void>
   run(context: DesktopProfileMutationContext): Promise<T>
 }
 
@@ -249,7 +251,7 @@ export class DesktopProfileMutation {
     try {
       await this.#beginCandidate()
       const result = await work.run(this.#context())
-      await this.#activateCandidate(true, work.expectedPackages ?? [])
+      await this.#activateCandidate(true, work.expectedPackages ?? [], false, work.beforeActivation)
       return result
     } catch (error) {
       try {
@@ -498,7 +500,10 @@ export class DesktopProfileMutation {
     this.#clearCandidateEnvironment()
   }
 
-  async #activateCandidate(resume: boolean, expectedPackages: readonly string[] = [], hasInactiveArchiveIssues = false): Promise<void> {
+  async #activateCandidate(
+    resume: boolean, expectedPackages: readonly string[] = [], hasInactiveArchiveIssues = false,
+    beforeActivation?: () => Promise<void>,
+  ): Promise<void> {
     const id = this.#candidateId
     if (id === undefined) return
     await this.#options.commands.run(
@@ -514,6 +519,7 @@ export class DesktopProfileMutation {
       'plugin-candidate-ready',
       15_000,
     )
+    await beforeActivation?.()
     this.#clearCandidateEnvironment()
     try {
       await this.#transactions.activatePrepared(id, resume, expectedPackages)
