@@ -5,6 +5,15 @@ import { guideEn, guideJa, guideEs, guideFr, guideDe, guideRu, guidePt, guideZh,
 /** Locale keys these surfaces render. */
 export type AgentPresetSettingsKey =
   | PresetGuideKey
+  | 'presetId'
+  | 'presetImport'
+  | 'presetExport'
+  | 'presetConflict'
+  | 'presetTrust'
+  | 'presetInvalid'
+  | 'presetFailed'
+  | 'presetSaved'
+  | 'presetRestart'
   | 'builtInGroup'
   | 'customGroup'
   | 'seatHint'
@@ -43,6 +52,15 @@ export type AgentPresetSettingsKey =
 /** English copy. */
 export const en: Record<AgentPresetSettingsKey, string> = {
   ...guideEn,
+  presetId: 'Preset ID',
+  presetImport: 'Import preset',
+  presetExport: 'Export preset',
+  presetConflict: 'Choose an unused ID with lowercase letters, digits and hyphens. Start with a letter or digit.',
+  presetTrust: 'Files contain prompts and plugin settings. Check for secrets before sharing and import trusted files only.',
+  presetInvalid: 'Invalid preset or file larger than 1 MiB.',
+  presetFailed: 'Import failed. Check the composition. Only DSH plugins used by local presets are supported.',
+  presetSaved: 'Preset imported.',
+  presetRestart: 'Preset saved. Restart to apply.',
   builtInGroup: 'Built-in', customGroup: 'Custom',
   sectionIntro: 'Choose the agent’s tools and how it works. Use Standard mode for everyday tasks, or Creator mode to add capabilities to DSH.',
 
@@ -96,6 +114,15 @@ export const en: Record<AgentPresetSettingsKey, string> = {
 /** Simplified Chinese copy. */
 export const zh: Record<AgentPresetSettingsKey, string> = {
   ...guideZh,
+  presetId: '预设 ID',
+  presetImport: '导入预设',
+  presetExport: '导出预设',
+  presetConflict: '请使用未占用的 ID，仅限小写字母、数字和短横线，以字母或数字开头。',
+  presetTrust: '文件包含提示词和插件配置。分享前请检查敏感信息，仅导入可信文件。',
+  presetInvalid: '预设格式无效或文件超过 1 MiB。',
+  presetFailed: '导入失败。请检查组合内容，仅支持本地预设已使用的 DSH 插件。',
+  presetSaved: '已导入预设。',
+  presetRestart: '预设已保存，重启后生效。',
   builtInGroup: '内置', customGroup: '自定义',
   sectionIntro: '选择 Agent 的工具和工作方式。日常任务用「标准模式」，扩展 DSH 的能力用「创造模式」。',
 
@@ -151,6 +178,15 @@ export type { PresetDisplaySource, PresetDisplayText } from '@deepseek-ai/dsh-ag
 export const ja = {
   ...en,
   ...guideJa,
+  presetId: 'プリセット ID',
+  presetImport: 'プリセットをインポート',
+  presetExport: 'プリセットをエクスポート',
+  presetConflict: '未使用の ID を小文字の英数字とハイフンで指定し、英数字で始めてください。',
+  presetTrust: 'プロンプトとプラグイン設定が含まれます。共有前に機密情報を確認し、信頼できるファイルのみ読み込んでください。',
+  presetInvalid: '形式が無効か、1 MiB を超えています。',
+  presetFailed: '読み込めませんでした。ローカルのプリセットで使用中の DSH プラグインのみ対応しています。',
+  presetSaved: '読み込みました。',
+  presetRestart: '保存しました。再起動後に反映されます。',
   'builtInGroup': '組み込み',
   'customGroup': 'カスタム',
   'sectionIntro': 'エージェントのツールと動作を選択します。日々のタスクには標準モードを、DSH に機能を追加するにはクリエイターモードを使用してください。',
@@ -193,6 +229,15 @@ export const ja = {
 export const es = {
   ...en,
   ...guideEs,
+  presetId: 'ID del preajuste',
+  presetImport: 'Importar preajuste',
+  presetExport: 'Exportar preajuste',
+  presetConflict: 'Usa un ID nuevo con minúsculas, dígitos y guiones. Empieza por letra o número.',
+  presetTrust: 'El archivo incluye instrucciones y ajustes de complementos. Revisa los datos sensibles antes de compartir e importa solo archivos de confianza.',
+  presetInvalid: 'Formato no válido o archivo mayor de 1 MiB.',
+  presetFailed: 'Error al importar. Solo se admiten complementos DSH usados por preajustes locales.',
+  presetSaved: 'Preajuste importado.',
+  presetRestart: 'Preajuste guardado. Reinicia para aplicarlo.',
   builtInGroup: 'Incorporado', customGroup: 'personalizado',
   sectionIntro: 'Elija las herramientas del agente y cómo funciona. Utilice el modo Estándar para las tareas diarias o el modo Creador para agregar capacidades a DSH.',
 
@@ -247,6 +292,15 @@ export const es = {
 export const fr = {
   ...en,
   ...guideFr,
+  presetId: 'Identifiant du préréglage',
+  presetImport: 'Importer un préréglage',
+  presetExport: 'Exporter le préréglage',
+  presetConflict: 'Choisissez un identifiant libre composé de minuscules, chiffres et tirets, commençant par une lettre ou un chiffre.',
+  presetTrust: 'Le fichier contient les instructions et paramètres des extensions. Vérifiez les données sensibles avant le partage et importez uniquement des fichiers fiables.',
+  presetInvalid: 'Format incorrect ou fichier de plus de 1 Mio.',
+  presetFailed: 'Échec de l’importation. Seules les extensions DSH des préréglages locaux sont acceptées.',
+  presetSaved: 'Préréglage importé.',
+  presetRestart: 'Préréglage enregistré. Redémarrez pour l’appliquer.',
   builtInGroup: 'Intégré', customGroup: 'Personnalisé',
   sectionIntro: 'Choisissez les outils de l’agent et son fonctionnement. Utilisez le mode Standard pour les tâches quotidiennes ou le mode Créateur pour ajouter des fonctionnalités à DSH.',
 
@@ -301,6 +355,15 @@ export const fr = {
 export const de = {
   ...en,
   ...guideDe,
+  presetId: 'Voreinstellungs-ID',
+  presetImport: 'Voreinstellung importieren',
+  presetExport: 'Voreinstellung exportieren',
+  presetConflict: 'Freie ID mit Kleinbuchstaben, Ziffern und Bindestrichen wählen. Mit Buchstabe oder Ziffer beginnen.',
+  presetTrust: 'Die Datei enthält Prompts und Plugin-Einstellungen. Vor dem Teilen auf vertrauliche Daten prüfen und nur vertrauenswürdige Dateien importieren.',
+  presetInvalid: 'Ungültiges Format oder Datei größer als 1 MiB.',
+  presetFailed: 'Import fehlgeschlagen. Nur DSH-Plugins aus lokalen Voreinstellungen sind zulässig.',
+  presetSaved: 'Voreinstellung importiert.',
+  presetRestart: 'Gespeichert. Zum Anwenden neu starten.',
   builtInGroup: 'Eingebaut', customGroup: 'Benutzerdefiniert',
   sectionIntro: 'Wählen Sie die Tools des Agenten und deren Funktionsweise aus. Verwenden Sie den Standardmodus für alltägliche Aufgaben oder den Creator-Modus, um DSH Funktionen hinzuzufügen.',
 
@@ -355,6 +418,15 @@ export const de = {
 export const ru = {
   ...en,
   ...guideRu,
+  presetId: 'ID пресета',
+  presetImport: 'Импорт пресета',
+  presetExport: 'Экспорт пресета',
+  presetConflict: 'Используйте свободный ID из строчных латинских букв, цифр и дефисов. Начните с буквы или цифры.',
+  presetTrust: 'Файл содержит инструкции и настройки плагинов. Проверьте конфиденциальные данные перед отправкой и импортируйте только проверенные файлы.',
+  presetInvalid: 'Неверный формат или размер больше 1 МиБ.',
+  presetFailed: 'Ошибка импорта. Поддерживаются только плагины DSH, используемые в локальных пресетах.',
+  presetSaved: 'Пресет импортирован.',
+  presetRestart: 'Пресет сохранён. Перезапустите приложение.',
   builtInGroup: 'Встроенный', customGroup: 'Пользовательский',
   sectionIntro: 'Выбирайте инструменты агента и то, как они работают. Используйте стандартный режим для повседневных задач или режим Creator, чтобы расширить возможности DSH.',
 
@@ -409,6 +481,15 @@ export const ru = {
 export const pt = {
   ...en,
   ...guidePt,
+  presetId: 'ID da predefinição',
+  presetImport: 'Importar predefinição',
+  presetExport: 'Exportar predefinição',
+  presetConflict: 'Escolha um ID livre com minúsculas, números e hífens. Comece por letra ou número.',
+  presetTrust: 'O arquivo contém instruções e configurações de plugins. Verifique dados confidenciais antes de compartilhar e importe apenas arquivos confiáveis.',
+  presetInvalid: 'Formato inválido ou arquivo maior que 1 MiB.',
+  presetFailed: 'Falha ao importar. Apenas plugins DSH usados em predefinições locais são aceitos.',
+  presetSaved: 'Predefinição importada.',
+  presetRestart: 'Predefinição salva. Reinicie para aplicar.',
   builtInGroup: 'Integrado', customGroup: 'Personalizado',
   sectionIntro: 'Escolha as ferramentas do agente e como funciona. Use o modo Padrão para tarefas diárias ou o modo Criador para adicionar recursos ao DSH.',
 

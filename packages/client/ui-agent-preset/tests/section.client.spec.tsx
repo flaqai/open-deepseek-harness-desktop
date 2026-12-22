@@ -136,12 +136,13 @@ it('reads a declared composition read-only from every card, broken ones included
   expect(actions.view).toHaveBeenLastCalledWith('broken')
   expect(actions.makeDefault).not.toHaveBeenCalled()
 })
-it('shows the open composition under the preset display name, without copy, and closes it from the footer', () => {
+it('shows the open composition under the preset display name with export and a privacy reminder, and closes it from the footer', () => {
   const actions = view({ view: { id: 'standard', title: 'standard', content: '- id: tool-fs\n  name: fs\n' } })
   const dialog = screen.getByRole('dialog', { name: `${en.view} · ${en.presetStandardName}` })
   expect(dialog.querySelector('pre')?.textContent).toBe('- id: tool-fs\n  name: fs\n')
   expect(within(dialog).queryByRole('textbox')).toBeNull()
-  expect(dialog.querySelectorAll('p')).toHaveLength(0)
+  expect(within(dialog).getByText(en.presetTrust)).toBeTruthy()
+  expect(within(dialog).getByRole('button', { name: en.presetExport })).toBeTruthy()
   fireEvent.click(within(dialog).getAllByRole('button', { name: en.close }).at(-1)!)
   expect(actions.closeView).toHaveBeenCalledOnce()
   cleanup()

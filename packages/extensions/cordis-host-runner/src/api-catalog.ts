@@ -3788,6 +3788,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'The versions, the last step that ran with its result, and the reinstallation when one ran.',
       },
       {
+        signature: '@Remote importAgentPreset(id: string, name: string, description: string, content: string): Promise<ChangeResult>',
+        description: 'Import a new declaration without installing any packages or changing the default.',
+        parameters: [{ name: 'id', description: 'New, unique preset id.' }, { name: 'name', description: 'Display name.' }, { name: 'description', description: 'User-visible summary.' }, { name: 'content', description: 'The child plugin list in YAML.' }],
+        returns: 'Profile write and activation outcome.',
+      },
+      {
         signature: '@Remote setPluginEnabled(id: PluginEntryId, enabled: boolean): Promise<ChangeResult>',
         description: 'Persist a plugin entry\'s desired enablement and apply it on live profiles.',
         parameters: [{ name: 'id', description: 'Loader entry identity returned by listPlugins.' }, { name: 'enabled', description: 'Whether the plugin should run.' }],

@@ -10,6 +10,8 @@ import type { AgentPresetSectionState } from './section-store.ts'
 import { isBuiltInPreset, presetDisplayText } from './locales.ts'
 import { requiresCodingTools } from './settings-store.ts'
 import { PresetGuideDialog, presetGuide, trapPresetReaderTab, type PresetGuidePage } from './PresetGuideDialog.tsx'
+import { PresetImport, type ImportPreset } from './PresetImport.tsx'
+import { downloadPreset } from './preset-transfer.ts'
 import css from './AgentPresetSection.module.css'
 
 /** Settings actions and their shared controller state. */
@@ -19,6 +21,8 @@ export interface AgentPresetSectionInjected {
     /** Shared Coding Tools preference; off hides the built-in PTC and Minimal cards. */
     developerTools: ObservableSnapshot<boolean>
   }
+  /** Import into a managed profile only. */
+  importPreset?: ImportPreset
   /** Stage the `cordis` preset and start a Creator-mode task; absent without a conversation flow. */
   startCreatorDraft?: () => void
   load: () => Promise<void>
@@ -82,8 +86,10 @@ function PresetHelpButtons({ help, name, t, showGuide }: {
  */
 export function AgentPresetSection({
   useAgentPresetSection, load, view, closeView, makeDefault, startCreatorDraft,
-  close: closeSettings, useDeveloperTools, t,
+  importPreset, useRemoteAccess, close: closeSettings, useDeveloperTools, t,
 }: AgentPresetSectionProps) {
+  const canImport = useRemoteAccess('pluginManager/importAgentPreset')
+  const [exportFailed, setExportFailed] = useState(false)
   const state = useAgentPresetSection(value => value)
   const developerTools = useDeveloperTools(enabled => enabled)
   const [guide, setGuide] = useState<{
@@ -95,7 +101,7 @@ export function AgentPresetSection({
   useEffect(() => { void load() }, [load])
   useLayoutEffect(() => { closeViewOnUnmount.current = closeView }, [closeView])
   useEffect(() => () => { closeViewOnUnmount.current() }, [])
-  const closeViewer = useCallback((): void => { closeView(); viewTrigger.current?.focus() }, [closeView])
+  const closeViewer = useCallback((): void => { setExportFailed(false); closeView(); viewTrigger.current?.focus() }, [closeView])
   const closeGuide = useCallback((): void => { setGuide(null) }, [])
   const showGuide = useCallback((content: NonNullable<ReturnType<typeof presetGuide>>, page: PresetGuidePage): void => {
     setGuide({ content, page })
@@ -110,6 +116,12 @@ export function AgentPresetSection({
   const viewed = state.view
   const viewedRow = viewed === null ? undefined : state.rows.find(row => row.id === viewed.id)
   const viewedTitle = viewed === null ? '' : viewedRow === undefined ? viewed.title : presetDisplayText(viewedRow, t).name
+  const exportFile = useCallback((): void => {
+    if (!viewed || !viewedRow) return
+    try {
+      downloadPreset({ id: viewed.id, name: viewedTitle, description: presetDisplayText(viewedRow, t).description ?? '', content: viewed.content })
+    } catch { setExportFailed(true) }
+  }, [viewed, viewedRow, viewedTitle, t])
   // Creator mode authors presets in conversation; it needs the flow to land a
   // session in and the self-referential preset on the roster.
   const creator = startCreatorDraft !== undefined && state.rows.some(row => row.id === 'cordis') ? startCreatorDraft : undefined
@@ -133,6 +145,8 @@ export function AgentPresetSection({
       <h2 className={css.title}>{t('nav')}</h2>
       <p className={css.intro}>{t('sectionIntro')}</p>
     </div>
+    {canImport && importPreset && state.status === 'ready'
+      ? <PresetImport t={t} ids={state.rows.map(item => item.id)} save={importPreset} /> : null}
     {state.error === null ? null : <p className={css.error} role="alert">{state.error}</p>}
     {([true, false] as const).map((builtIn) => {
       const rows = state.rows.filter(row => isBuiltInPreset(row) === builtIn
@@ -192,7 +206,12 @@ export function AgentPresetSection({
     <Modal open={viewed !== null} onClose={closeViewer} closeLabel={t('close')}
       onKeyDownCapture={viewKeyDown}
       title={viewed === null ? '' : `${t('view')} · ${viewedTitle}`} className={css.dialog as string}
-      footer={<Button variant="outline" autoFocus onClick={closeViewer}>{t('close')}</Button>}>
+      footer={<>
+        {viewed && viewedRow && <Button variant="outline" onClick={exportFile}>{t('presetExport')}</Button>}
+        <Button variant="outline" autoFocus onClick={closeViewer}>{t('close')}</Button>
+      </>}>
+      {exportFailed && <p role="alert">{t('presetInvalid')}</p>}
+      <p>{t('presetTrust')}</p>
       {viewed === null ? null : <pre className={css.viewerCode}>{viewed.content}</pre>}
     </Modal>
   </section>

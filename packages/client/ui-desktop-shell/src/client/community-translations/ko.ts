@@ -57,6 +57,14 @@ const dictionaries: Record<string, Record<string, string>> = {
     'number.million': '{value}M'
   },
   'settings.agentPreset': {
+    'presetImport': '프리셋 가져오기',
+    'presetExport': '프리셋 내보내기',
+    'presetConflict': '영문 소문자, 숫자, 하이픈으로 사용 중이 아닌 ID를 입력하세요. 첫 글자는 영문 또는 숫자여야 합니다.',
+    'presetTrust': '파일에 프롬프트와 플러그인 설정이 포함됩니다. 공유 전 민감한 정보를 확인하고 신뢰하는 파일만 가져오세요.',
+    'presetInvalid': '형식이 잘못되었거나 파일이 1 MiB보다 큽니다.',
+    'presetFailed': '가져오지 못했습니다. 로컬 프리셋에서 사용 중인 DSH 플러그인만 지원됩니다.',
+    'presetSaved': '프리셋을 가져왔습니다.',
+    'presetRestart': '프리셋을 저장했습니다. 다시 시작하면 적용됩니다.',
     'error': '에이전트 프리셋을 로드할 수 없습니다.',
     'userTrust': '맞춤',
     'seatHint': '시작하려는 세션의 에이전트 프리셋',

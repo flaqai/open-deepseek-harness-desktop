@@ -394,6 +394,21 @@ describe('ui-agent-preset apply', () => {
     expect(resolveSlotLabel(section.options.label)).toBe('Agent 预设')
   })
 
+  it('routes approved imports to the active profile and refreshes the settings roster', async () => {
+    const { ctx, slots, remote } = await bench()
+    const importAgentPreset = vi.fn(async () => ({ ok: true, value: { application: 'applied' } }))
+    const pluginManager = { importAgentPreset }
+    ctx.provide('remote.pluginManager', pluginManager as never)
+    Object.assign(remote, { pluginManager })
+    ctx.provide('sessions', sessionsDouble(ctx, { byId: {} }) as never)
+    declareRoot(slots)
+    await ctx.plugin({ inject: [...inject], apply }).await()
+    const section = (slots.entries('settings.section')[0]!.inject as unknown as () => AgentPresetSectionInjected)()
+    expect(await section.importPreset?.({ id: 'copy', name: 'Copy', description: '', content: '- name: example' })).toBe('applied')
+    expect(importAgentPreset).toHaveBeenCalledExactlyOnceWith('copy', 'Copy', '', '- name: example')
+    expect(section.hooks.agentPresetSection.getSnapshot().status).toBe('ready')
+  })
+
   it('registers into a declaration that arrives after apply', async () => {
     const { ctx, slots } = await bench()
     ctx.provide('sessions', sessionsDouble(ctx, { byId: {} }) as never)

@@ -303,6 +303,17 @@ export function apply(ctx: ClientContext): void {
   const sectionInjected = (): AgentPresetSectionInjected => ({
     hooks: { agentPresetSection: section.store, developerTools: ctx.configForms.developerTools.enabled },
     load: () => section.load(),
+    ...(ctx.get('remote.pluginManager') === undefined ? {} : {
+      importPreset: async ({ id, name, description, content }) => {
+        const result = await ctx.remote.pluginManager.importAgentPreset(id, name, description, content)
+        if (!result.ok) return 'failed'
+        if (result.value.application === 'restart-required') return 'restart-required'
+        if (result.value.application !== 'applied') return 'failed'
+        await section.load()
+        await controller.load()
+        return 'applied'
+      },
+    }),
     view: (id: string) => section.view(id),
     closeView: () => { section.closeView() },
     ...creatorDraft === undefined ? {} : { startCreatorDraft: creatorDraft },

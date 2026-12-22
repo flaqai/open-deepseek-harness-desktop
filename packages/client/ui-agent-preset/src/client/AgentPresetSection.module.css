@@ -433,3 +433,7 @@
   flex-direction: column;
   gap: 4px;
 }
+
+.importButton {
+  align-self: flex-start;
+}

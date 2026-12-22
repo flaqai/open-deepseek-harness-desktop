@@ -26,6 +26,7 @@ import { en as pluginManager } from '../../ui-plugin-manager/src/client/locales.
 import { en as account } from '../../ui-settings-account/src/client/locales.ts'
 import { en as models } from '../../ui-settings-models/src/client/locales.ts'
 import { en as webSearch } from '../../ui-settings-web-search/src/client/locales.ts'
+import { en as agentPreset } from '../../ui-agent-preset/src/client/locales.ts'
 import { en as workspace } from '../../ui-workspace/src/client/locales.ts'
 import { en as sidebar } from '../../ui-sidebar/src/client/locales.ts'
 import { en as agentTeam } from '../../ui-agent-team/src/client/locales.ts'
@@ -66,6 +67,7 @@ const currentSurfaceKeys: TranslationCatalog = {
 const supplementalSources: TranslationCatalog = {
   ...currentSurfaceKeys,
   approval, chat, pluginManager, workspace,
+  'settings.agentPreset': agentPreset,
   'settings.account': account,
   'settings.models': models,
   'settings.webSearch': webSearch,

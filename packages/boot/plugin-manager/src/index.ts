@@ -1,5 +1,6 @@
 import type {} from '@deepseek-ai/dsh-client-connection'
 /** Current-profile plugin and bundle management over shared dsh plugin operations. */
+import { importPreset } from './preset-import.ts'
 import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { readFile, rm } from 'node:fs/promises'
@@ -1004,6 +1005,22 @@ export class PluginManager extends TypertRemoteService {
     }
     /* v8 ignore next -- the plan is never empty: every attempt returns or continues to the next */
     throw new Error('no registry was asked')
+  }
+
+  /** Import a new declaration without installing any packages or changing the default.
+   * @param id New, unique preset id.
+   * @param name Display name.
+   * @param description User-visible summary.
+   * @param content The child plugin list in YAML.
+   * @returns Profile write and activation outcome.
+   */
+  @Remote
+  importAgentPreset(id: string, name: string, description: string, content: string): Promise<ChangeResult> {
+    return this.change(result => this.configure(async () => {
+      await importPreset(this.profile, id, name, description, content, async () => {
+        Object.assign(result, await this.reload([`preset-${id}`]))
+      })
+    }), { stage: 'enable', target: 'agent-preset', enabled: true }, 'plugin')
   }
 
   /** Persist a plugin entry's desired enablement and apply it on live profiles.

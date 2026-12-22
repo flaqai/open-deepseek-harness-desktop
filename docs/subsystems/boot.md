@@ -486,6 +486,15 @@ Manage profile files and apply their declared reload lifecycle.
  */
 @Remote async updateBundle(name: string, version: string, options?: UpdateBundleOptions): Promise<PluginUpdateResult>
 
+/** Import a new declaration without installing any packages or changing the default.
+ * @param id New, unique preset id.
+ * @param name Display name.
+ * @param description User-visible summary.
+ * @param content The child plugin list in YAML.
+ * @returns Profile write and activation outcome.
+ */
+@Remote importAgentPreset(id: string, name: string, description: string, content: string): Promise<ChangeResult>
+
 /** Persist a plugin entry's desired enablement and apply it on live profiles.
  * @param id Loader entry identity returned by listPlugins.
  * @param enabled Whether the plugin should run.

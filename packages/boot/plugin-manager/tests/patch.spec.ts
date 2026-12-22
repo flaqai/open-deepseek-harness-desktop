@@ -3,7 +3,8 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { expect, it, onTestFinished } from 'vitest'
-import { applyEntryPatches } from '@deepseek-ai/cordis-plugin-include'
+import { importPreset } from '../src/preset-import.ts'
+import { applyEntryPatches, parseEntryYaml, stringifyEntryYaml } from '@deepseek-ai/cordis-plugin-include'
 import { initProfile, loadOptionalPatches, type ProfileContext } from '@deepseek-ai/dsh-app-boot'
 import { writePluginEnabled } from '../src/patch.ts'
 
@@ -159,4 +160,34 @@ it('keeps a switch whose value is an alias', async () => {
   const profile = await fixture('- id: other\n  config: { flag: &flag true }\n- id: tool\n  disabled: *flag\n', [TOOL])
   expect(await writePluginEnabled(profile, 'tool', 'package', true)).toBe(true)
   expect(loadOptionalPatches('test', profile.patchPath)).toEqual([{ id: 'other', config: { flag: true } }, { id: 'tool', disabled: false }])
+})
+
+it.each(['minimal', 'standard', 'chat', 'ptc', 'cordis'])('round trips the %s preset through a profile insert without replacing it', async (id) => {
+  const source = await readFile(new URL(`../../../bundle/web-app/presets/${id}.patch.yml`, import.meta.url), 'utf8')
+  const [{ insert }] = parseEntryYaml(source) as [{ insert: [{ config: { plugins: object[] } }] }]
+  const profile = await fixture('# keep me\n[]\n', insert)
+  const content = stringifyEntryYaml(insert[0].config.plugins)
+  await importPreset(profile, 'copy', 'Copy', 'Test', content, async () => {})
+  const saved = await readFile(profile.patchPath, 'utf8')
+  expect(saved).toContain('# keep me')
+  expect(parseEntryYaml(saved)).toMatchObject([{ insert: [{ id: 'preset-copy', config: {
+    id: 'copy', name: 'Copy', description: 'Test', plugins: insert[0].config.plugins,
+  } }] }])
+  await expect(importPreset(profile, id, 'Copy', '', content, async () => {})).rejects.toThrow('in use')
+})
+
+it('rejects unsafe or unavailable plugins and restores the previous profile on activation failure', async () => {
+  const name = '@deepseek-ai/dsh-persona'
+  const original = '# previous\n[]\n'
+  const profile = await fixture(original, [{ id: 'preset-original', name: '@deepseek-ai/dsh-agent-preset',
+    config: { id: 'original', plugins: [{ name }] } }])
+  for (const content of ['- name: ./other', '- name: @bad', '- name: third-party',
+    `- name: '${name}'\n  config: !!js unrestricted`, `- name: '${name}'\n  config: { __jsExpr: unrestricted }`,
+    `- name: '${name}'\n  config: &a [*a]`]) {
+    await expect(importPreset(profile, 'new', 'Copy', '', content, async () => {})).rejects.toThrow()
+  }
+  await expect(importPreset(profile, 'new', 'Copy', '', JSON.stringify([{ name }]), async () => {
+    throw new Error('Activation failed')
+  })).rejects.toThrow('Activation failed')
+  expect(await readFile(profile.patchPath, 'utf8')).toBe(original)
 })
