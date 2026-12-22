@@ -8,6 +8,7 @@ export type CloseBehavior = 'tray' | 'quit'
 
 /** User-controlled desktop shell behavior. */
 export interface DesktopPreferences {
+  summonShortcut?: string
   closeBehavior: CloseBehavior
   notificationsEnabled: boolean
   launchAtLoginEnabled: boolean
@@ -27,10 +28,15 @@ export const DEFAULT_DESKTOP_PREFERENCES: DesktopPreferences = Object.freeze({
 /** Fields accepted by the renderer preference update bridge. */
 export type DesktopPreferencesPatch = Partial<DesktopPreferences>
 
+function isSummonShortcut(value: unknown): value is string {
+  return typeof value === 'string' && (value === '' || /^CommandOrControl\+(Shift|Alt)\+(Space|J)$/u.test(value))
+}
+
 /** Normalize data read from the durable JSON file. */
 export function normalizeDesktopPreferences(raw: unknown): DesktopPreferences {
   const source = typeof raw === 'object' && raw !== null ? raw as Record<string, unknown> : {}
   return {
+    ...(isSummonShortcut(source.summonShortcut) ? { summonShortcut: source.summonShortcut } : {}),
     closeBehavior: source.closeBehavior === 'quit' || source.closeBehavior === 'tray'
       ? source.closeBehavior
       : DEFAULT_DESKTOP_PREFERENCES.closeBehavior,
@@ -55,11 +61,17 @@ export function parseDesktopPreferencesPatch(raw: unknown): DesktopPreferencesPa
     throw new TypeError('desktop: preference patch must be an object')
   }
   const source = raw as Record<string, unknown>
-  const allowed = new Set(['closeBehavior', 'notificationsEnabled', 'launchAtLoginEnabled', 'openBrowserOnStartup', 'backgroundUpdateDownloadEnabled'])
+  const allowed = new Set(['summonShortcut', 'closeBehavior', 'notificationsEnabled', 'launchAtLoginEnabled', 'openBrowserOnStartup', 'backgroundUpdateDownloadEnabled'])
   for (const key of Object.keys(source)) {
     if (!allowed.has(key)) throw new TypeError(`desktop: unknown preference ${key}`)
   }
   const patch: DesktopPreferencesPatch = {}
+  if ('summonShortcut' in source) {
+    if (!isSummonShortcut(source.summonShortcut) || Object.keys(source).length !== 1) {
+      throw new TypeError('desktop: invalid summon shortcut patch')
+    }
+    patch.summonShortcut = source.summonShortcut
+  }
   if ('closeBehavior' in source) {
     if (source.closeBehavior !== 'tray' && source.closeBehavior !== 'quit') {
       throw new TypeError('desktop: closeBehavior must be tray or quit')

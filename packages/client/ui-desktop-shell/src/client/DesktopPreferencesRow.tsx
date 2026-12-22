@@ -49,6 +49,13 @@ export function DesktopPreferencesRow({ controller, icons, processes, openLog, d
   const subscribe = useCallback((listener: () => void) => controller.subscribe(listener), [controller])
   const getSnapshot = useCallback(() => controller.getSnapshot(), [controller])
   const state = useSyncExternalStore(subscribe, getSnapshot)
+  const [shortcutOpen, setShortcutOpen] = useState(false)
+  const closeShortcutMenu = useCallback(() => { setShortcutOpen(false) }, [])
+  const toggleShortcutMenu = useCallback(() => { setShortcutOpen(value => !value) }, [])
+  const selectShortcut = useCallback((id: string) => {
+    setShortcutOpen(false)
+    void controller.setPreference({ summonShortcut: id === 'off' ? '' : id })
+  }, [controller])
   const [menuOpen, setMenuOpen] = useState(false)
   const [confirmingCommandLine, setConfirmingCommandLine] = useState(false)
   const networkRow = useRef<HTMLDivElement>(null)
@@ -73,6 +80,11 @@ export function DesktopPreferencesRow({ controller, icons, processes, openLog, d
     }
   }, [controller, state.capabilities, state.menuDestination])
   if (preferences === null || state.capabilities === null) return null
+  const mac = state.capabilities.platform === 'darwin'
+  const shortcutLabel = (value: string) => value === '' ? t('summon.off')
+    : value.replace('CommandOrControl+', mac ? '⌘' : 'Ctrl+').replace('Alt+', mac ? '⌥' : 'Alt+').replace('Shift+', mac ? '⇧' : 'Shift+')
+  const shortcutItems = ['', 'CommandOrControl+Shift+Space', 'CommandOrControl+Alt+Space', 'CommandOrControl+Shift+J', 'CommandOrControl+Alt+J']
+    .map(value => ({ id: value || 'off', label: shortcutLabel(value) }))
   const commandLine = state.commandLine
   const dataHome = state.dataHome
   const commandLineActionUnavailable = commandLine?.phase === 'unsupported'
@@ -141,6 +153,41 @@ export function DesktopPreferencesRow({ controller, icons, processes, openLog, d
           )}
         />
       </div>
+      {preferences.summonShortcut !== undefined && (
+        <div className={css.row}>
+          <div className={css.text}>
+            <div className={css.title}>{t('summon.title')}</div>
+            <div className={css.description}>{t('summon.description')}</div>
+            {preferences.unavailableShortcut && (
+              <div className={css.error} role="alert">
+                {t('summon.conflict', { shortcut: shortcutLabel(preferences.unavailableShortcut) })}
+              </div>
+            )}
+          </div>
+          <Menu
+            open={shortcutOpen}
+            onClose={closeShortcutMenu}
+            items={shortcutItems}
+            selectedId={preferences.summonShortcut || 'off'}
+            onSelect={selectShortcut}
+            align="end"
+            portal
+            anchor={(
+              <button
+                type="button"
+                className={css.selector}
+                aria-label={t('summon.title')}
+                aria-expanded={shortcutOpen}
+                disabled={state.busy}
+                onClick={toggleShortcutMenu}
+              >
+                {shortcutLabel(preferences.summonShortcut)}
+                <IconChevronDownOutline14 />
+              </button>
+            )}
+          />
+        </div>
+      )}
       {dataHome !== null && (
         <div className={css.row}>
           <div className={css.text}>

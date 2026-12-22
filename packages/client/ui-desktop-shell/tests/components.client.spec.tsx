@@ -63,6 +63,7 @@ function setup(releaseStatus: DesktopReleaseStatus = {
   phase: 'ready',
 }, platform: 'darwin' | 'win32' | 'linux' = 'darwin', packaged = true) {
   const updatePreferences = vi.fn((patch: Record<string, unknown>) => Promise.resolve({
+    summonShortcut: typeof patch.summonShortcut === 'string' ? patch.summonShortcut : '',
     closeBehavior: patch.closeBehavior === 'quit' ? 'quit' as const : 'tray' as const,
     notificationsEnabled: patch.notificationsEnabled !== false,
     launchAtLoginEnabled: patch.launchAtLoginEnabled === true,
@@ -97,7 +98,7 @@ function setup(releaseStatus: DesktopReleaseStatus = {
       }),
       openDataHomeChooser,
       getPreferences: () => Promise.resolve({
-        closeBehavior: 'tray', notificationsEnabled: true, launchAtLoginEnabled: false, openBrowserOnStartup: false,
+        summonShortcut: '', closeBehavior: 'tray', notificationsEnabled: true, launchAtLoginEnabled: false, openBrowserOnStartup: false,
       }),
       updatePreferences,
       onPreferences: () => () => {},
@@ -304,6 +305,21 @@ describe('desktop shell components', () => {
     } as DesktopSidebarUpdateButtonProps)} />)
     await waitFor(() => { expect(b.controller.getSnapshot().release.phase).toBe('current') })
     expect(screen.queryByRole('button')).toBeNull()
+    b.controller.dispose()
+  })
+
+  it('selects and disables a device-wide summon shortcut', async () => {
+    const b = setup()
+    render(<DesktopPreferencesRow {...({ controller: b.controller, t } as DesktopPreferencesRowProps)} />)
+    const selector = await screen.findByRole('button', { name: 'Global shortcut' })
+    fireEvent.click(selector)
+    fireEvent.click(await screen.findByText('⌘⇧Space'))
+    await waitFor(() => { expect(selector.textContent).toContain('⌘⇧Space') })
+    expect(b.updatePreferences).toHaveBeenCalledWith({ summonShortcut: 'CommandOrControl+Shift+Space' })
+    fireEvent.click(selector)
+    fireEvent.click(await screen.findByText('Off'))
+    await waitFor(() => { expect(selector.textContent).toContain('Off') })
+    expect(b.updatePreferences).toHaveBeenCalledWith({ summonShortcut: '' })
     b.controller.dispose()
   })
 

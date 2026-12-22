@@ -260,6 +260,10 @@ export const zh = {
   'release.badge': '新版本 {version}',
   'release.sidebar': '有更新',
   ...BACKGROUND_UPDATE_TRANSLATIONS['zh'],
+  'summon.title': '全局唤起快捷键',
+  'summon.description': '在其他应用中按下快捷键，即可显示并聚焦 Harness 窗口。',
+  'summon.off': '关闭',
+  'summon.conflict': '无法注册 {shortcut}，请检查快捷键占用或系统权限。',
 } satisfies Record<string, string>
 
 /** Desktop-shell dictionary key union. */
@@ -508,6 +512,10 @@ export const en = {
   'release.badge': 'Version {version}',
   'release.sidebar': 'Update',
   ...BACKGROUND_UPDATE_TRANSLATIONS['en'],
+  'summon.title': 'Global shortcut',
+  'summon.description': 'Show and focus Harness from another app.',
+  'summon.off': 'Off',
+  'summon.conflict': 'Cannot register {shortcut}. Check for conflicts or system permissions.',
 } satisfies Record<DesktopShellKey, string>
 
 /** Russian dictionary checked against the English key source. */
@@ -726,6 +734,10 @@ export const ru = {
   'release.badge': 'Версия {version}',
   'release.sidebar': 'Есть обновление',
   ...BACKGROUND_UPDATE_TRANSLATIONS['ru'],
+  'summon.title': 'Глобальное сочетание клавиш',
+  'summon.description': 'Показать окно Harness поверх других приложений и передать ему фокус.',
+  'summon.off': 'Выкл.',
+  'summon.conflict': 'Не удалось назначить {shortcut}. Проверьте конфликты и разрешения системы.',
 } satisfies Record<DesktopShellKey, string>
 
 /** ja copy combines historical desktop translations with current community additions. */
@@ -735,6 +747,10 @@ export const ja: Record<DesktopShellKey, string> = {
   ...DOWNLOAD_NETWORK_TRANSLATIONS['ja'],
   ...DESKTOP_ADDITIONAL_TRANSLATIONS['ja'],
   ...BACKGROUND_UPDATE_TRANSLATIONS['ja'],
+  'summon.title': 'グローバルショートカット',
+  'summon.description': '他のアプリから Harness を最前面に表示します。',
+  'summon.off': 'オフ',
+  'summon.conflict': '{shortcut} を登録できません。キーの競合やシステム権限を確認してください。',
 }
 
 /** es copy combines historical desktop translations with current community additions. */
@@ -744,6 +760,10 @@ export const es: Record<DesktopShellKey, string> = {
   ...DOWNLOAD_NETWORK_TRANSLATIONS['es'],
   ...DESKTOP_ADDITIONAL_TRANSLATIONS['es'],
   ...BACKGROUND_UPDATE_TRANSLATIONS['es'],
+  'summon.title': 'Atajo global',
+  'summon.description': 'Muestra y enfoca Harness desde otra aplicación.',
+  'summon.off': 'Desactivado',
+  'summon.conflict': 'No se pudo registrar {shortcut}. Comprueba los conflictos y permisos del sistema.',
 }
 
 /** fr copy combines historical desktop translations with current community additions. */
@@ -753,6 +773,10 @@ export const fr: Record<DesktopShellKey, string> = {
   ...DOWNLOAD_NETWORK_TRANSLATIONS['fr'],
   ...DESKTOP_ADDITIONAL_TRANSLATIONS['fr'],
   ...BACKGROUND_UPDATE_TRANSLATIONS['fr'],
+  'summon.title': 'Raccourci global',
+  'summon.description': 'Afficher Harness au premier plan depuis une autre application.',
+  'summon.off': 'Désactivé',
+  'summon.conflict': 'Impossible d’enregistrer {shortcut}. Vérifiez les conflits et les autorisations système.',
 }
 
 /** de copy combines historical desktop translations with current community additions. */
@@ -761,6 +785,10 @@ export const de: Record<DesktopShellKey, string> = {
   ...COMMUNITY_TRANSLATIONS['de']['desktop-shell'],
   ...DOWNLOAD_NETWORK_TRANSLATIONS['de'],
   ...DESKTOP_ADDITIONAL_TRANSLATIONS['de'],
+  'summon.title': 'Globales Tastenkürzel',
+  'summon.description': 'Harness aus einer anderen App in den Vordergrund holen.',
+  'summon.off': 'Aus',
+  'summon.conflict': '{shortcut} konnte nicht registriert werden. Prüfen Sie Konflikte und Systemberechtigungen.',
 }
 
 /** pt copy combines historical desktop translations with current community additions. */
@@ -770,6 +798,10 @@ export const pt: Record<DesktopShellKey, string> = {
   ...DOWNLOAD_NETWORK_TRANSLATIONS['pt-BR'],
   ...DESKTOP_ADDITIONAL_TRANSLATIONS['pt-BR'],
   ...BACKGROUND_UPDATE_TRANSLATIONS['pt-BR'],
+  'summon.title': 'Atalho global',
+  'summon.description': 'Mostre o Harness em primeiro plano a partir de outro aplicativo.',
+  'summon.off': 'Desativado',
+  'summon.conflict': 'Não foi possível registrar {shortcut}. Verifique conflitos e permissões do sistema.',
 }
 
 /** ko copy combines historical desktop translations with current community additions. */
@@ -779,4 +811,8 @@ export const ko: Record<DesktopShellKey, string> = {
   ...DOWNLOAD_NETWORK_TRANSLATIONS['ko'],
   ...DESKTOP_ADDITIONAL_TRANSLATIONS['ko'],
   ...BACKGROUND_UPDATE_TRANSLATIONS['ko'],
+  'summon.title': '전역 단축키',
+  'summon.description': '다른 앱에서 Harness 창을 표시하고 포커스를 옮깁니다.',
+  'summon.off': '끔',
+  'summon.conflict': '{shortcut} 등록에 실패했습니다. 단축키 충돌이나 시스템 권한을 확인하세요.',
 }

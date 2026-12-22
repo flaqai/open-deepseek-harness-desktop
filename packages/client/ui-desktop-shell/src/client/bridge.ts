@@ -60,6 +60,10 @@ export interface DesktopPreferences {
   openBrowserOnStartup: boolean
   /** Absent on older preload versions; disabled until explicitly enabled. */
   backgroundUpdateDownloadEnabled?: boolean
+  /** Absent on older desktops, empty when disabled. */
+  summonShortcut?: string
+  /** Failed registration in the current process only. */
+  unavailableShortcut?: string
 }
 
 /** URL-free state of the system-browser handoff. */

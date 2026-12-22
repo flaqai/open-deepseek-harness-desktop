@@ -21,7 +21,7 @@ import { basename, delimiter, dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { copyRecoveryDiagnostic } from './recovery-diagnostic-copy.ts'
 import {
-  app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, nativeTheme, net,
+  app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, net,
   Notification, powerMonitor, safeStorage, session, shell, Tray,
   type Session,
   type IpcMainInvokeEvent, type MenuItemConstructorOptions, type MessageBoxOptions, type WebContents, type WebPreferences,
@@ -132,6 +132,7 @@ import { matchesUpdate, prepareWindowsUpdate, supportsWindowsUpdate, WindowsUpda
 import { inspectLocalHarnessQuit } from './quit-inspection-client.ts'
 import { ApplicationMenuController } from './application-menu-controller.ts'
 import { DesktopCliMenu } from './desktop-cli-menu.ts'
+import { SummonShortcut } from './summon-shortcut.ts'
 import { installDesktopShortcuts } from './keyboard.ts'
 import { CLIENT_COMMANDS, menuCopy, type DesktopCommand } from './application-menu.ts'
 import { inspectProfileMutationLock, menuMutationActive } from './menu-mutation-guard.ts'
@@ -795,8 +796,16 @@ function applyLaunchAtLogin(enabled: boolean): void {
   app.setLoginItemSettings({ openAtLogin: enabled })
 }
 
+const summonShortcut = new SummonShortcut(globalShortcut, () => {
+  if (!quitReleased && lifecycle && !lifecycle.isQuitting) lifecycle.showWindow()
+})
+
+function preferenceSnapshot() {
+  return { ...preferences, summonShortcut: preferences.summonShortcut ?? '', unavailableShortcut: summonShortcut.unavailable }
+}
+
 function publishPreferences(): void {
-  mainSurface?.send(DESKTOP_IPC.preferencesChanged, preferences)
+  mainSurface?.send(DESKTOP_IPC.preferencesChanged, preferenceSnapshot())
   refreshTrayMenu()
 }
 
@@ -815,11 +824,13 @@ function updatePreferences(raw: unknown): DesktopPreferences {
     applyLaunchAtLogin(patch.launchAtLoginEnabled)
   }
   const next = { ...preferences, ...patch }
-  preferencesStore?.write(next)
+  const save = (): void => { preferencesStore?.write(next) }
+  if (patch.summonShortcut === undefined) save()
+  else if (!summonShortcut.change(patch.summonShortcut, save)) return preferenceSnapshot()
   preferences = next
   releaseDownloader?.setBackgroundEnabled(preferences.backgroundUpdateDownloadEnabled)
   publishPreferences()
-  return preferences
+  return preferenceSnapshot()
 }
 
 async function openHarnessLog(): Promise<OpenLogResult> {
@@ -2236,7 +2247,7 @@ async function startApplication(): Promise<void> {
   })
   ipcMain.handle(DESKTOP_IPC.preferencesGet, (event) => {
     assertMainRenderer(event.sender)
-    return preferences
+    return preferenceSnapshot()
   })
   const requireIcons = (sender: WebContents): DesktopIconManager => {
     assertMainRenderer(sender)
@@ -3455,6 +3466,7 @@ async function startApplication(): Promise<void> {
       }, 'shutdown')
     },
   })
+  if (preferences.summonShortcut) summonShortcut.change(preferences.summonShortcut, () => {})
   desktopReturnControl = DESKTOP_WEB_SUPPORTED ? new DesktopReturnControl({
     showWindow: () => { lifecycle?.showWindow() },
   }) : undefined
@@ -4978,6 +4990,7 @@ if (!app.requestSingleInstanceLock()) {
   })
   app.on('will-quit', () => {
     void closeSpellcheckDictionaries?.().catch((error: unknown) => { console.error('desktop: spellchecker shutdown failed', error) })
+    summonShortcut.dispose()
     desktopShortcuts?.dispose()
     stopReleaseChecks?.()
     desktopLogSession.close('application-quit')
