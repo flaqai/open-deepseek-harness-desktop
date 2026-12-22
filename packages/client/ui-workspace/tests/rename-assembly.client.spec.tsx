@@ -107,7 +107,7 @@ describe('session rename through the assembled browser', () => {
     await runtime.sessions.retainFor(runtime.ctx, SID, { source: 'mainView' }).ready
     await seedWorkspace(runtime)
     await declareFrame(runtime)
-    await runtime.mount({ inject: [...inject], apply })
+    await runtime.mount({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10 }))
     const view = runtime.renderRoot()
     const title = await view.findByText('只读会话')
     fireEvent.doubleClick(title)
@@ -138,7 +138,7 @@ describe('session rename through the assembled browser', () => {
     await runtime.sessions.retainFor(runtime.ctx, SID, { source: 'mainView' }).ready
     await seedWorkspace(runtime)
     await declareFrame(runtime)
-    await runtime.mount({ inject: [...inject], apply })
+    await runtime.mount({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10 }))
     const view = runtime.renderRoot()
     fireEvent.mouseDown(await view.findByText('待重命名'), { detail: 1 })
     fireEvent.doubleClick(await view.findByText('待重命名'))

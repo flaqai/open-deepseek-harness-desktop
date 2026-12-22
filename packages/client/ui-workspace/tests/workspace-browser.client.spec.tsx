@@ -146,6 +146,7 @@ function mount(overrides: Partial<WorkspaceBrowserProps> = {}) {
     actions: store.actions,
     startSession: vi.fn(),
     open: vi.fn(),
+    stopTask: vi.fn(async () => {}),
     searchSessions: vi.fn(async () => ({ items: [], hasMore: false })),
     searchResultLimit: 20,
     useSectionScroller: () => SECTION_SCROLLER,
@@ -176,6 +177,74 @@ function rerender(b: ReturnType<typeof mount>, overrides: Partial<WorkspaceBrows
 }
 
 describe('WorkspaceBrowser', () => {
+  it('prioritizes pending work across workspaces, filters and opens the exact Session', () => {
+    const b = mount({
+      useSessions: hook(sessionState([summary('first', 10, { running: true }), summary('second', 1)])),
+      useWorkspaces: hook(workspaceState([workspace('alpha', ['first']), workspace('beta', ['second'])])),
+      useSessionStatus: hook<SessionStatusSnapshot>(new Map([[sid('second'), {
+        running: true, completionUnread: true, completionFailed: false,
+        pendingInteraction: { key: 'question:1', kind: 'question', sessionId: sid('second') } as SessionPendingInteraction,
+      }]])),
+    })
+    fireEvent.click(screen.getByRole('button', { name: '任务中心' }))
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getAllByText('去回答')).toHaveLength(1)
+    fireEvent.change(dialog.getByRole('searchbox'), { target: { value: 'BETA' } })
+    expect(dialog.queryByText('first')).toBeNull()
+    fireEvent.click(dialog.getByText('待处理 1'))
+    fireEvent.click(dialog.getByText('去回答'))
+    expect(b.props.open).toHaveBeenCalledWith('second')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(b.props.stopTask).not.toHaveBeenCalled()
+  })
+
+  it('excludes archives, gates cancellation and reflects approval and plan requests', () => {
+    const entries = ['approval', 'plan-review', 'archived', 'active', 'ended']
+    const pending = (kind: 'approval' | 'plan-review'): SessionStatus => ({
+      running: true, completionUnread: false, completionFailed: false,
+      pendingInteraction: { key: kind, kind, sessionId: sid(kind) } as SessionPendingInteraction,
+    })
+    mount({
+      useSessions: hook(sessionState(entries.map(id => summary(id, 1, { running: true })))),
+      useWorkspaces: hook(workspaceState([], [sid('archived')])),
+      useSessionAccess: () => false,
+      useSessionStatus: hook<SessionStatusSnapshot>(new Map([
+        [sid('approval'), pending('approval')], [sid('plan-review'), pending('plan-review')],
+        [sid('ended'), { running: false, completionUnread: false, completionFailed: false, pendingInteraction: undefined, lastOutcome: 'ended' }],
+      ])),
+    })
+    fireEvent.click(screen.getByRole('button', { name: '任务中心' }))
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getByText('去审批')).toBeTruthy()
+    expect(dialog.getByText('审阅计划')).toBeTruthy()
+    expect(dialog.getByText('运行中 1')).toBeTruthy()
+    expect(dialog.getByText('已结束 1')).toBeTruthy()
+    expect(dialog.queryByText('archived')).toBeNull()
+    expect(dialog.queryByText('停止')).toBeNull()
+  })
+
+  it('requires confirmation to stop a task and follows live status without querying the Host', async () => {
+    const b = mount({
+      wide: false,
+      useSessions: hook(sessionState([summary('run', 1, { running: true })])),
+      stopTask: vi.fn(async () => { throw new Error('offline') }),
+    })
+    fireEvent.click(screen.getByRole('button', { name: '任务中心' }))
+    const dialog = within(screen.getByRole('dialog'))
+    fireEvent.click(dialog.getByText('停止'))
+    expect(b.props.stopTask).not.toHaveBeenCalled()
+    fireEvent.click(dialog.getByText('确认停止'))
+    expect(b.props.stopTask).toHaveBeenCalledWith('run')
+    expect(await dialog.findByRole('alert')).toBeTruthy()
+    rerender(b, { useSessionStatus: hook<SessionStatusSnapshot>(new Map([[sid('run'), {
+      running: false, completionFailed: true, completionUnread: true, pendingInteraction: undefined,
+    }]])) })
+    expect(dialog.getByText('执行失败 1')).toBeTruthy()
+    expect(dialog.queryByText('停止')).toBeNull()
+    expect(b.props.searchSessions).not.toHaveBeenCalled()
+  })
+
+
   it.each(['workspace', 'flat', 'ungrouped'] as const)('passes the standard menu factory through the %s list', (mode) => {
     const preferences = createWorkspaceViewStore().create()
     preferences.actions.setGroupBy(mode === 'flat' ? 'flat' : 'workspace')

@@ -410,6 +410,10 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     // the current Session Workspace before the recent-Workspace fallback.
     startSession: (workspaceId, options) => { uiWorkspace.startSession(workspaceId, options) },
     open: openSession,
+    stopTask: async (id) => {
+      const result = await sessions.using(id, { source: 'workspaceOperation' }, reference => reference.binding.session.cancel())
+      if (!result.ok) throw new Error(result.error.message)
+    },
     searchSessions,
     searchResultLimit: sessions.searchResultLimit,
     requestSessionRename,

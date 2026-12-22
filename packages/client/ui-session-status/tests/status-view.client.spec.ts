@@ -56,6 +56,17 @@ function bench() {
   return { ctx, reading, record, focus, visibility, status, view, openState, service, snapshot }
 }
 
+it('retains the Host outcome after reading but never promotes a manual mark to a completed task', () => {
+  const b = bench()
+  expect(b.status(viewed)?.lastOutcome).toBe('failed')
+  b.reading.set({ ready: true, items: {
+    [viewed]: b.record(viewed, { failed: false, readTurn: 1 }),
+    [other]: b.record(other, { completedTurn: 0, manualUnread: true, failed: false }),
+  } })
+  expect(b.status(viewed)).toMatchObject({ lastOutcome: 'ended', completionUnread: false })
+  expect(b.status(other)?.lastOutcome).toBeUndefined()
+})
+
 it('hides the natural reminder of the viewed Session until the window loses focus or visibility', () => {
   const b = bench()
   expect(b.status(viewed)).toMatchObject({ completionUnread: false, completionFailed: false })

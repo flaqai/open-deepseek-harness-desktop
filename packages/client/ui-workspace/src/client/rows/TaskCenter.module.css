@@ -1,0 +1,111 @@
+.entry, .rail, .dialog button {
+  border: 0;
+  border-radius: var(--dsw-radius-md);
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.entry, .rail {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 var(--dsh-sidebar-row-padding);
+  font-size: 14px;
+}
+
+.entry span { margin-inline-end: auto; }
+
+.rail {
+  width: 36px;
+  justify-content: center;
+  padding: 0;
+}
+
+.entry strong, .rail strong, .entry small {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-link);
+}
+
+.entry strong, .rail strong {
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.rail strong {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+.dialog.dialog {
+  width: min(560px, 100%);
+  font-size: 14px;
+}
+
+.search {
+  min-width: 0;
+  padding: 9px 12px;
+  border-radius: var(--dsw-radius-md);
+  border: 1px solid var(--dsw-alias-border-l4);
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+}
+
+.filters, .buttons, .row, .jump {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.filters { margin-block: 12px; }
+
+.filters button, .buttons button {
+  padding: 6px 8px;
+  font-size: 13px;
+}
+
+.filters button[aria-pressed=true], .dialog button:hover, .rail:hover, .entry:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.filters button[aria-pressed=true], .jump [data-group=pending] {
+  color: var(--dsw-alias-link);
+}
+
+.row {
+  border-top: 1px solid var(--dsw-alias-border-l4);
+  padding-block: 4px;
+}
+
+.jump {
+  flex: 1 1 160px;
+  text-align: start;
+  padding: 8px;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+
+.jump span { flex: 1 1 90px; }
+
+.jump small {
+  display: block;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+}
+
+.buttons { margin-inline-start: auto; }
+
+.buttons button:last-child, .buttons span, .jump [data-group=failed] {
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.entry:focus-visible, .rail:focus-visible, .dialog :focus-visible {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+}

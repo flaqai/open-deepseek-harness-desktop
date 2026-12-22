@@ -25,6 +25,8 @@ export interface SessionStatus {
   readonly completionUnread: boolean
   /** Latest unread completion ended with an execution error this Host observed. */
   readonly completionFailed: boolean
+  /** Last turn/end observed in this Host lifetime, retained after reading. Includes cancellations. */
+  readonly lastOutcome?: 'ended' | 'failed'
 }
 
 /** Current UI status indexed by Session identity. */
@@ -192,6 +194,8 @@ export class UiSessionStatus extends Service implements HostObservable<SessionSt
         pendingInteraction: pending.get(id),
         completionUnread: unread,
         completionFailed: unread && record.failed,
+        ...(record !== undefined && record.completedTurn > 0
+          ? { lastOutcome: record.failed ? 'failed' as const : 'ended' as const } : {}),
       })
     }
     if (sameSessionStatus(this.statusSnapshot, next)) return
@@ -230,6 +234,7 @@ function sameSessionStatus(left: SessionStatusSnapshot, right: SessionStatusSnap
       || candidate.running !== status.running
       || candidate.pendingInteraction !== status.pendingInteraction
       || candidate.completionUnread !== status.completionUnread
+      || candidate.lastOutcome !== status.lastOutcome
       || candidate.completionFailed !== status.completionFailed) return false
   }
   return true

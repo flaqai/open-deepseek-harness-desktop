@@ -1824,7 +1824,8 @@ describe('mouse conversation history', () => {
       view.dispatchEvent(event)
       return event
     }
-    return { ...b, view, press }
+    const lastMainView = () => b.sessions.retain.mock.calls.filter(([, options]) => options.source === 'mainView').at(-1)
+    return { ...b, view, press, lastMainView }
   }
 
   it('consumes side buttons and traverses visited conversations without document navigation', () => {
@@ -1832,9 +1833,9 @@ describe('mouse conversation history', () => {
     b.uiWorkspace.openSession(sid('a'))
     b.uiWorkspace.openSession(sid('b'))
     expect(b.press(3).defaultPrevented).toBe(true)
-    expect(b.sessions.retain).toHaveBeenLastCalledWith(sid('a'), { source: 'mainView' })
+    expect(b.lastMainView()).toEqual([sid('a'), { source: 'mainView', facets: { conversation: true } }])
     expect(b.press(4).defaultPrevented).toBe(true)
-    expect(b.sessions.retain).toHaveBeenLastCalledWith(sid('b'), { source: 'mainView' })
+    expect(b.lastMainView()).toEqual([sid('b'), { source: 'mainView', facets: { conversation: true } }])
     expect(b.press(0).defaultPrevented).toBe(false)
   })
 
@@ -1847,7 +1848,7 @@ describe('mouse conversation history', () => {
       b.view.dispatchEvent(event)
       expect(event.defaultPrevented).toBe(true)
     }
-    expect(b.sessions.retain).toHaveBeenLastCalledWith(sid('b'), { source: 'mainView' })
+    expect(b.lastMainView()).toEqual([sid('b'), { source: 'mainView', facets: { conversation: true } }])
   })
 
   it.each(['win32', 'linux'])('delegates %s Desktop buttons exclusively to native commands', (platform) => {
@@ -1856,9 +1857,9 @@ describe('mouse conversation history', () => {
     b.uiWorkspace.openSession(sid('a'))
     b.uiWorkspace.openSession(sid('b'))
     expect(b.press(3).defaultPrevented).toBe(false)
-    expect(b.sessions.retain).toHaveBeenLastCalledWith(sid('b'), { source: 'mainView' })
+    expect(b.lastMainView()).toEqual([sid('b'), { source: 'mainView', facets: { conversation: true } }])
     b.view.dispatchEvent(new CustomEvent('dsh:conversation-navigation', { detail: 'back' }))
-    expect(b.sessions.retain).toHaveBeenLastCalledWith(sid('a'), { source: 'mainView' })
+    expect(b.lastMainView()).toEqual([sid('a'), { source: 'mainView', facets: { conversation: true } }])
   })
 
   it('drops forward history after opening another conversation and consumes boundary presses', () => {
@@ -1871,7 +1872,7 @@ describe('mouse conversation history', () => {
     expect(b.press(4).defaultPrevented).toBe(true)
     expect(b.sessions.retain).toHaveBeenCalledTimes(count)
     b.press(3)
-    expect(b.sessions.retain).toHaveBeenLastCalledWith(sid('a'), { source: 'mainView' })
+    expect(b.lastMainView()).toEqual([sid('a'), { source: 'mainView', facets: { conversation: true } }])
   })
 
   it('handles native navigation commands and removes listeners on unload', async () => {
@@ -1879,7 +1880,7 @@ describe('mouse conversation history', () => {
     b.uiWorkspace.openSession(sid('a'))
     b.uiWorkspace.openSession(sid('b'))
     b.view.dispatchEvent(new CustomEvent('dsh:conversation-navigation', { detail: 'back' }))
-    expect(b.sessions.retain).toHaveBeenLastCalledWith(sid('a'), { source: 'mainView' })
+    expect(b.lastMainView()).toEqual([sid('a'), { source: 'mainView', facets: { conversation: true } }])
     await b.ctx.fiber.dispose()
     expect(b.press(3).defaultPrevented).toBe(false)
   })
@@ -1894,6 +1895,6 @@ describe('mouse conversation history', () => {
     b.sessions.retain.mockImplementationOnce(() => { throw new Error('unavailable') })
     b.press(3)
     b.press(3)
-    expect(b.sessions.retain).toHaveBeenLastCalledWith(sid('a'), { source: 'mainView' })
+    expect(b.lastMainView()).toEqual([sid('a'), { source: 'mainView', facets: { conversation: true } }])
   })
 })

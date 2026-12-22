@@ -18,6 +18,7 @@ import {
   type ComponentProps, type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState,
 } from 'react'
 import clsx from 'clsx'
+import { TaskCenter } from './TaskCenter.tsx'
 import { WorkspaceDialogs } from './WorkspaceDialogs.tsx'
 import {
   AnimatedRows, HoverCardGroup, IconArchiveCheckOutlineRegular, IconArchiveOffOutlineRegular, IconArchiveOutlineRegular,
@@ -945,7 +946,7 @@ export function WorkspaceBrowser({
   useStore,
   actions,
   startSession,
-  open,
+  open, stopTask,
   requestSessionRename,
   notifyArchivedNotOpenable,
   renameWorkspace, useWorkspaceActionRequest, settleWorkspaceAction,
@@ -1285,6 +1286,11 @@ export function WorkspaceBrowser({
   const closePicker = useCallback((): void => { closeAddWorkspace() }, [closeAddWorkspace])
   return (
     <div className={clsx(css.root, !wide && css.rail)}>
+      <TaskCenter
+        wide={wide} list={list} workspaces={workspaces} archived={archivedSessionIds}
+        useSessionStatus={useSessionStatus} useSessionAccess={useSessionAccess}
+        open={guardedOpen} stopTask={stopTask} t={t}
+      />
       <div className={clsx(css.sectionHeader, wide && searchSpacingMotionEnabled && css.searchSpacingMotion)} data-sidebar-workspace-header="">
         {wide && (
           <span className={clsx(css.sectionLabel, css.wide, searchExpanded && css.sectionLabelHidden)}>
