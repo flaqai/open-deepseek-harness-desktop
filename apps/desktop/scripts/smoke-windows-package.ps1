@@ -99,7 +99,7 @@ function Wait-DesktopUninstallCompletion {
     switch ($outcome) {
       'passed' { return }
       'launcher-failed' { throw "Windows uninstall launcher exited with $($snapshot.LauncherExitCode)." }
-      'timeout' { throw 'Windows uninstall exceeded its five-minute total budget; preserve the active removal and evidence.' }
+      'timeout' { throw "Windows uninstall exceeded its total budget of $([int]($BudgetMilliseconds / 1000)) seconds; preserve the active removal and evidence." }
       'stalled' { throw 'Windows uninstall made no progress for one minute; preserve the active removal and evidence.' }
     }
     & $Pause 1000
@@ -633,7 +633,11 @@ $readUninstall = {
     })
   }
 }
+# Emulated NSIS and long-path cleanup take longer on native ARM64 runners.
+# Keep the same no-progress budget and require the same restored-state checks.
+$uninstallBudget = if ($runtimeArch -eq 'arm64') { 600000 } else { 300000 }
 Wait-DesktopUninstallCompletion -ReadSnapshot $readUninstall -ElapsedMilliseconds { $uninstallClock.ElapsedMilliseconds } `
+  -BudgetMilliseconds $uninstallBudget `
   -Pause { param($milliseconds) Start-Sleep -Milliseconds $milliseconds } `
   -Report { param($sample) Write-Host ('Windows uninstall observation: ' + ($sample | ConvertTo-Json -Compress -Depth 4)) }
 if ([DshRemovalNative]::Exists($uninstallBoundary.Payload) -or [DshRemovalNative]::Exists($uninstallBoundary.EmptyDirectory)) { throw 'Uninstall retained the long-path payload or deep empty directory.' }
