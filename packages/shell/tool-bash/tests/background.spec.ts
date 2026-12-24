@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import type { ToolCallId } from '@deepseek-ai/dsh-llm'
 import { type SessionId } from '@deepseek-ai/dsh-session'
-import { createUnpublishedSession, MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { createUnpublishedSession, MemorySessionDataService, registerTestAgent } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session/types'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime, { TOOL_ABORTED } from '@deepseek-ai/dsh-tools'
@@ -112,6 +112,17 @@ describe('background bash output', () => {
     const consumed = jobs.read(job!.id).chunks.map(chunk => chunk.text).join('')
     expect(consumed).toContain('line-1')
     expect(consumed).toContain('line-2')
+  })
+
+  it('omits job description when a background bash call omits description', async () => {
+    const ctx = await setup()
+    const ack = await call(ctx, { command: 'printf "ok\\n"', run_in_background: true })
+    expect(text(ack)).toContain('started background job')
+    const job = ctx.jobs.list()[0]
+    expect(job).toBeDefined()
+    expect(job?.label).toBe('printf "ok\\n"')
+    expect(job?.description).toBeUndefined()
+    await until(() => ctx.jobs.get(job!.id).status === 'completed' ? true : undefined)
   })
 
   it('a killed background job settles killed with the kill reason merged into its detail', async () => {
@@ -226,10 +237,17 @@ describe('foreground commands as jobs', () => {
         timeoutMs: 250,
       })
       await until(() => execution?.observed.stdout.readFrom(0).text.includes('early-output') ? true : undefined, task.timeout)
-      // The job exists from the start: the command is listed while the call still waits.
+      // The job exists from the start, attached to the foreground wait until timeout promotes it.
       const jobId = ctx.jobs.list()[0]?.id
       expect(jobId).toMatch(/^bash-[0-9a-f]{16}$/)
-      expect(ctx.jobs.list()[0]).toMatchObject({ id: jobId, kind: 'bash', status: 'running', label: 'printf "early-output\\n"; sleep 30' })
+      expect(ctx.jobs.list()[0]).toMatchObject({
+        id: jobId,
+        kind: 'bash',
+        status: 'running',
+        attached: true,
+        label: 'printf "early-output\\n"; sleep 30',
+        description: 'test command',
+      })
       await vi.advanceTimersByTimeAsync(250)
       const result = await pending
       vi.useRealTimers()
@@ -242,6 +260,7 @@ describe('foreground commands as jobs', () => {
       const jobs = ctx.jobs
       const job = jobs.list()[0]
       expect(job).toMatchObject({ id: jobId, status: 'running' })
+      expect(job?.attached).toBeUndefined()
       // The hand-over was one consuming read: the next read repeats nothing.
       expect(jobs.read(job!.id).chunks).toEqual([])
       expect(jobs.kill(job!.id, undefined, 'test cleanup')).toBe('requested')
@@ -377,10 +396,26 @@ describe('foreground commands as jobs', () => {
       arguments: { command: 'sleep 30', description: 'test command', timeoutMs: 100 },
     })
     const job = await until(() => ctx.jobs.list()[0])
+    expect(job.attached).toBe(true)
+    const detached: string[] = []
+    ctx.jobs.events.subscribe({ owners: 'all' }, (event) => {
+      if (event.type === 'detached') detached.push(event.job.id)
+    })
     controller.abort()
     const result = await pending
     expect(result.isError).toBe(true)
-    expect(ctx.jobs.get(job.id).status).toBe('stopping')
+    const lingering = ctx.jobs.get(job.id)
+    expect(lingering.status).toBe('stopping')
+    expect(lingering.attached).toBeUndefined()
+    expect(detached).toEqual([job.id])
+    const listed = await executeToolFixture(ctx, {
+      signal: testToolSignal,
+      callId: brandString<ToolCallId>('background-call-aborted-slow-kill-list'),
+      name: 'job_list',
+      arguments: {},
+    })
+    expect(listed.isError).toBe(false)
+    expect(text(listed)).toContain(job.id)
     finish()
     await until(() => ctx.jobs.get(job.id).status === 'killed' ? true : undefined)
   })
@@ -414,13 +449,14 @@ describe('foreground commands as jobs', () => {
       ctx,
       send: () => {},
       followup: () => {},
+      wake: () => {},
       steer: () => {},
       inject: () => {},
       cancel: () => {},
       runMaintenance: task => task(new AbortController().signal),
       whenIdle: () => Promise.resolve(),
     }
-    ctx.agents.register(owner)
+    registerTestAgent(ctx, owner)
     const result = await executeToolFixture(ctx, {
       signal: testToolSignal,
       callId: brandString<ToolCallId>('background-promote-owned'),
@@ -532,13 +568,14 @@ describe('owned background output', () => {
       ctx,
       send: () => {},
       followup: () => {},
+      wake: () => {},
       steer: () => {},
       inject: () => {},
       cancel: () => {},
       runMaintenance: task => task(new AbortController().signal),
       whenIdle: () => Promise.resolve(),
     }
-    ctx.agents.register(owner)
+    registerTestAgent(ctx, owner)
     await executeToolFixture(ctx, {
       signal: testToolSignal,
       callId: brandString<ToolCallId>('background-owned-1'),

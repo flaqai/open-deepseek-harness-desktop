@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url'
 import semver from 'semver'
 
 const formats = new Map([
+  ['windows-arm64', ['exe', 'zip']],
   ['windows-x64', ['exe', 'zip']],
   ['macos-arm64', ['dmg', 'zip']],
   ['macos-x64', ['dmg', 'zip']],

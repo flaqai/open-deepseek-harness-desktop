@@ -1,7 +1,7 @@
 import { executeToolFixture } from '@deepseek-ai/dsh-tool-testkit'
 import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import { spawnSync } from 'node:child_process'
-import { MemorySessionDataService, createUnpublishedSession, unsupportedModel, provideWorkingDirectoryFixture, unsupportedInbox } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { MemorySessionDataService, createUnpublishedSession, unsupportedModel, provideWorkingDirectoryFixture, unsupportedInbox, registerTestAgent } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { release, tmpdir, version } from 'node:os'
 import { join } from 'node:path'
@@ -96,13 +96,14 @@ async function agent(ctx: Context, fixtureCtx: Context, cwd: string): Promise<Ag
     ctx: scope.ctx,
     send: () => {},
     followup: () => {},
+    wake: () => {},
     steer: () => ({ outcome: Promise.resolve({ status: 'rejected' as const }) }),
     inject: () => {},
     cancel() {},
     runMaintenance: task => task(new AbortController().signal),
     whenIdle: () => Promise.resolve(),
   }
-  await ctx.agents.register(value)
+  await registerTestAgent(ctx, value)
   return value
 }
 

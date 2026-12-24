@@ -928,6 +928,22 @@ export function installLoadingPage(ipcRenderer: LoadingIpcRenderer): void {
   const resetProcessRecovery = element<HTMLButtonElement>('#reset-process-recovery')
   const exportDiagnostics = element<HTMLButtonElement>('#export-diagnostics')
   const diagnosticsStatus = element<HTMLElement>('#diagnostics-status')
+  if (query.get('diagnosticCode') === 'config.credentials-invalid') {
+    const button = document.createElement('button')
+    const zh = copy === chineseCopy
+    button.textContent = zh ? '备份并移出损坏的凭据' : 'Move invalid credentials aside'
+    openLogs.after(button)
+    const recover = async (): Promise<void> => {
+      button.disabled = true
+      const result: unknown = await ipcRenderer.invoke('dsh:desktop:recovery:credentials').catch(() => false)
+      if (result === false) {
+        diagnosticsStatus.hidden = false
+        diagnosticsStatus.textContent = zh ? '无法安全移出凭据，请重新启动并检查文件状态。' : 'Cannot safely move credentials. Restart and check the file.'
+      }
+      button.disabled = result === true
+    }
+    button.addEventListener('click', () => { void recover() })
+  }
   void ipcRenderer.invoke('dsh:desktop:process-recovery:get').then((value: unknown) => {
     const resetAvailable = value !== null && typeof value === 'object'
       && (value as { resetAvailable?: unknown }).resetAvailable === true

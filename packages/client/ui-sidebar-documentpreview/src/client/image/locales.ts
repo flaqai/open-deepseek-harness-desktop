@@ -79,10 +79,10 @@ export const ru = {
   ...en,
   ...zoomRu,
   title: 'Изображение',
-  preview: 'Предварительный просмотр изображения: {name}',
-  loading: 'Оформление документа...',
-  failed: 'Это изображение не может быть отображено.',
-  unsupported: 'Для предварительного просмотра изображения требуется полное содержимое файла.',
+  preview: 'Предпросмотр изображения: {name}',
+  loading: 'Отрисовка документа…',
+  failed: 'Не удалось отобразить это изображение.',
+  unsupported: 'Для предпросмотра изображения требуется полное содержимое файла.',
 } satisfies Record<keyof typeof en, string>
 
 /** Portuguese dictionary, checked against the English keys. */

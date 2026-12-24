@@ -223,7 +223,7 @@ interface SessionHeaderMeta {
 }
 ```
 
-Direct replay uses `ctx.agents.create({ sessionId, seed, meta })`. A fork instead supplies `parentSource: { sessionId, endSeq, events }`, `inheritedEventCount`, and `meta.isSeeded: true`: the parent source names a parent, an exclusive prefix length, and child events continuing at that length. The factory loads and persists the parent prefix before child storage; `SessionPersistence.create()` stores that prefix and the child suffix before returning its writer. Only agent-loop-published Sessions follow the live persistence path. Resuming a persisted Session into a live Agent uses `ctx.agents.resume({ resumeSessionId })`.
+For direct replay, await `ctx.sessionData.create(sessionId, meta, { seed, signal })`. For a fork, await `parent.session.readonlyView().fork(childId, { at, meta, signal })`. Pass the resulting data to `ctx.agents.createFromData(data, { signal })`. The fork supplies `seed`, `parentSource: { sessionId, endSeq }`, `inheritedEventCount`, and `meta.isSeeded: true`. `parentSource` identifies the parent Session and the exclusive end of the prefix inherited by the child. The `sessionData` provider validates the complete child log and passes `SessionPersistence.create()` a `parentSource` of `{ sessionId, endSeq, continuation }`, where `continuation` holds the child's events from `endSeq`. The backend waits for an open parent writer to store its accepted events, takes the first `endSeq` events from the parent's stored log by reference or copy, and stores that prefix and the continuation before returning its writer. Only agent-loop-published Sessions follow the live persistence path. Resuming a persisted Session into a live Agent uses `ctx.agents.resume({ resumeSessionId })`.
 
 ## Construction modes and preparation ownership
 
@@ -318,6 +318,15 @@ interface SessionPersistenceSnapshot {
 
 The optional `eventCount`/`sizeBytes` fields remain cheap backend observations for consumers that explicitly need them. Session listing does not use either field to open cold logs: it reads headers plus identity-checked projection-cache hints only, so a cache or Session-format upgrade never turns startup into a body scan.
 
+<a id="session-deletion"></a>
+
+## Session deletion
+
+Deletion is an optional backend capability that `capabilities().delete` reports. `reserveDeletion(id)` takes and keeps the session's cross-process write lock without waiting and returns a `SessionDeletionReservation`. It rejects with `SessionAlreadyOwnedError` while a writer in this process or another process holds the session, and with a `HarnessError` coded `SESSION_DELETE_UNSUPPORTED` when the backend cannot delete. A session that does not exist still yields a reservation, which holds only this process's write claim.
+- While the reservation is held, a stored session's `create` and write open are refused in every process; an id with no stored history is refused only within the holding process. `open(id, 'read')`, `stat`, and `list` keep working, so owners can still read the log before it goes. `reservation.delete()` removes the stored history; afterwards `stat` returns `undefined`, `list` omits the session, and `open` throws `SessionPersistenceNotFoundError`. `reservation.release()` and disposal end the reservation without deleting. The reservation lasts only while its process lives.
+
+Deleting a session never changes another stored session: forks created from it with a copied `parentSource` prefix keep their history. The JSONL backend renames the session directory to residue before removing it; the SQLite backend reports `delete: false` because forks share stored Segments.
+
 ## The backend
 
 The shipped providers implement the abstract `SessionPersistence` contract (`create`/`open`/`stat`/`list`, with per-session `SessionHandle`s carrying `read`/`append`/`flush`/`close` and optional cancellation throughout) and pass the shared persistence contract suite:
@@ -368,15 +377,19 @@ Freshness: once an `append` or `flush` resolves, reads started afterwards on thi
 ```ts cordis-catalog
 /**
  * Create a new stored session and take its write ownership.
- * With `parentSource`, store the complete fork history before resolving; a
- * backend may share the parent's stored prefix or copy it. A failed creation
- * releases acquired write ownership; already committed history remains stored.
+ * With `parentSource`, store the complete fork history before resolving:
+ * the parent's first `endSeq` stored events, shared or copied, then the
+ * continuation. A failed creation releases acquired write ownership; a
+ * failure before commit stores no child, while already committed history
+ * remains stored.
  * @param header - the immutable header (id, version, cwd, lineage) to store.
  * @param options - cancellation, inherited-prefix count, and optional fork source.
  * @returns a `write` handle owned by the caller; close it to release ownership.
  * @throws {SessionAlreadyExistsError} when the id already exists.
- * @throws {SessionPersistenceNotFoundError} when a sharing backend cannot find the fork parent.
- * @throws {HarnessError} with `SESSION_FORK_PREFIX_NOT_PERSISTED` when a sharing backend finds the parent prefix not durable.
+ * @throws {SessionPersistenceNotFoundError} when the fork parent does not exist.
+ * @throws {HarnessError} with `SESSION_FORK_PREFIX_NOT_PERSISTED` when the parent stores fewer than `endSeq` events.
+ * @throws {HarnessError} with `SESSION_FORK_INHERITED_COUNT_MISMATCH`, before the parent is read, when a seeded
+ *   header's inherited count differs from `endSeq`.
  */
 abstract create(header: SessionHeader, options?: SessionPersistenceCreateOptions): Promise<SessionHandle>
 
@@ -432,6 +445,26 @@ abstract stat(id: SessionId, options?: SessionPersistenceStatOptions): Promise<S
  * @returns one snapshot per stored session.
  */
 abstract list(options?: SessionPersistenceListOptions): Promise<readonly SessionPersistenceSnapshot[]>
+
+/**
+ * Report the optional operations this backend supports.
+ * @returns the backend's fixed capability set.
+ */
+abstract capabilities(): SessionPersistenceCapabilities
+
+/**
+ * Take and keep the session's cross-process write lock for deletion,
+ * without waiting. A session that does not exist still yields a
+ * reservation, which holds only this process's write claim.
+ * @param id - the session to reserve.
+ * @param options - optional cancellation.
+ * @returns the held reservation; the caller must delete or release it.
+ * @throws {SessionAlreadyOwnedError} when this process has an active writer
+ *   for the session or another process holds its write lock.
+ * @throws {HarnessError} with `SESSION_DELETE_UNSUPPORTED` when
+ *   {@link capabilities} reports `delete: false`.
+ */
+abstract reserveDeletion( id: SessionId, options?: SessionPersistenceReserveDeletionOptions, ): Promise<SessionDeletionReservation>
 ```
 
 Types: [SessionId](core.md)

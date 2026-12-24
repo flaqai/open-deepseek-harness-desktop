@@ -61,6 +61,8 @@ import type {
   SessionPromptValue,
   SessionRenameRequest,
   SessionRenameValue,
+  SessionResumeQueueRequest,
+  SessionResumeQueueValue,
   SessionSearchRequest,
   SessionSearchValue,
   SessionSelectModelRequest,
@@ -82,8 +84,9 @@ export interface TestSessionRemote {
   prompt(request: SessionPromptRequest, signal?: AbortSignal): Promise<RemoteResult<SessionPromptValue>>
   attachment(request: SessionAttachmentRequest): Promise<RemoteResult<SessionAttachmentValue>>
   updateQueue(request: SessionUpdateQueueRequest): Promise<RemoteResult<SessionUpdateQueueValue>>
+  resumeQueue(request: SessionResumeQueueRequest): Promise<RemoteResult<SessionResumeQueueValue>>
   cancel(request: SessionCancelRequest): Promise<RemoteResult<SessionCancelValue>>
-  page(request: SessionPageRequest, signal?: AbortSignal): Promise<RemoteResult<SessionEventsPage>>
+  events(request: SessionPageRequest, signal?: AbortSignal): Promise<RemoteResult<SessionEventsPage>>
   projections(request: SessionProjectionsRequest, signal?: AbortSignal): Promise<RemoteResult<SessionProjectionsValue>>
   follow(request: SessionFollowRequest, signal?: AbortSignal): AsyncIterable<SessionFollowFrame>
   observeProjections(request: SessionProjectionsRequest, signal?: AbortSignal): AsyncIterable<SessionProjectionFrame>
@@ -459,10 +462,10 @@ export async function createSessionTestRemote(
     ),
     attachment: request => remoteResult(() => direct.attachment(request)),
     updateQueue: request => remoteResult(() => direct.updateQueue(request)),
+    resumeQueue: request => remoteResult(() => direct.resumeQueue(request)),
     cancel: request => remoteResult(() => direct.cancel(request)),
-    page: (request, signal = new AbortController().signal) => remoteResult(
-      // oxlint-disable-next-line typescript/no-deprecated -- Test face keeps the legacy page entry covered.
-      () => direct.page(request, signal),
+    events: (request, signal = new AbortController().signal) => remoteResult(
+      () => direct.events(request, signal),
       signal,
     ),
     projections: (request, signal = new AbortController().signal) => remoteResult(

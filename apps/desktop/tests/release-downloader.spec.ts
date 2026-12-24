@@ -87,6 +87,7 @@ describe('desktop Release downloader', () => {
     ['darwin', 'x64', true, installerName],
     ['darwin', 'x64', false, 'DeepSeek-Harness-macos-x64.dmg'],
     ['win32', 'x64', false, 'DeepSeek-Harness-windows-x64.exe'],
+    ['win32', 'arm64', false, 'DeepSeek-Harness-windows-arm64.exe'],
   ] as const)('retains the CNB release through checks and refuses withdrawn installers on %s %s (translated=%s)', async (platform, arch, translated, name) => {
     const directory = await temporaryDirectory()
     const installer = Buffer.from('verified CNB installer')
@@ -131,6 +132,37 @@ describe('desktop Release downloader', () => {
     if (platform === 'win32') await expect(manager.verifiedWindowsInstaller()).rejects.toThrow('no longer available')
     await expect(manager.open()).resolves.toEqual({ error: 'The CNB Release is no longer available for in-app updates.' })
     expect(openPath).toHaveBeenCalledOnce()
+    await manager.dispose()
+  })
+
+  it('probes the selected CNB release on demand and blocks a changed migration installer', async () => {
+    const directory = await temporaryDirectory()
+    const installer = Buffer.from('verified CNB ARM64 installer')
+    const sha256 = createHash('sha256').update(installer).digest('hex')
+    const name = 'DeepSeek-Harness-windows-arm64.exe'
+    const base = 'https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases'
+    const apiFetch = vi.fn<ReleaseFetch>()
+    const openPath = vi.fn()
+    const systemFetch: ReleaseFetch = async input => requestUrl(input) === CNB_UPDATE_INDEX_URL
+      ? new Response(JSON.stringify({
+        schema: 'open-dsh-desktop/cnb-update-index/v1', revision: 1,
+        generatedAt: new Date(Date.now() - 1000).toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString(),
+        releases: [{
+          version: releaseStatus().latestVersion, tagName: tag, publishedAt: releaseStatus().publishedAt, withdrawn: false,
+          releaseUrl: `${base}/tag/${tag}`,
+          assets: [{ name, size: installer.byteLength, sha256, url: `${base}/download/${tag}/${name}` }],
+        }],
+      })) : new Response(installer)
+    const manager = new DesktopReleaseDownloader({
+      platform: 'win32', arch: 'x64', downloadDirectory: directory, getRelease: () => ({ ...releaseStatus(), source: 'cnb' }),
+      openPath, apiFetch, systemFetch,
+    })
+    expect(await manager.windowsArm64Available()).toBe(true)
+    await expect(manager.startWindowsArm64Migration()).resolves.toMatchObject({ phase: 'ready', fileName: name })
+    await writeFile(join(directory, releaseStatus().latestVersion, name), 'changed')
+    expect((await manager.open(async () => true)).error).not.toBe('')
+    expect(apiFetch).not.toHaveBeenCalled()
+    expect(openPath).not.toHaveBeenCalled()
     await manager.dispose()
   })
 
@@ -181,6 +213,32 @@ describe('desktop Release downloader', () => {
     manager.invalidateInstaller(manager.status)
     expect((await manager.open()).error).not.toBe('')
     expect(manager.status.phase).toBe('idle')
+    await manager.dispose()
+  })
+
+  it('only migrates Windows x64 with a current offer and keeps silent installs on the original architecture', async () => {
+    const installer = Buffer.from('verified Windows installer')
+    const name = 'DeepSeek-Harness-windows-arm64.exe'
+    const x64 = 'DeepSeek-Harness-windows-x64.exe'
+    const checksum = createHash('sha256').update(installer).digest('hex')
+    const fetcher: ReleaseFetch = async input => requestUrl(input) === releaseApiUrl
+      ? releaseResponse([releaseAsset(name, installer, 1, checksum), releaseAsset(x64, installer, 2, checksum)]) : new Response(installer)
+    let selected: DesktopReleaseStatus = releaseStatus()
+    const manager = new DesktopReleaseDownloader({
+      platform: 'win32', arch: 'x64', downloadDirectory: await temporaryDirectory(), getRelease: () => selected,
+      openPath: async () => '', apiFetch: fetcher, systemFetch: fetcher,
+    })
+    await expect(manager.windowsArm64Available()).resolves.toBe(true)
+    selected = { ...releaseStatus(), source: 'cnb' }
+    await expect(manager.startWindowsArm64Migration()).rejects.toThrow('unavailable')
+    selected = releaseStatus()
+    await expect(manager.windowsArm64Available()).resolves.toBe(true)
+    await expect(manager.startWindowsArm64Migration()).resolves.toMatchObject({ phase: 'ready', fileName: name })
+    await expect(manager.verifiedWindowsInstaller()).rejects.toThrow('No verified')
+    expect((await manager.open()).error).not.toBe('')
+    expect((await manager.open(async () => false)).error).not.toBe('')
+    expect((await manager.open(async () => true)).error).toBe('')
+    await expect(manager.start()).resolves.toMatchObject({ phase: 'ready', fileName: x64 })
     await manager.dispose()
   })
 

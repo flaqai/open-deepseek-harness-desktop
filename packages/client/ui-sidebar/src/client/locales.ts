@@ -113,7 +113,7 @@ export const de = {
 export const ru = {
   ...en,
   'panels.unpinTooltip': 'Открепить от левой боковой панели',
-  'panels.unpin': 'Открепить {name} от боковой панели',
+  'panels.unpin': 'Открепить от боковой панели: {name}',
   'session.new': 'Новая сессия',
   'session.new.label': 'Новая сессия',
   'toggle.open': 'Открыть боковую панель',

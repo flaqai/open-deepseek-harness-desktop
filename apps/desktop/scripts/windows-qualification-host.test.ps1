@@ -66,7 +66,7 @@ $profileOnlyGate = @($childTree.FindAll({ param($node)
 if ($profileOnlyGate.Count -ne 1 -or $profileOnlyGate[0].Clauses[0].Item2.Statements.Count -ne 1 -or
     $profileOnlyGate[0].Clauses[0].Item2.Statements[0].Extent.Text -ne 'exit 0' -or
     $profileOnlyGate[0].Extent.StartOffset -lt $command.IndexOf('Initialize-DesktopStandardKnownFolders -ProfileDirectory $profileDirectory') -or
-    $profileOnlyGate[0].Extent.StartOffset -gt $command.IndexOf('& $settings.node $settings.entry package windows-x64')) {
+    $profileOnlyGate[0].Extent.StartOffset -gt $command.IndexOf('& $settings.node $settings.entry package "windows-$(& $settings.node -p process.arch)"')) {
   throw 'Profile-only mode must exit after all real identity/environment/folder checks and before product smoke.'
 }
 $profileHelpers = @($childTree.FindAll({ param($node)

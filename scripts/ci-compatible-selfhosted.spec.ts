@@ -89,7 +89,7 @@ describe('Node compatibility self-hosted routing', () => {
   it('preserves the supported version jobs and their concurrency', () => {
     expect(job.if).toBe("github.event_name == 'pull_request'")
     expect(job.strategy['fail-fast']).toBe(false)
-    expect(job.strategy['max-parallel']).toBe(2)
+    expect(job.strategy['max-parallel']).toBe(1)
     expect(job.strategy.matrix.include).toEqual([
       { node: '24.22.3', name: 'node 24.22.3', runner: 'ubuntu-latest', gate_concurrency: '1', build: '1' },
       { node: 26, name: 'node 26', runner: 'ubuntu-latest', gate_concurrency: '1', build: '' },

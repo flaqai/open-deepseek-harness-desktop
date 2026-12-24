@@ -26,10 +26,13 @@ $authorized = $false
 $lock = $null
 try {
   $desktop = [Diagnostics.Process]::GetProcessById($DesktopPid)
+  $targets = @('x64', 'arm64' | Where-Object { Test-Path -LiteralPath (Join-Path $PSScriptRoot "runtime/win32-$_/node.exe") -PathType Leaf })
+  if ($targets.Count -ne 1) { throw 'Cannot verify installed runtime architecture.' }
+  $expectedInstaller = "DeepSeek-Harness-windows-$($targets[0]).exe"
   if ($desktop.MainModule.FileName -ne $Executable -or
       $Executable -ne (Join-Path $directory 'Open DeepSeek Harness Desktop.exe') -or
       $cache.StartsWith($directory + '\', [StringComparison]::OrdinalIgnoreCase) -or
-      [IO.Path]::GetFileName($Installer) -cne 'DeepSeek-Harness-windows-x64.exe') {
+      [IO.Path]::GetFileName($Installer) -cne $expectedInstaller) {
     throw 'Unexpected update location.'
   }
   $mode = Get-UpdateMode $CurrentVersion

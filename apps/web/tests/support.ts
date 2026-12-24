@@ -279,6 +279,17 @@ export async function scrollIntoView(target: Locator): Promise<void> {
 }
 
 /**
+ * Detect a read of older Session events in a browser request.
+ * @param request - Request observed by Playwright.
+ * @returns whether the caller supplied the backwards pagination cursor.
+ */
+export function isOlderSessionEventsRequest(request: Request): boolean {
+  if (new URL(request.url()).pathname !== '/api/session/events') return false
+  const frame = request.postDataJSON() as { payload?: { args?: { request?: { beforeSeq?: number } } } } | null
+  return frame?.payload?.args?.request?.beforeSeq !== undefined
+}
+
+/**
  * Request one earlier page without scrolling the transcript to its automatic pagination threshold.
  * @param page - Page showing the English Chat history control.
  */
@@ -395,7 +406,7 @@ export async function connectFreshWorkspace(page: Page, root: string, name = 'wo
   mkdirSync(join(root, name), { recursive: true })
   await revealNavigationDrawer(page, 'en')
   await page.getByRole('button', { name: 'Add workspace', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: 'Select Workspace Directory' })
+  const dialog = page.getByRole('dialog', { name: 'Select folder' })
   await dialog.waitFor({ timeout: 10_000 })
   await dialog.getByRole('button', { name: 'Edit path' }).click()
   const pathInput = dialog.getByRole('textbox', { name: 'Edit path' })
@@ -422,7 +433,7 @@ export async function connectFreshWorkspaceZh(page: Page, root: string, name = '
   mkdirSync(join(root, name), { recursive: true })
   await revealNavigationDrawer(page, 'zh')
   await page.getByRole('button', { name: '添加工作区', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: '选择工作区目录' })
+  const dialog = page.getByRole('dialog', { name: '选择文件夹' })
   await dialog.waitFor({ timeout: 10_000 })
   await dialog.getByRole('button', { name: '编辑路径' }).click()
   const pathInput = dialog.getByRole('textbox', { name: '编辑路径' })

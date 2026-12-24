@@ -11,7 +11,7 @@ import SessionStore from '@deepseek-ai/dsh-session-store'
 import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import * as commandGoal from '@deepseek-ai/dsh-command-goal'
-import { createLiveSession, unsupportedModel, createInboxStub } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { createLiveSession, unsupportedModel, createInboxStub, registerTestAgent } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { brandString } from '@deepseek-ai/dsh-brand'
 
 interface Harness {
@@ -37,6 +37,7 @@ async function stubAgent(ctx: Context, id: string): Promise<{ agent: Agent; sess
     get status() { return status },
     send: () => {},
     followup: () => {},
+    wake: () => {},
     steer: () => {},
     inject(input) { this.inbox.append('next-step', input) },
     cancel() { status = 'idle' },
@@ -57,7 +58,7 @@ async function harness(): Promise<Harness> {
   await ctx.plugin(GoalService)
   const plugin = await ctx.plugin(commandGoal)
   const { agent, session } = await stubAgent(ctx, `command-goal-${Math.random()}`)
-  await ctx.agents.register(agent)
+  await registerTestAgent(ctx, agent)
   return { ctx, agent, session, plugin }
 }
 

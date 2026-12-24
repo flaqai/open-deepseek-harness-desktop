@@ -12,6 +12,7 @@ import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { TeamDisableConfirmation, type TeamDisableConfirmationInjected, type TeamDisableRequest } from './TeamDisableConfirmation.tsx'
 import { TeamModePane, TeamModeToggle, type TeamModePaneInjected, type TeamModeToggleInjected } from './TeamModeToggle.tsx'
+import { TeamModelIcon } from './TeamModelIcon.tsx'
 import { teamActivities, TeamTaskContent } from './TeamBoard.tsx'
 import { AgentTeamOnboardingController } from './onboarding.ts'
 import { AgentTeamComposerHint, AgentTeamSettings, type AgentTeamOnboardingInjected } from './AgentTeamOnboarding.tsx'
@@ -66,7 +67,7 @@ export function registerAgentTeamUi(ctx: ClientContext): void {
   ctx.slots.inject('conversation.chat.commandview', () => ctx.slots.register({
     name: 'conversation.chat.commandview', key: 'team', locale: NS,
   }, TeamCommandRow))
-  ctx.inject(['remote', 'remote.agentTeams'], (scope) => {
+  ctx.inject(['remote', 'remote:agentTeams'], (scope) => {
     scope.slots.inject('shell.overlay', function* () {
       const disableRequest = createSnapshotStore<TeamDisableRequest | null>(null)
       const selectTeamMode = async (sessionId: SessionId, enabled: boolean): Promise<string | null> => {
@@ -88,6 +89,9 @@ export function registerAgentTeamUi(ctx: ClientContext): void {
           disableTeam: sessionId => selectTeamMode(sessionId, false),
         }),
       }, TeamDisableConfirmation)
+      yield scope.slots.inject('conversation.input.model.teamIcon', () => scope.slots.register({
+        name: 'conversation.input.model.teamIcon',
+      }, TeamModelIcon))
       yield scope.slots.inject('conversation.input.model.options', () => scope.slots.register({
         name: 'conversation.input.model.options',
         id: 'agent-team',

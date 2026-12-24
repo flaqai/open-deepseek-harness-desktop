@@ -1,7 +1,7 @@
 {
   "schema": "open-dsh/upstream-integration/v1",
   "functionalBaseline": {
-    "ref": "dsh-v0.3.0-rc.4"
+    "ref": "dsh-v0.4.0-alpha.1"
   },
   "historyAlignment": {
     "ref": "upstream/master",

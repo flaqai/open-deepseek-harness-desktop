@@ -22,8 +22,8 @@ A 的 helper 必须由 Host 进程持有共享服务的 Job 句柄，这样 A �
 
 ## 准备可还原的 A 安装
 
-1. 使用已解锁、可还原的 Windows x64 VM、专用账户或获准用于测试的开发机。复用已有 Desktop 的账户时，先退出应用，保存可还原的安装目录、HKCU 安装和协议登记、快捷方式、Electron userData、DSH_HOME 与更新缓存。记录 Windows build、会话 ID、实际路径和更新渠道。测试结束后还原并核对原版本。[已安装升级测试惯例](README.zh.md#verification-installed)
-2. 取两个完整、签名有效的 Windows x64 NSIS 包，使用相同应用身份、测试发布者和渠道，且 Desktop 版本 B > A。分别在干净参考安装中记录 Desktop 版本、构建 ID、安装器 SHA-256 和正式 helper 的 SHA-256。将 A 和 B 的 helper 摘要分别记为 HA 和 HB。必须满足 HA ≠ HB。需要构造样本时可在 B 的签名前改变 helper 的程序集版本资源，再按正常流程打包，取最终随包交付的字节计算摘要。[Windows 打包](../packaging/README.zh.md) · [签名要求](../windows-signing/README.zh.md)
+1. 使用已解锁、可还原的 Windows x64 或 ARM64 VM、专用账户或获准用于测试的开发机。复用已有 Desktop 的账户时，先退出应用，保存可还原的安装目录、HKCU 安装和协议登记、快捷方式、Electron userData、DSH_HOME 与更新缓存。记录 Windows build、会话 ID、实际路径和更新渠道。测试结束后还原并核对原版本。[已安装升级测试惯例](README.zh.md#verification-installed)
+2. 取两个与测试机架构一致、完整且签名有效的 Windows NSIS 包，使用相同应用身份、测试发布者和渠道，且 Desktop 版本 B > A。分别在干净参考安装中记录 Desktop 版本、构建 ID、安装器 SHA-256 和正式 helper 的 SHA-256。将 A 和 B 的 helper 摘要分别记为 HA 和 HB。必须满足 HA ≠ HB。需要构造样本时可在 B 的签名前改变 helper 的程序集版本资源，再按正常流程打包，取最终随包交付的字节计算摘要。[Windows 打包](../packaging/README.zh.md) · [签名要求](../windows-signing/README.zh.md)
 3. 准备来宾私有 feed，例如绑定在来宾 `127.0.0.1` 的静态服务器，先提供 A，再切换到 B。按实际渠道提供元数据和真实 B 安装器，核对文件大小、SHA-512 和发布者校验；保留 HTTP 请求日志。若改写测试 A 的 `resources\app-update.yml`，在首次检查前完成并记录变更。两组均走普通更新流程。
 4. 在 A 启用内置 Computer Use，保持 `helperPath` 未设置。准备普通权限的测试窗口和一段可识别文字，建立标记 Session 并记录一项设置。完全关闭来宾后保存 A 快照；使用开发机时，退出 A，保存测试数据和缓存，每轮重新安装 A 并还原这份基线。若工作区启动时已出现 helper，记录自然空闲组，并单列在 A 关闭 CUA 的零进程对照。
 
@@ -31,11 +31,12 @@ A 的 helper 必须由 Host 进程持有共享服务的 Job 句柄，这样 A �
 
 每组使用安装目录外的新证据目录。在来宾中启动独立的 Process Monitor 采集，启用进程和文件系统事件，设置磁盘 backing file。先保留完整 PML，事后按 PID、路径和时间筛选。仅采 Desktop 子进程树会漏掉以显式 breakaway 启动的共享服务。记录工具时区，统一以 UTC 对齐事件。
 
-在来宾 PowerShell 中将 `$desktopExe` 设为登记的 A 主程序绝对路径，`$caseDir` 设为本组证据目录绝对路径。用同一个 shell 启动 A，使每次主进程启动都有机会写入独立的 [update journal](../src/update-journal.ts)。先核对正式 helper 的起始哈希为 HA。
+在来宾 PowerShell 中将 `$arch` 设为安装包的目标架构（`x64` 或 `arm64`），将 `$desktopExe` 设为登记的 A 主程序绝对路径，`$caseDir` 设为本组证据目录绝对路径。用同一个 shell 启动 A，使每次主进程启动都有机会写入独立的 [update journal](../src/update-journal.ts)。先核对正式 helper 的起始哈希为 HA。
 
 ```powershell
 $installRoot = Split-Path -Parent $desktopExe
-$relativeHelper = 'resources\app.asar.unpacked\dsh\node_modules\@deepseek-ai\dsh-cua-windows\native\bin\win-x64\dsh-cua-windows.exe'
+if ($arch -cnotin 'x64','arm64') { throw 'Expected x64 or arm64' }
+$relativeHelper = "resources\app.asar.unpacked\dsh\node_modules\@deepseek-ai\dsh-cua-windows\native\bin\win-$arch\dsh-cua-windows.exe"
 $diskHelper = Join-Path $installRoot $relativeHelper
 $env:DSH_DESKTOP_UPDATE_JOURNAL_DIR = Join-Path $caseDir 'journal'
 Get-FileHash -Algorithm SHA256 -LiteralPath $diskHelper
@@ -62,7 +63,7 @@ foreach ($helper in $helpers) {
 | --- | --- | --- |
 | A 工作区就绪 | 确认 A 和 HA。保持 CUA 已启用，直到安装确认前均不调用，也不打开会主动探测 helper 的页面。 | 同样确认 A 和 HA。通过已安装 Desktop 的 CUA 授权并读取测试记事本，先取得标记文字。随后用一个有界的 `cua_run_code` 程序对已选窗口连续执行 `await win.getAccessibilityTree()`，保留工具记录。 |
 | 点击左下角 | 向两组提供同一个 B。待左下角出现可用更新，保存两种 helper 角色计数为零的快照，记录点击 UTC。 | 在读取进行时，由测试者点击同一更新项。点击前立即记录 A 的 `--serve` 和 `--shared-server` 两个 PID、各自的路径、key 及哈希。 |
-| 确认安装 | 在 ready 状态再次确认零进程并点击“安装并重启”。用连续进程轨迹检查两个快照间是否有短暂启动。 | 在最终确认前再次核对两个角色与工具调用，选择“停止任务并更新”。用 Session 调用时段和对应管道上的读写事件核对两个点击时段均有实际工作。若读取已结束或只在等授权，本轮记“时序未命中”，从 A 快照重做。 |
+| 确认安装 | 在 ready 状态再次确认零进程并点击“安装并重启”。用连续进程轨迹检查两个快照间是否有短暂启动。 | 在最终确认前再次核对两个角色与工具调用，选择“中断会话并更新”。用 Session 调用时段和对应管道上的读写事件核对两个点击时段均有实际工作。若读取已结束或只在等授权，本轮记“时序未命中”，从 A 快照重做。 |
 | 安装交接 | 持续观察至 NSIS 退出、Desktop 自动重启和首次 CUA 完成。 | 另记 A 最后一笔读取何时完成或中断，A 的 Host、连接器和共享服务分别何时退出，共享服务是否在 Host 退出后、目录备份前结束，以及哪一个进程跨过了目录备份、提升或 B 启动。保留原始现场，期间不手工停止 helper 或补跑安装器。 |
 
 收集两版按 PID 区分的 JSONL journal，包括 `download-requested`、目标版本和状态变化、`install-confirmed`、`quit-requested`、`started` 记录的 `version` 字段及 `workspace-ready` 或失败事件。若 B 由 Explorer 启动，在交互测试账户设置用户级 journal 目录并广播环境变更，测后还原。保留 feed 请求、UI 时间和错误详情。用 PML 的 Process Create 和 Process Exit 对齐旧 Desktop、Host、两个 helper、实际启动的 NSIS 及其 worker 的 PID、路径、命令行、时间和 Exit Status。也可在点击前启动独立观察程序，发现来自本轮 updater cache 的目标安装器时立即持有其进程句柄，等待退出并读取 ExitCode。若准备阶段已报错且没有安装器创建事件，记录“未启动”；若漏采，记录“未知”。

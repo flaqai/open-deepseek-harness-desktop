@@ -582,7 +582,7 @@ export class PluginManager extends TypertRemoteService {
     const runtimeVersion = getDshRuntimeVersion()
     for (const name of names) {
       const installed = dependencies.includes(name)
-      const optional = OPTIONAL_BUNDLES.includes(name)
+      const optional = OPTIONAL_BUNDLES.some(bundle => bundle === name)
       const enabled = selected.includes(name)
       const shipped = Object.hasOwn(installation.dependencies ?? {}, name)
       const offered = catalog.get(name)
@@ -1400,11 +1400,11 @@ export class PluginManager extends TypertRemoteService {
     } else if (previous.includes(name)) {
       bundles = [...previous]
     } else {
-      const optionalOrder = OPTIONAL_BUNDLES.indexOf(name)
+      const optionalOrder = OPTIONAL_BUNDLES.findIndex(bundle => bundle === name)
       const before = optionalOrder < 0
         ? -1
         : previous.findIndex((item) => {
-          const itemOrder = OPTIONAL_BUNDLES.indexOf(item)
+          const itemOrder = OPTIONAL_BUNDLES.findIndex(bundle => bundle === item)
           return itemOrder >= 0 && itemOrder > optionalOrder
         })
       bundles = before < 0

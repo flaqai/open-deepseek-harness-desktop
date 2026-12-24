@@ -1,15 +1,8 @@
 import type {} from '@deepseek-ai/dsh-client-ui-context-menu/client'
 /**
- * Browser half: register `text` as a right-Sidebar tab type.
- *
- * The type reaches the Sidebar through its public path only: the definition into
- * `ctx.sidebarRightTabs`, the body into the keyed `sidebar.right.pane.tab`
- * seat, and the chip title into `sidebar.right.pane.tab.title`, both under the
- * definition's `id`. Nothing here reaches into the Sidebar's store, its
- * panes, or its sequence. The file's metadata comes from the standard
- * `useResource`, served by the `file` provider; the content is this type's own
- * business, read through its face. Every import from another
- * client plugin is a type.
+ * Registers the text tab body and title under the same definition ID. The file resource supplies
+ * metadata while the preview owns page reads.
+ * @see [What it registers](../../README.md#what-it-registers)
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
@@ -39,7 +32,6 @@ import { apply as registerHtml } from './html/index.ts'
 import { apply as registerImage } from './image/index.ts'
 import { apply as registerPdf } from './pdf/index.ts'
 import { apply as registerCode } from './code/index.ts'
-import { apply as registerSource } from './source/index.ts'
 import { apply as registerOffice } from './office/index.ts'
 import { apply as registerExcel } from './excel/index.ts'
 import type { SyncedConfig } from '@deepseek-ai/dsh-client-config/types'
@@ -90,7 +82,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
  * Required browser services: the tab registry, the slot registry, copy, and the
  * workspace Remote for bytes and paged text reads.
  */
-export const inject = ['slots', 'locale', 'sidebarRightTabs', 'remote', 'remote.workspaceFiles', 'configForms', 'resources', 'fileDrag']
+export const inject = ['slots', 'locale', 'sidebarRightTabs', 'remote', 'remote:workspaceFiles', 'configForms', 'resources', 'fileDrag']
 
 /**
  * Client plugin body: register the type, its dictionaries, its body, and its chip title.
@@ -144,7 +136,6 @@ export function apply(ctx: ClientContext, config: SyncedConfig<DocumentPreviewCo
   registerOffice(ctx, config.office.get() ?? OFFICE_DEFAULTS)
   registerExcel(ctx, config.excel.get() ?? EXCEL_DEFAULTS)
   registerCode(ctx)
-  registerSource(ctx, config.newFilePreview)
   const summaryId = '@deepseek-ai/dsh-client-ui-sidebar-documentpreview/compaction'
   const t = ctx.locale.bind('documentMarkdown')
   ctx.effect(() => ctx.sidebarRightTabs.register({

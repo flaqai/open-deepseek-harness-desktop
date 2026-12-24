@@ -1,16 +1,7 @@
-/** The default composer body: the 'conversation.composer.bar' slot entry.
- * Machine state arrives through the standard provide channel
- * (useInput + inputActions); the keyboard/DOM command face and stop arrive
- * through this entry's own inject, whose hooks compartment binds
- * useNotices/useLexicon; layout-phase inputs (variant and placeholder) ride
- * the owner props. Session facts
- * (running/removed/promptError) are self-selected via useSession.
- *
- * The text surface is the shell-owned Lexical editor bound here through
- * ComposerContentEditable; chips render as decorator portals, and the
- * keymap registers submit/menu/paste gestures on the editor command layer.
- * The no-session state renders the SAME div inert as the Workspace-picker
- * trigger instead of a parallel tree.
+/**
+ * Binds the shell's Lexical editor to composer state and commands. Keep the same editor element inert as
+ * the workspace picker trigger when no Session exists.
+ * @see [Shell and standard props](../../../README.md#shell-and-standard-props)
  */
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -48,7 +39,7 @@ export type InputBarProps = ComposerBarProps<keyof typeof inputBarChildren>
 export const InputBar = memo(function InputBar({
   useSession, useInput, inputActions, keyboard, addFiles, removeAttachment, resolveDraftAttachments,
   retryFileUpload, registerFileIntake,
-  toggleCommandMenu, stop, retry, t,
+  toggleCommandMenu, stop, retry, resumeQueue, t,
   renderSlot, renderSlotChain, useBusyEnter, useFileUploads, useNotices, useLexicon, useMenuLauncher, useStopShortcut,
   useAccess, useMobile, useDocumentPortal,
   useProjection, sessionId, variant, occurrence, disabled: inert = false, blocked,
@@ -67,10 +58,12 @@ export const InputBar = memo(function InputBar({
   const promptDenied = useAccess('session/prompt') === false
   const cancelDenied = useAccess('session/cancel') === false
   const uploadDenied = useAccess('fileUploads/upload') === false
+  const resumeQueueDenied = useAccess('session/resumeQueue') === false
   const stopAction = cancelDenied ? undefined : stop
   void useLexicon // hook seat stays bound by the inject compartment; text-ref decoration rides the shell's editor transforms
   const commandMenuOpen = useMenuLauncher(source => source === 'command')
   const [activity, setActivity] = useState(false)
+  const [resumingQueue, setResumingQueue] = useState(false)
   useEffect(() => { setActivity(false) }, [sessionId])
   const promptError = useSession(s => s.promptError) ?? null
   const running = useSession(s => s.running) ?? false
@@ -124,14 +117,8 @@ export const InputBar = memo(function InputBar({
   const uploadsHeldText = failedUpload?.status !== 'error'
     ? t('file.stillUploading')
     : failedUpload.reason === undefined ? t('file.uploadFailed') : attachmentErrorText(t, failedUpload.reason, imageLimits)
-  // Prompt failures are ordinary failures (no create/attach transaction exists
-  // anymore): the toast announces promptError, the draft stays in the machine,
-  // and the user resubmits. A remount over a session whose machine still holds
-  // an unresolved promptError deliberately re-announces it once — the failure
-  // is still pending, and a transient banner is its only surface. Attachment
-  // rejections show product copy keyed by the wire reason — whichever domain
-  // refused them. Writer contention has localized recovery guidance; other
-  // failures retain the diagnostic message and code.
+  // Keep the failed draft and announce unresolved prompt errors once per mount because the toast is
+  // transient. Use localized rejection and writer recovery messages where available.
   useEffect(() => {
     if (promptError === null) return
     const { error } = promptError
@@ -368,25 +355,22 @@ export const InputBar = memo(function InputBar({
     }
   }, [onRequestWorkspace, workspaceTrigger])
 
-  // A running composer keeps Stop while its draft is empty or the owner blocks
-  // input; an actionable draft gets the busy Send action, delivered through
-  // the same mode plain Enter resolves to. Continuable children use the same
-  // seat as ordinary Sessions. The label names the delivery mode only when the
-  // click would deliver a plain message right now — an enabled button (no
-  // pending upload) over a non-empty draft that is neither a claimed command
-  // nor a `/` line headed for adjudication — so it never describes a delivery
-  // the click cannot or does not perform; every other state keeps plain Send.
+  // While running, show Stop for empty or blocked drafts. Name the delivery mode only when the enabled
+  // click would send a plain message, since uploads and command adjudication may prevent delivery.
   const primaryStops = running && steeringAvailable && !sending && (empty || blocked !== undefined)
   const primaryRetries = !running && subagent === null && empty && retryableFailure !== undefined
     && !pendingHumanInput && historyOpen && !submissionPending && !disabled && input.queue.length === 0
     && input.phase === 'plain' && retry !== undefined
+  const primaryResumesQueue = !running && steeringAvailable && empty && !disabled && !machineBusy
+    && input.phase === 'plain' && input.queue.length > 0 && resumeQueue !== undefined && !resumeQueueDenied
+  const primaryContinues = primaryRetries || primaryResumesQueue
   // Disabled native buttons may omit mouseleave; their tooltip must close from state.
   const primaryDisabled = primaryStops ? stopAction === undefined
-    : (!primaryRetries && empty) || disabled || machineBusy || uploadsPending
+    : (!primaryContinues && empty) || disabled || machineBusy || uploadsPending || (primaryResumesQueue && resumingQueue)
   const interruptible = running && steeringAvailable && sending
   const primarySubmitMode = resolveSubmitMode(busyEnter, running, 'enter', steeringAvailable)
   const plainMessageDraft = !empty && input?.phase === 'plain' && !draft.trimStart().startsWith('/')
-  const primaryLabel = primaryStops
+  const labelWithoutResume = primaryStops
     ? t('input.stop')
     : sending
       ? t('input.sending')
@@ -395,9 +379,23 @@ export const InputBar = memo(function InputBar({
         : running && steeringAvailable && !disabled && !uploadsPending && plainMessageDraft
           ? t(primarySubmitMode === 'steer' ? 'input.send.steer' : 'input.send.queue')
           : t('input.send')
+  const primaryLabel = primaryResumesQueue ? t('queue.resume') : labelWithoutResume
+  // Resuming a queue needs session/resumeQueue, which primaryResumesQueue already requires.
+  const sendDenied = promptDenied && !primaryResumesQueue
   const onPrimary = (): void => {
     if (primaryStops) {
       stopAction?.()
+      return
+    }
+    if (primaryResumesQueue) {
+      /* v8 ignore next -- defensive: the primary button is disabled while a queue resume is in flight. */
+      if (resumingQueue) return
+      setResumingQueue(true)
+      void resumeQueue().catch(() => {
+        showToast(t('queue.resumeFailed'))
+      }).finally(() => {
+        setResumingQueue(false)
+      })
       return
     }
     if (primaryRetries) {
@@ -565,7 +563,7 @@ export const InputBar = memo(function InputBar({
                 </button>
               </Tooltip>
             )}
-            {(primaryStops ? cancelDenied : promptDenied) ? null : (
+            {(primaryStops ? cancelDenied : sendDenied) ? null : (
               <Tooltip label={primaryStops ? t('input.stop') : primaryLabel} shortcutKeys={primaryStops ? stopKeys : undefined} side="top" delayMs={500} disabled={primaryDisabled} portal>
                 <button
                   type="button"
@@ -586,7 +584,7 @@ export const InputBar = memo(function InputBar({
                       <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeOpacity="0.35" strokeWidth="2" />
                       <path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
                     </svg>
-                  ) : primaryRetries ? (
+                  ) : primaryContinues ? (
                     <IconTriangleRightFillRegular size={16} className={css.continueIcon} />
                   ) : (
                     <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden>

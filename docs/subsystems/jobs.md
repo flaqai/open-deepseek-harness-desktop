@@ -91,6 +91,11 @@ interface JobSpec {
   /** One-line model-facing label (the command; the delegation description). */
   label: string
   /**
+   * Optional human-readable description shown as the UI heading when present
+   * (falling back to {@link label} when omitted or blank).
+   */
+  description?: string
+  /**
    * Owning session. Access is fenced by it, and the owner's live Agent must be
    * the one currently registered under that id: its disposal cancels and
    * awaits the job. Omitting the owner creates an unowned job, open to any
@@ -99,6 +104,12 @@ interface JobSpec {
   owner?: SessionId
   /** Creating tool invocation, retained in the durable lifecycle records. */
   toolCall?: JobToolCall
+  /**
+   * True when a foreground caller registers this job at start only so a
+   * timeout can promote it via {@link JobRegistry.detach}. Attached jobs stay
+   * out of the UI roster and model `job_list` until detached.
+   */
+  attached?: boolean
   /**
    * Optional UTF-8 byte cap for each complete model-facing completion notice or
    * output read, including controller status metadata. Independent of ring
@@ -150,7 +161,7 @@ interface JobHandle {
 }
 ```
 
-`JobHooks.done` resolves after the producer releases its resources, not merely when work finishes. A job whose result is a value rather than a stream — a workflow's rendered result — returns it as `JobOutcome.result`; the model's first read after settlement carries it once.
+`JobHooks.done` resolves after the producer releases its resources. A producer can return a final value in `JobOutcome.result`. The model receives it once, on its first read after settlement.
 
 ```ts type-equiv
 /** Hooks through which the runtime controls and observes producer work. */
@@ -188,9 +199,8 @@ interface JobOutcome {
    */
   exitCode?: number
   /**
-   * Return value for jobs whose result is a value rather than a stream (a
-   * workflow's rendered result, a subagent's report). The output ring carries
-   * the stream; this is handed out once by the model's next {@link JobRegistry.read}.
+   * Final value delivered once by the model's next {@link JobRegistry.read}.
+   * The output ring carries streamed output separately.
    */
   result?: string
 }
@@ -291,12 +301,19 @@ interface JobView {
   readonly kind: string
   /** The producer-supplied one-line label. */
   readonly label: string
+  /** Optional human-readable description shown as the UI heading when present. */
+  readonly description?: string
   /** Owning session; absent for an unowned job, which every caller can see. */
   readonly owner?: SessionId
   /** Producer-owned cap for complete model-facing notices and reads, in UTF-8 bytes. */
   readonly outputLimitBytes?: number
   /** Current lifecycle state. */
   readonly status: JobStatus
+  /**
+   * True while a foreground caller still awaits this job before promotion;
+   * absent once detached or for work started directly in the background.
+   */
+  readonly attached?: true
   /** The producer's live progress line (`3/10`, the current phase); cleared at settlement. */
   readonly progress?: string
   /** Terminal reason (`exit code: 3`); a recorded kill reason is merged in. */
@@ -349,8 +366,8 @@ The registry announces every commit through one filtered stream. Lifecycle event
  */
 type JobEvent =
   | {
-    /** Registration commit, progress line change, stopping transition, or removal from the visible set. */
-    readonly type: 'registered' | 'progress' | 'stopping' | 'removed'
+    /** Registration, progress, stopping, foreground detachment, or removal commit. */
+    readonly type: 'registered' | 'progress' | 'stopping' | 'detached' | 'removed'
     readonly job: JobView
   }
   | {
@@ -538,6 +555,15 @@ abstract kill(id: JobId, caller?: SessionId, reason?: string): 'requested' | 'al
  * @returns projection at settlement or timeout.
  */
 abstract wait(id: JobId, timeoutMs: number, caller?: SessionId, signal?: AbortSignal): Promise<JobView>
+
+/**
+ * Promote an attached foreground job into the background roster and announce
+ * `detached`. No-op when the job is already detached. Throws for an unknown
+ * or foreign job.
+ * @param id - job to detach.
+ * @param caller - detaching session checked against the owner.
+ */
+abstract detach(id: JobId, caller?: SessionId): void
 
 /**
  * Drop one settled job's record from the visible set and announce

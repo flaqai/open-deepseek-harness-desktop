@@ -240,9 +240,9 @@ interface FixtureFollowRequest {
   readonly assistantStream?: true
 }
 
-interface FixturePageRequest {
+interface FixtureEventsRequest {
   readonly address: FixtureSessionAddress
-  readonly throughSeq: number
+  readonly throughSeq?: number
   readonly beforeSeq?: number
   readonly maxMessages?: number
   readonly turnWindow?: FixtureTurnWindow
@@ -429,10 +429,11 @@ export interface FixtureViewerGrant {
  * only the write answers; the read rows keep the scripted snapshot shaped like the real one.
  */
 const FIXTURE_SESSION_READS = [
+  'agentPresets/label',
   'commands/list', 'fileReferences/list', 'goals/get', 'goals/edit',
   'goals/clear', 'goals/complete', 'goals/create', 'goals/pause', 'goals/resume', 'job/list', 'job/follow',
   'session/attachment', 'session/control', 'session/follow', 'session/list',
-  'session/page', 'session/projections', 'sessionReferenceResolver/candidates', 'skills/list',
+  'session/events', 'session/projections', 'sessionReferenceResolver/candidates', 'skills/list',
   'userQuestions/answer', 'userQuestions/attachWait', 'workspace/follow',
 ] as const
 
@@ -481,13 +482,7 @@ interface FixtureSessionApi {
   }): Promise<ConnectionRpcResult<unknown>>
   rename(request: { readonly sessionId: SessionId; readonly title: string }): Promise<ConnectionRpcResult<unknown>>
   fork(request: { readonly sessionId: SessionId; readonly atSeq?: number }): Promise<ConnectionRpcResult<unknown>>
-  history(request: {
-    readonly sessionId: SessionId
-    readonly throughSeq?: number
-    readonly beforeSeq?: number
-    readonly maxMessages?: number
-    readonly turnWindow?: FixtureTurnWindow
-  }): Promise<ConnectionRpcResult<unknown>>
+  events(request: FixtureEventsRequest): Promise<ConnectionRpcResult<unknown>>
   selectModel(request: {
     readonly sessionId: SessionId
     readonly provider: string
@@ -549,6 +544,8 @@ type WorkspaceFollowFrame =
     readonly type: 'baseline'
     readonly value: {
       readonly items: readonly WorkspaceView[]
+      /** Saved environments the reader may see; this fixture delivers none. */
+      readonly environments: readonly []
       readonly archivedSessionIds: readonly SessionId[]
       readonly pinnedSessionIds: readonly SessionId[]
     }
@@ -2212,6 +2209,7 @@ function createFixtureWorld(options: FixtureOptions): FixtureWorld {
     type: 'baseline',
     value: {
       items: workspaces.map(workspaceSnapshot),
+      environments: [],
       archivedSessionIds: [...archivedSessionIds],
       pinnedSessionIds: [...pinnedSessionIds],
     },
@@ -3433,8 +3431,9 @@ function createFixtureWorld(options: FixtureOptions): FixtureWorld {
       }
       return sessionOk({ sessionId: child.sessionId })
     },
-    history: async (request) => {
-      const log = logs.get(request.sessionId) ?? []
+    events: async (request) => {
+      const sessionId = request.address.kind === 'session' ? request.address.sessionId : request.address.childSessionId
+      const log = logs.get(sessionId) ?? []
       const throughSeq = request.throughSeq ?? log.length - 1
       const boundedLog = log.slice(0, throughSeq + 1)
       // Snapshot at request time, then deliver after the transit delay.
@@ -3444,7 +3443,7 @@ function createFixtureWorld(options: FixtureOptions): FixtureWorld {
       const delay = historyDelayMs
       if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay))
       if (doomed) throw new Error('fixture: simulated history transport failure')
-      return sessionOk(page)
+      return sessionOk({ cursor: throughSeq, ...page })
     },
     selectModel: (request) => {
       const selected: ModelSelection = {
@@ -3901,13 +3900,6 @@ function createFixtureWorld(options: FixtureOptions): FixtureWorld {
         })
       }
       if (title !== workspace.title) {
-        if (workspaces.some(candidate => candidate.workspaceId !== request.workspaceId && candidate.title === title)) {
-          return sessionErr({
-            code: 'workspace/name-conflict',
-            message: `workspace name '${title}' is already in use`,
-            details: { name: title },
-          })
-        }
         workspace.title = title
         workspace.updatedAt = new Date().toISOString()
         emitWorkspace({ type: 'upsert', workspace: workspaceSnapshot(workspace) })
@@ -4177,19 +4169,7 @@ function createFixtureWorld(options: FixtureOptions): FixtureWorld {
         case 'session/cancel': return sessionApi.cancel(
           request as Parameters<FixtureSessionApi['cancel']>[0],
         )
-        case 'session/page': {
-          const page = request as FixturePageRequest
-          const pageSessionId = page.address.kind === 'session'
-            ? page.address.sessionId
-            : page.address.childSessionId
-          return sessionApi.history({
-            sessionId: pageSessionId,
-            throughSeq: page.throughSeq,
-            ...page.beforeSeq === undefined ? {} : { beforeSeq: page.beforeSeq },
-            ...page.maxMessages === undefined ? {} : { maxMessages: page.maxMessages },
-            ...page.turnWindow === undefined ? {} : { turnWindow: page.turnWindow },
-          })
-        }
+        case 'session/events': return sessionApi.events(request as FixtureEventsRequest)
         case '$events/result': return Promise.resolve(answerRemoteEvent(parseFixtureRemoteEventResult(args)))
         case 'workspace/create': return workspaceApi.create(request as WorkspaceCreateRequest)
         case 'workspace/rename': return workspaceApi.rename(request as WorkspaceRenameRequest)

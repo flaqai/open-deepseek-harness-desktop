@@ -1,13 +1,7 @@
 /**
- * Body of the changes tab: the local changes of the Session's checkout in a
- * chosen scope, or the changes of one of its change requests, as one list of
- * file sections under a toolbar that jumps between files and switches the
- * layout. The view reads the changes when it opens, on each navigation, on
- * refresh, and when the change request's head or the checkout's `branch`
- * scope summary changes; a read keeps the previous changes on screen until it settles.
- * File sections receive values that keep their identity across renders, so a
- * render of the view redraws only the sections whose own values changed, and
- * an expanded file draws its lines once its section comes near the scrollport.
+ * Displays local or review changes while refreshing in place. Preserve unchanged file identities and defer
+ * expanded line rendering until the section approaches the viewport.
+ * @see [Use this package](../../README.md#use-this-package)
  */
 
 import {
@@ -16,7 +10,7 @@ import {
 } from 'react'
 import clsx from 'clsx'
 import {
-  Button, IconBranchOutlineRegular, IconChevronDownOutlineRegular, IconChevronsUpDownOutlineRegular, IconCompareSplitOutlineRegular,
+  Button, IconGitBranchOutlineRegular, IconChevronDownOutlineRegular, IconChevronsUpDownOutlineRegular, IconCompareSplitOutlineRegular,
   IconInfoOutlineRegular, IconNowrapFillRegular, IconWorkspaceTreeOutlineRegular,
   IconWrapFillRegular,
   Menu, Modal, Tooltip,
@@ -598,7 +592,7 @@ function LocalHeader({
   const row = useHeaderFold()
   return (
     <div ref={row} className={css.header}>
-      <span className={css.headerIcon}><IconBranchOutlineRegular size={15} /></span>
+      <span className={css.headerIcon}><IconGitBranchOutlineRegular size={15} /></span>
       <HeadMenu chosen={head} own={checkout?.branch ?? checkout?.commit ?? GIT_HEAD} missing={headMissing} visible={visible}
         list={listHeads} choose={chooseHead} t={t} />
       {scope === 'branch' ? <>

@@ -1,6 +1,8 @@
-import { readFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
-import { matchesUpdate, WindowsUpdate } from '../src/windows-update.ts'
+import { matchesUpdate, supportsWindowsArm64Migration, windowsArm64DependenciesCompatible, WindowsUpdate } from '../src/windows-update.ts'
 import type { DesktopReleaseDownloadStatus } from '../src/release-downloader.ts'
 import { createDesktopLifecycle } from '../src/window-lifecycle.ts'
 
@@ -83,4 +85,31 @@ it('ships the helper, gates silent installation on parent exit and refuses force
     previous = position
   }
   expect(installer).toMatch(/"DSHAUTO" ""[^]*automatic-update-refused[^]*Quit[^]*-Action stop/u)
+})
+
+it('offers a native download only to installed x64 builds running under Windows ARM translation', () => {
+  expect(supportsWindowsArm64Migration('win32', 'x64', true, true)).toBe(false)
+  expect(supportsWindowsArm64Migration('win32', 'x64', true, true, true)).toBe(true)
+  expect(supportsWindowsArm64Migration('win32', 'x64', true, false, true)).toBe(false)
+  expect(supportsWindowsArm64Migration('win32', 'x64', false, true, true)).toBe(false)
+  expect(supportsWindowsArm64Migration('win32', 'arm64', false, true, true)).toBe(false)
+  expect(supportsWindowsArm64Migration('darwin', 'x64', true, true, true)).toBe(false)
+})
+
+it('checks direct package CPU declarations and terminal prebuilds without executing plugins', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'dsh-migrate-'))
+  const profile = join(home, 'profiles', 'web')
+  const plugin = join(profile, 'node_modules', 'example')
+  try {
+    await mkdir(plugin, { recursive: true })
+    await writeFile(join(profile, 'package.json'), JSON.stringify({ dependencies: { example: '1.0.0' } }))
+    for (const cpu of [['x64'], ['!arm64']]) {
+      await writeFile(join(plugin, 'package.json'), JSON.stringify({ cpu }))
+      expect(await windowsArm64DependenciesCompatible(home)).toBe(false)
+    }
+    await writeFile(join(plugin, 'package.json'), JSON.stringify({ cpu: ['arm64', 'x64'] }))
+    expect(await windowsArm64DependenciesCompatible(home)).toBe(true)
+    await mkdir(join(profile, 'node_modules/node-pty/prebuilds/win32-x64'), { recursive: true })
+    expect(await windowsArm64DependenciesCompatible(home)).toBe(false)
+  } finally { await rm(home, { recursive: true, force: true }) }
 })

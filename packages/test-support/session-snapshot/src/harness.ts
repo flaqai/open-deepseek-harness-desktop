@@ -1,18 +1,7 @@
 /**
- * Shared subprocess harness for ACP snapshot suites. A library module driven by
- * the suite factory in ./suite.ts (and directly by harness-level specs); each
- * profile adapter names its own agent-under-test paths.
- *
- * It boots the REAL agent bin subprocess via the cordis Loader (so the
- * export-shape bug class stays guarded — see docs/postmortem/0001), drives it
- * over real ACP JSON-RPC stdio with a deterministic input script, tees raw
- * stdout (for the expected-output and purity checks) into an SDK client app,
- * and — in record mode — harvests the persisted session JSONL after a graceful
- * shutdown flush. The pure normalizers in ./normalize.ts turn the captured
- * stdout frames and the session-log events into stable, snapshot-able text.
- *
- * See packages/test-support/session-snapshot/README.md.
- *
+ * Drives the profile's agent over ACP stdio, capturing raw stdout alongside the SDK client. Recording
+ * reads the persisted log only after graceful shutdown flushes it.
+ * @see [Record, replay, and refresh](../README.md#record-replay-and-refresh)
  * @module @deepseek-ai/dsh-session-snapshot/harness
  */
 
@@ -212,6 +201,14 @@ export interface RunOptions {
    */
   workspaceParent?: string
   /**
+   * Length, in characters, of the generated cwd's JSON-quoted text. The harness
+   * resolves the parent directory and pads the generated basename to this
+   * length, so text that embeds the cwd has one size on every host. Unset
+   * leaves the basename unpadded. The run fails when the resolved parent
+   * leaves no room for that length.
+   */
+  cwdTextLength?: number
+  /**
    * Alternate live profile patch (absolute), overriding
    * {@link AgentUnderTest.configPath} for this run. Its basename still ends
    * in `cordis.yml` so the launcher can select the replay sibling.
@@ -236,6 +233,20 @@ export function snapshotSpillRoot(
   return `${root}/dsh-acp-snap-${key}`
 }
 
+/** Path prefix that `mkdtemp` extends into the generated cwd, padded when the run fixes the cwd text length. */
+function generatedCwdPrefix(opts: Pick<RunOptions, 'workspaceParent' | 'cwdTextLength'>): string {
+  const parent = opts.workspaceParent ?? tmpdir()
+  if (opts.cwdTextLength === undefined) return join(parent, 'acp-snap-cwd-')
+  // A resolved parent leaves the cwd one spelling. `mkdtemp` appends six
+  // characters, and JSON quoting is part of the text a session records.
+  const prefix = join(realpathSync.native(parent), 'acp-snap-cwd-')
+  const paddingLength = opts.cwdTextLength - JSON.stringify(`${prefix}XXXXXX`).length
+  if (paddingLength < 0) {
+    throw new Error(`snapshot-harness: the workspace parent leaves no room for a cwd text of ${opts.cwdTextLength} characters`)
+  }
+  return prefix + '-'.repeat(paddingLength)
+}
+
 /**
  * Run a scenario end-to-end against a freshly-spawned subprocess. Owns the
  * child and its generated dirs; always tears them down. Returns the captured stdout
@@ -246,7 +257,7 @@ export function snapshotSpillRoot(
  * @returns The captured stdout/stderr, session id, generated cwd, and harvested logs.
  */
 export async function runScenario(input: InputScript, opts: RunOptions): Promise<RunResult> {
-  const cwd = await mkdtemp(join(opts.workspaceParent ?? tmpdir(), 'acp-snap-cwd-'))
+  const cwd = await mkdtemp(generatedCwdPrefix(opts))
   const cwdAliases = [...new Set([realpathSync(cwd), realpathSync.native(cwd)])]
   const sessionsRoot = await mkdtemp(join(tmpdir(), 'acp-snap-sessions-'))
   let spillRoot: string | undefined
@@ -798,15 +809,8 @@ function latestOpenTurn(content: string): number | undefined {
 }
 
 /**
- * Harvest every latest-generation raw JSONL Session under a sessions root, parse each
- * header line, and return them ordered primary-first: the top-level session (no
- * `parentSession`) leads, then each subagent child by ascending `createdAt`.
- *
- * Snapshot configs select the JSONL backend's raw mode, which lays each immutable
- * generation beneath `<root>/<project>/<session-id>/`. Recursive collection
- * chooses the numerically highest generation for the primary and every child.
- * Returns `[]` if no log was
- * produced (a no-session scenario).
+ * Collect the highest numeric raw JSONL generation for each Session. Return the primary log before its
+ * children and an empty list for scenarios without a Session.
  */
 async function harvestSessionLogs(root: string): Promise<HarvestedLog[]> {
   let files: string[]
@@ -829,14 +833,8 @@ async function harvestSessionLogs(root: string): Promise<HarvestedLog[]> {
       content,
     })
   }
-  // Primary (no parentSession) first, then children by ascending createdAt. A
-  // scenario has exactly one top-level session. Subagent children are created
-  // synchronously and strictly sequentially, so their createdAt values are
-  // strictly ordered; the recordedId tiebreak only keeps a degenerate
-  // same-millisecond collision (unreachable here) deterministic. This harvest
-  // order must match the replay load order in dsh-llm-replay's loadSessionScripts
-  // so session.<n>.jsonl maps to the same child on record and replay — replay
-  // re-sorts childFiles by the same key, so the two stay consistent.
+  // Match replay ordering so each numbered fixture maps to the same child. Order children by creation
+  // time with recorded ID as the tie-breaker.
   logs.sort((a, b) => {
     const ap = Number(a.parentSession !== undefined)
     const bp = Number(b.parentSession !== undefined)

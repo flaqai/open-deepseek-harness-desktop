@@ -1,12 +1,8 @@
 /**
- * Adaptive directory picker, browser face. Both picking surfaces are always
- * registered Factory providers; this plugin synchronously reads the Host's
- * boot-time backend advertisement from the page and registers the unified
- * `directory.browser` Factory forwarding to the selected provider, plus an
- * occupant in each of ui-workspace's three directory-flow holes that renders
- * only that unified name. Access gating is unchanged from the provider
- * packages: browse occupies unconditionally, native only while the current
- * Peer may invoke `directoryPicker/pick`.
+ * Routes workspace directory requests through the provider advertised at boot. Browsing is always
+ * available when selected. Native selection additionally requires permission to invoke
+ * directoryPicker/pick.
+ * @see [What the browser does with the decision](../../README.md#what-the-browser-does-with-the-decision)
  * @module @deepseek-ai/dsh-host-directory-picker-auto/client
  */
 
@@ -41,7 +37,7 @@ function surfaceFor(kind: string): DirectoryFlowSurface | undefined {
   }
 }
 
-/** The unified definition and the three occupancies, each an effect of the calling fiber. */
+/** The unified definition and the four occupancies, each an effect of the calling fiber. */
 function* registrations(ctx: ClientContext, surface: DirectoryFlowSurface): Generator<() => void, void, void> {
   yield ctx.slots.registerFactory({
     name: 'directory.browser',
@@ -54,6 +50,8 @@ function* registrations(ctx: ClientContext, surface: DirectoryFlowSurface): Gene
     ctx.slots.register({ name: 'sidebar.workspaces.directoryFlow' }, DirectoryFlowOutlet))
   yield ctx.slots.inject('workspace.picker.directoryFlow', () =>
     ctx.slots.register({ name: 'workspace.picker.directoryFlow' }, DirectoryFlowOutlet))
+  yield ctx.slots.inject('workspace.dialogs.directoryFlow', () =>
+    ctx.slots.register({ name: 'workspace.dialogs.directoryFlow' }, DirectoryFlowOutlet))
 }
 
 /**

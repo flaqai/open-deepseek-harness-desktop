@@ -2,6 +2,9 @@ import { renderCustomInstruction } from '../src/prompt.ts'
 import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { AgentRegistry } from '@deepseek-ai/dsh-agent'
+import { MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { SystemPrompt, renderContextSections } from '@deepseek-ai/dsh-system-prompt'
 import { WorkspaceId } from '@deepseek-ai/dsh-workspace'
 import { updateVolatile } from '@deepseek-ai/cosmokit'
@@ -22,13 +25,16 @@ describe('custom instructions', () => {
       workspaces: { [workspaceId]: { activeVersion: 'p1', versions: [{ id: 'p1', text: 'Project.', createdAt: 2 }] } },
       diagnosticExport: { preference: 'ask' },
     })
+    await ctx.plugin(SessionStore)
+    await ctx.plugin(MemorySessionDataService)
+    await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(SystemPrompt, { includeHarnessIdentity: false })
     await ctx.plugin(AgentRegistry)
     ctx.provide('workspaceRegistry', {
-      list: () => [{ id: workspaceId, path: '/project' }],
+      list: () => [{ id: 'other', sessionIds: [] }, { id: workspaceId, sessionIds: ['owned'] }],
     } as never)
     apply(ctx, config)
-    const agent = { session: { header: { cwd: '/project' } }, ctx } as never
+    const agent = { session: { id: 'owned', header: { cwd: '/project' } }, ctx } as never
     await ctx.serial('agent/created', { agent, source: 'startup' })
     const sections = renderContextSections(await ctx.systemPrompt.assemble())
     expect(sections.map(section => section.name)).toEqual([

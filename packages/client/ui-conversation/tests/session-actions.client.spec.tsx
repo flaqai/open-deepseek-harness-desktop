@@ -9,7 +9,7 @@ import { bindSnapshotSelector, makeTranslate, responsiveHooks, themeHooks } from
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { EMPTY_CHAT_SNAPSHOT } from '@deepseek-ai/dsh-client-ui-chat/client'
 import type { SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { ConversationSnapshot, ConversationViewSnapshotMap } from '@deepseek-ai/dsh-client-ui-conversation/client'
+import type { ConversationSnapshot, ConversationViewSnapshotMap, PartialAssistant } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ConversationHeaderMenuContribution } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { zh as commonZh } from '@deepseek-ai/dsh-client-locale/src/locales/zh.ts'
@@ -43,8 +43,18 @@ const nodes = [
   },
 ] as const
 
-function snapshot(partial: typeof EMPTY_CHAT_SNAPSHOT.legacy.partial = null): ConversationSnapshot {
-  const chat = { ...EMPTY_CHAT_SNAPSHOT, legacy: { ...EMPTY_CHAT_SNAPSHOT.legacy, nodes, partial } }
+function snapshot(partial: PartialAssistant | null = null): ConversationSnapshot {
+  const data = partial === null ? nodes : [...nodes, partial]
+  const chat: typeof EMPTY_CHAT_SNAPSHOT = {
+    ...EMPTY_CHAT_SNAPSHOT, order: data.map((_, i) => String(i)),
+    nodes: {
+      ...EMPTY_CHAT_SNAPSHOT.nodes,
+      get: key => ({
+        key, id: key, target: 'chat', anchorSeq: Number(key), visibility: 'visible',
+        kind: key === '0' ? 'user' : 'assistant-step', data: data[Number(key)], location: { kind: 'session' },
+      }),
+    },
+  }
   const viewsByTarget: Partial<ConversationViewSnapshotMap> = { chat }
   return {
     views: {

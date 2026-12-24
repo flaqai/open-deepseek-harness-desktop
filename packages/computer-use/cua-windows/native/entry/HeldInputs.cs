@@ -4,7 +4,7 @@ using DeepSeek.Cua.Protocol;
 
 namespace DeepSeek.Cua.Windows;
 
-internal sealed class HeldInputs(Action<Win32.Input> send)
+internal sealed class HeldInputs(Action<Win32.Input> send, Action<Guid, HeldInputs.Target, bool>? onCleanupRelease = null)
 {
     internal readonly record struct Target(string AppHandle, nint Window, nint Recipient = 0);
     private sealed record Press(Guid Connection, Target Target, ushort Control, string Name, bool Keyboard, Func<bool> Up)
@@ -20,6 +20,14 @@ internal sealed class HeldInputs(Action<Win32.Input> send)
 
     private readonly object gate = new();
     private readonly List<Press> pressed = [];
+
+    internal void RequireMotionRoute(Guid connection, string app, nint window, bool system)
+    {
+        lock (gate)
+            if (pressed.Any(press => !press.Keyboard && press.Connection == connection && press.Target.AppHandle == app
+                && press.Target.Window == window && press.System != system))
+                throw new NativeFailure("INPUT_BUSY", "For moveBy, match useSystemInput to the held mouse button. No movement was sent.");
+    }
 
     internal void RequireAvailable(ushort control)
     {
@@ -134,9 +142,11 @@ internal sealed class HeldInputs(Action<Win32.Input> send)
                 var press = pressed[index];
                 if (press.Connection != connection) continue;
                 cancellation.ThrowIfCancellationRequested();
-                try { if (ReleaseAt(index)) released.Add(press.Describe()); }
-                catch (NativeFailure) when (!press.System) { pressed.RemoveAt(index); }
-                catch (NativeFailure error) { failures.Add(error.Message); }
+                try { if (!ReleaseAt(index)) continue; }
+                catch (NativeFailure) when (!press.System) { pressed.RemoveAt(index); continue; }
+                catch (NativeFailure error) { failures.Add(error.Message); continue; }
+                onCleanupRelease?.Invoke(connection, press.Target, press.Keyboard);
+                released.Add(press.Describe());
             }
             if (failures.Count != 0) throw new NativeFailure("INPUT_CLEANUP_FAILED", string.Join("; ", failures));
             return released.ToArray();

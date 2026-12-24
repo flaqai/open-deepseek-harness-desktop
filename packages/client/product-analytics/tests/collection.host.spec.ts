@@ -33,34 +33,56 @@ async function memoryContext(): Promise<Context> {
   return ctx
 }
 
-async function setup(enabled: boolean, environmentPolicy: { includeEnvironment?: boolean } = { includeEnvironment: true }) {
+async function setup(enabled: boolean | undefined, web = false,
+  environmentPolicy: { includeEnvironment?: boolean } = { includeEnvironment: true }) {
   const ctx = new Context()
+  if (web) ctx.provide('profileContext', { name: 'web' } as never)
   cleanup.push(() => ctx.fiber.dispose())
   const getDeviceIdentity = vi.fn().mockResolvedValue({ deviceId: 'login-device', userId: 'user-1', osVersion: 'fixture-os', ignored: 'private-field' })
   const emit = vi.fn<(record: ProductTelemetryRecord) => void>()
   ctx.provide('deepseekAccount', { getDeviceIdentity } as never)
   ctx.provide('webServer', {} as never)
   ctx.provide('productTelemetry', { emit } as never)
-  const fiber = await ctx.plugin(Analytics, { enabled, appVersion: 'test-version', ...environmentPolicy })
+  const fiber = await ctx.plugin(Analytics, { ...(enabled === undefined ? {} : { enabled }), appVersion: 'test-version', ...environmentPolicy })
   return { ctx, fiber, getDeviceIdentity, emit }
 }
+
+it.each([true, false])('requires opt-in before identity or environment lookup (web=%s)', async (web) => {
+  const b = await setup(undefined, web)
+  expect(b.ctx.productAnalytics.enabled()).toBe(false)
+  await b.ctx.productAnalytics.report({ eventName: 'desktop_app_launch', timestamp: 100, attributes: {} })
+  expect(b.getDeviceIdentity).not.toHaveBeenCalled()
+  expect(collectEnvironment).not.toHaveBeenCalled()
+  expect(b.emit).not.toHaveBeenCalled()
+})
+
+it('adds the Host environment and current identity to Web interactions', async () => {
+  const b = await setup(true, true)
+  await b.ctx.productAnalytics.report({
+    eventName: 'code_work_view_toggle', timestamp: 101, attributes: { is_enabled: true },
+  })
+  expect(b.emit).toHaveBeenCalledExactlyOnceWith({
+    eventName: 'code_work_view_toggle', body: 'code_work_view_toggle', timestamp: 101,
+    attributes: {
+      ...commonEnvironment, client_type: 'web', is_enabled: true,
+      device_id: 'login-device', user_id: 'user-1', app_version: 'test-version',
+    },
+  })
+})
 
 it('disabled collection does not read identity or submit an event', async () => {
   const b = await setup(false)
   expect(b.ctx.productAnalytics.enabled()).toBe(false)
-  await b.ctx.productAnalytics.report({ eventName: 'desktop_app_launch', timestamp: 100, attributes: {} })
-  expect(collectEnvironment).not.toHaveBeenCalled()
-  expect(b.getDeviceIdentity).not.toHaveBeenCalled()
   expect(b.emit).not.toHaveBeenCalled()
 })
 
 it('keeps the existing metadata range without an explicit environment opt-in', async () => {
-  const b = await setup(true, {})
+  const b = await setup(true, false, {})
   await b.ctx.productAnalytics.report({ eventName: 'desktop_app_launch', timestamp: 100, attributes: {} })
   expect(collectEnvironment).not.toHaveBeenCalled()
   expect(b.emit).toHaveBeenCalledExactlyOnceWith({
     eventName: 'desktop_app_launch', body: 'desktop_app_launch', timestamp: 100,
-    attributes: { device_id: 'login-device', user_id: 'user-1', os_version: 'fixture-os', app_version: 'test-version' },
+    attributes: { client_type: 'desktop', device_id: 'login-device', user_id: 'user-1', os_version: 'fixture-os', app_version: 'test-version' },
   })
 })
 
@@ -70,7 +92,7 @@ it('reuses login identity and copies only approved common fields', async () => {
   expect(b.getDeviceIdentity).toHaveBeenCalledWith()
   expect(b.emit).toHaveBeenCalledExactlyOnceWith({
     eventName: 'auth_page_click', body: 'auth_page_click', timestamp: 100,
-    attributes: { ...commonEnvironment, button_name: 'sign_in', device_id: 'login-device', user_id: 'user-1', app_version: 'test-version' },
+    attributes: { ...commonEnvironment, client_type: 'desktop', button_name: 'sign_in', device_id: 'login-device', user_id: 'user-1', app_version: 'test-version' },
   })
   expect(JSON.stringify(b.emit.mock.calls)).not.toContain('private-')
   expect(b.emit.mock.calls[0]![0].attributes).not.toHaveProperty('missing_fields')
@@ -80,7 +102,7 @@ it('missing identity does not discard an otherwise valid event', async () => {
   const b = await setup(true)
   b.getDeviceIdentity.mockRejectedValueOnce(new Error('credential store unavailable'))
   await b.ctx.productAnalytics.report({ eventName: 'plugin_add_button_click', timestamp: 100, attributes: {} })
-  expect(b.emit.mock.calls[0]?.[0].attributes).toEqual({ ...commonEnvironment, app_version: 'test-version' })
+  expect(b.emit.mock.calls[0]?.[0].attributes).toEqual({ ...commonEnvironment, client_type: 'desktop', app_version: 'test-version' })
 })
 
 it('unload suppresses an identity lookup that settles after disposal', async () => {
@@ -137,8 +159,10 @@ it('writes the selected event through the real exporter to an isolated collector
   expect(captures[0]).not.toContain('app_version')
 })
 
-it.each([true, false])('collects live manual and automatic compaction only when enabled: %s', async (enabled) => {
-  const b = await setup(enabled)
+it.each([
+  ['desktop', true], ['desktop', false], ['web', true], ['web', false],
+] as const)('collects manual and automatic compaction on %s with collection enabled: %s', async (profile, enabled) => {
+  const b = await setup(enabled, profile === 'web')
   const session = await createUnpublishedSession(await memoryContext(), { id: brandString<SessionId>('analytics-compaction') })
   b.ctx.emit('session/event', session, { type: 'turn/start', seq: SessionSeq(0), time: 0, data: { turn: 1 } })
   for (const turn of [null, 1]) {
@@ -146,6 +170,11 @@ it.each([true, false])('collects live manual and automatic compaction only when 
       data: { compactionId: brandString<CompactionId>('analytics-compaction'), turn } })
   }
   if (enabled) await vi.waitFor(() => { expect(b.emit).toHaveBeenCalledTimes(2) })
+  for (const [event] of b.emit.mock.calls) {
+    expect(event.eventName).toBe('context_compression')
+    expect(event.attributes?.client_type).toBe(profile)
+    expect(event.attributes?.session_id).toBe(session.id)
+  }
   expect(b.emit.mock.calls.map(([event]) => event.attributes?.trigger_type)).toEqual(enabled ? ['manual', 'auto'] : [])
   expect(b.getDeviceIdentity).toHaveBeenCalledTimes(enabled ? 2 : 0)
 })

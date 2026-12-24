@@ -43,7 +43,7 @@ export async function verifyPackagedTreeLinks(source) {
 
 export async function createPackagedArchive(source, archive, installedName = basename(archive)) {
   const root = basename(source)
-  if (!/^desktop-(?:runtime|prebuilt)-(?:darwin-(?:arm64|x64)|linux-x64|win32-x64)$/u.test(root)) {
+  if (!/^desktop-(?:runtime|prebuilt)-(?:darwin-(?:arm64|x64)|linux-x64|win32-(?:arm64|x64))$/u.test(root)) {
     throw new Error(`desktop archive: invalid source root ${root}`)
   }
   if (!/^[a-z0-9][a-z0-9.-]*\.tar$/u.test(installedName)) throw new Error(`desktop archive: invalid installed name ${installedName}`)

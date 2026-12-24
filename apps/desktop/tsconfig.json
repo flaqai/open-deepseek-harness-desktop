@@ -12,6 +12,7 @@
     "src"
   ],
   "references": [
+    { "path": "../../packages/credentials/credentials-local" },
     {
       "path": "../../packages/util/error"
     },

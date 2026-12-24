@@ -1,6 +1,7 @@
 /** Verified, proxy-aware download and system-assisted opening of desktop Release installers. */
 
 import { createHash, type Hash } from 'node:crypto'
+import { createReadStream } from 'node:fs'
 import { mkdir, open, rename, rm, type FileHandle } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { DesktopReleaseStatus } from './release-checker.ts'
@@ -128,7 +129,7 @@ export function installerAssetName(platform: NodeJS.Platform, arch: string, runn
     const targetArch = arch === 'x64' && runningUnderARM64Translation ? 'arm64' : arch
     return `DeepSeek-Harness-macos-${targetArch}.dmg`
   }
-  if (platform === 'win32' && arch === 'x64') return 'DeepSeek-Harness-windows-x64.exe'
+  if (platform === 'win32' && (arch === 'x64' || arch === 'arm64')) return `DeepSeek-Harness-windows-${arch}.exe`
   return undefined
 }
 
@@ -379,6 +380,7 @@ export class DesktopReleaseDownloader {
   #abortController: AbortController | undefined
   #readyPath: string | undefined
   #readyChecksum: string | undefined
+  #arm64Offer: Extract<DesktopReleaseStatus, { phase: 'available' }> | undefined
   #selectedRelease: Extract<DesktopReleaseStatus, { phase: 'available' }> | undefined
   readonly #listeners = new Set<(status: DesktopReleaseDownloadStatus) => void>()
   readonly #apiFetch: ReleaseFetch
@@ -398,6 +400,7 @@ export class DesktopReleaseDownloader {
     this.#background = new BackgroundReleaseDownloads(false, () => {
       const release = this.options.getRelease()
       if (release.phase !== 'available' || (this.#running !== undefined && !this.#matchesSelection(release))) return false
+      if (this.#status.phase === 'ready' && this.#matchesSelection(release)) return true
       this.startInBackground()
       return true
     })
@@ -419,7 +422,10 @@ export class DesktopReleaseDownloader {
   }
 
   #matchesSelection(release: Extract<DesktopReleaseStatus, { phase: 'available' }>): boolean {
-    const selected = this.#selectedRelease
+    return this.#sameRelease(release, this.#selectedRelease)
+  }
+
+  #sameRelease(release: Extract<DesktopReleaseStatus, { phase: 'available' }>, selected: Extract<DesktopReleaseStatus, { phase: 'available' }> | undefined): boolean {
     return selected !== undefined && selected.latestVersion === release.latestVersion
       && selected.tagName === release.tagName && (selected.source ?? 'github') === (release.source ?? 'github')
   }
@@ -449,27 +455,65 @@ export class DesktopReleaseDownloader {
     this.#background.observe(release)
   }
 
+  /** Probe only from the manual update path, without changing the same-architecture default. */
+  async windowsArm64Available(): Promise<boolean> {
+    const release = this.options.getRelease()
+    this.#arm64Offer = undefined
+    const busy = (): boolean => this.#running !== undefined
+    if (this.options.platform !== 'win32' || this.options.arch !== 'x64'
+      || release.phase !== 'available' || busy()) return false
+    const file = 'DeepSeek-Harness-windows-arm64.exe'
+    try {
+      if (release.source === 'cnb') await this.#cnbInstaller(release.latestVersion, release.tagName, file)
+      else await this.#githubInstaller(release.latestVersion, release.tagName, file, new AbortController().signal)
+      const current = this.options.getRelease()
+      if (current.phase !== 'available' || !this.#sameRelease(current, release) || busy()) return false
+      this.#arm64Offer = release
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  /** The main process checks native Windows architecture and explicit consent before requesting this transfer. */
+  startWindowsArm64Migration(): Promise<DesktopReleaseDownloadStatus> {
+    const release = this.options.getRelease()
+    const offer = this.#arm64Offer
+    this.#arm64Offer = undefined
+    if (this.options.platform !== 'win32' || this.options.arch !== 'x64' || this.#running
+      || release.phase !== 'available' || !this.#sameRelease(release, offer)) {
+      return Promise.reject(new Error('Windows ARM64 migration unavailable'))
+    }
+    return this.#startTransfer('DeepSeek-Harness-windows-arm64.exe')
+  }
+
   /** Start or join the current verified installer download. */
   start(): Promise<DesktopReleaseDownloadStatus> {
+    return this.#startTransfer(this.#assetName)
+  }
+
+  #startTransfer(assetName: string | undefined): Promise<DesktopReleaseDownloadStatus> {
     if (this.#running !== undefined) return this.#running
     const release = this.options.getRelease()
-    if (this.#assetName === undefined) return Promise.resolve(this.#publish({ phase: 'unsupported' }))
+    if (assetName === undefined) return Promise.resolve(this.#publish({ phase: 'unsupported' }))
     if (this.#status.phase === 'ready' && (release.phase === 'checking' || release.phase === 'idle' || release.phase === 'error')) {
       return Promise.resolve(this.#status)
     }
     if (release.phase !== 'available') {
       return Promise.resolve(this.#publish({ phase: 'error', message: 'No downloadable Release is currently selected.' }))
     }
-    if (this.#status.phase === 'ready' && this.#matchesSelection(release)) {
+    if (this.#status.phase === 'ready' && this.#status.fileName === assetName && this.#matchesSelection(release)) {
       return Promise.resolve(this.#status)
     }
     this.#selectedRelease = release
+    this.#readyPath = undefined
+    this.#readyChecksum = undefined
     const controller = new AbortController()
     this.#abortController = controller
     this.#publish({ phase: 'resolving', version: release.latestVersion })
     this.#running = (release.source === 'cnb'
-      ? this.#downloadCnb(release.latestVersion, release.tagName, this.#assetName, controller.signal)
-      : this.#download(release.latestVersion, release.tagName, this.#assetName, controller.signal))
+      ? this.#downloadCnb(release.latestVersion, release.tagName, assetName, controller.signal)
+      : this.#download(release.latestVersion, release.tagName, assetName, controller.signal))
       .catch((error: unknown) => {
         if (isAbortError(error)) return this.#publish({ phase: 'cancelled', version: release.latestVersion })
         return this.#publish({ phase: 'error', version: release.latestVersion, message: errorMessage(error) })
@@ -504,10 +548,33 @@ export class DesktopReleaseDownloader {
     await this.#running
   }
 
-  /** Open a checksum-verified installer through the operating system. */
-  async open(): Promise<{ error: string }> {
+  /** A cross-architecture installer must never use the automatic installation path. */
+  get windowsArm64MigrationReady(): boolean {
+    return this.options.platform === 'win32' && this.options.arch === 'x64'
+      && this.#status.phase === 'ready' && this.#status.fileName === 'DeepSeek-Harness-windows-arm64.exe'
+  }
+
+  /** Open a checksum-verified installer through the operating system.
+   * @param prepareMigration - Main-process backup and idle checks before an explicit architecture change.
+   * @returns A user-visible error or an empty error on successful handoff.
+   */
+  async open(prepareMigration?: () => Promise<boolean>): Promise<{ error: string }> {
     if (this.#status.phase !== 'ready' || this.#readyPath === undefined) {
       return { error: 'The installer has not finished downloading.' }
+    }
+    if (this.windowsArm64MigrationReady) {
+      const blocked = { error: 'Windows ARM64 migration blocked. Check active tasks, plugin dependencies and backups.' }
+      if (!prepareMigration) return blocked
+      try {
+        const installer = await this.#verifyWindowsInstaller('DeepSeek-Harness-windows-arm64.exe')
+        const hash = createHash('sha256')
+        for await (const chunk of createReadStream(installer.path)) hash.update(chunk as Buffer)
+        if (hash.digest('hex') !== installer.sha256 || !await prepareMigration()) return blocked
+        const current = this.options.getRelease()
+        if (current.phase !== 'available' || !this.#matchesSelection(current)
+          || this.#readyPath !== installer.path || this.#readyChecksum !== installer.sha256) return blocked
+        return { error: await this.options.openPath(installer.path) }
+      } catch { return blocked }
     }
     if (this.#selectedRelease?.source === 'cnb') {
       const readyRelease = this.#selectedRelease
@@ -698,11 +765,15 @@ export class DesktopReleaseDownloader {
 
   /** Revalidate availability and digest at the original source before an unattended launch. */
   async verifiedWindowsInstaller(): Promise<{ path: string; sha256: string; version: string }> {
+    return this.#verifyWindowsInstaller(this.#assetName)
+  }
+
+  async #verifyWindowsInstaller(fileName: string | undefined): Promise<{ path: string; sha256: string; version: string }> {
     const release = this.#selectedRelease
     const path = this.#readyPath
-    const fileName = this.#assetName
     const current = this.options.getRelease()
-    if (this.#status.phase !== 'ready' || !release || !path || fileName !== 'DeepSeek-Harness-windows-x64.exe'
+    if (this.#status.phase !== 'ready' || !release || !path || this.options.platform !== 'win32'
+      || !fileName || this.#status.fileName !== fileName
       || current.phase !== 'available' || !this.#matchesSelection(current)) {
       throw /* plain-error: internal downloader state, not a wire response */ new Error('No verified Windows installer')
     }

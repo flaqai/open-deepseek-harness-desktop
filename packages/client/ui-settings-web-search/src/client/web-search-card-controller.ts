@@ -1,30 +1,8 @@
 /**
- * The web search and fetch page's staged form over three settings namespaces:
- * `web`, whose `searchProvider` and `fetchProvider` the two provider menus
- * write, `web-deepseek-api` for the DeepSeek Search and Fetch APIs, and
- * `web-search-deepseek` for legacy Messages search.
- *
- * A selection equal to the deployment's composed value clears the override
- * instead of storing a copy of it, and while the deployment composes no
- * provider for a capability its menu also offers automatic selection, which
- * clears the override. The menus offer the providers the Host reports through
- * `web/listProviders`, the official ones first in a fixed order and the rest
- * in registration order, plus a selected id the Host no longer registers. A
- * failed read is reported on the page with a retry.
- *
- * The DeepSeek Search and Fetch APIs take no credential values here: each
- * has a billing menu, written to `searchBilling` or `fetchBilling`, that
- * chooses which DeepSeek credential it sends. Their own endpoint fields are
- * YAML-only: the page reads them to report that they override billing and
- * never writes them. Legacy Messages search keeps its key control.
- *
- * The legacy key's literal never rides a response, so the page learns only
- * whether one is configured and writes it through the credentials domain,
- * addressed by the reference `web-search-deepseek.apiKeyEnv` names. A key
- * draft belongs to the reference its control addressed when it was typed: it
- * is dropped when that reference changes or the page stops showing the
- * control, and a save writes it under that reference. The key is still staged
- * with the rest of the form, so one save covers everything the page shows.
+ * Stages provider, billing and legacy key changes together. Selecting a deployment default clears the
+ * override. Endpoint overrides are read-only here. Never save a legacy key draft after its credential
+ * reference changes or its control disappears.
+ * @see [Understand the implementation](../../README.md#understand-the-implementation)
  */
 
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
@@ -184,6 +162,8 @@ export interface WebSearchCardState extends SettingsFormShell {
    * incomplete.
    */
   providersFailed: boolean
+  /** Both menus share the same pending provider read. */
+  providersRetrying: boolean
   /** The Search section. */
   search: WebProviderSectionState<WebSearchKind>
   /** The Fetch section. */
@@ -273,15 +253,16 @@ export class WebSearchCardController {
   private droppingDraft = false
   private providers: ProviderList | undefined
   private providersFailed = false
+  private providersRetrying = false
   private providerReadSequence = 0
   private selectionServed = false
   private disposed = false
 
   /**
    * @param scopes - the bound settings scopes for the page's namespaces.
-   * @param ctx - the page plugin's context, whose `remote.credentials` namespace
+   * @param ctx - the page plugin's context, whose `remote:credentials` namespace
    * answers for the credential the legacy key control references, and whose
-   * `remote.web` namespace lists the registered providers.
+   * `remote:web` namespace lists the registered providers.
    */
   constructor(
     private readonly scopes: WebSearchCardScopes,
@@ -458,6 +439,7 @@ export class WebSearchCardController {
       ...shell,
       selectionBlocked: shell.invalid || shell.failed,
       providersFailed: this.providersFailed,
+      providersRetrying: this.providersRetrying,
       search: {
         selected: searchSelected,
         options: this.options('search', searchSelected),
@@ -501,10 +483,15 @@ export class WebSearchCardController {
   private async readProviders(): Promise<void> {
     if (this.disposed) return
     const sequence = ++this.providerReadSequence
+    if (this.providersFailed && !this.providersRetrying) {
+      this.providersRetrying = true
+      this.publish()
+    }
     const response = await this.ctx.remote.web.listProviders()
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- dispose() can run during the await.
     if (this.disposed || sequence !== this.providerReadSequence) return
     if (response.ok) this.providers = response.value
+    this.providersRetrying = false
     this.providersFailed = !response.ok
     this.publish()
   }

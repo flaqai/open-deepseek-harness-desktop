@@ -123,6 +123,7 @@ export interface DesktopCapabilities {
   harnessVersion: string
   launchAtLoginAvailable: boolean
   silentUpdateAvailable?: boolean
+  windowsArm64MigrationAvailable?: boolean
   sourceUpdateAvailable: boolean
   commandLineAvailable: boolean
   developmentRecoveryAvailable: boolean
@@ -254,6 +255,7 @@ export interface DesktopReleasesBridge {
   onStatus(callback: (status: DesktopReleaseStatus) => void): () => void
   openDownload(releaseUrl: string): Promise<{ error: string }>
   getDownloadStatus(): Promise<DesktopReleaseDownloadStatus>
+  downloadWindowsArm64?(version: string, tag: string, source: 'github' | 'cnb'): Promise<DesktopReleaseDownloadStatus>
   startDownload(): Promise<DesktopReleaseDownloadStatus>
   cancelDownload(): Promise<DesktopReleaseDownloadStatus>
   openInstaller(): Promise<{ error: string }>

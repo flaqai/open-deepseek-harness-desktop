@@ -182,9 +182,22 @@ describe('retry and principal persistence merge acknowledgement', () => {
 
   it('joins both parent chains into one current tip per affected root', () => {
     const history = loadPersistenceHistory(fileURLToPath(new URL('..', import.meta.url)))
+    const records = new Map(history.entries.map(entry => [entry.record.id, entry.record]))
     for (const root of read(mergeId).snapshot.roots) {
-      expect(history.tips.get(root.key)?.id).toBe(mergeId)
-      expect(history.tips.get(root.key)?.root?.digest).toBe(root.digest)
+      // Later releases can advance the tip. The reviewed merge must remain
+      // reachable from it, including when it is the secondary predecessor.
+      const pending = new Set([history.tips.get(root.key)!.id])
+      for (const id of pending) {
+        const change = records.get(id)!.changes.find(item => item.root === root.key)!
+        if (change.previous !== null) pending.add(change.previous)
+        for (const parent of change.mergedPrevious ?? []) pending.add(parent)
+      }
+      expect(pending).toContain(mergeId)
+      expect(records.get(mergeId)!.changes.find(item => item.root === root.key)).toMatchObject({
+        previous: '2026-10-27-retry-control-input',
+        mergedPrevious: ['2026-10-28-nas-liveshare-principal-merge'],
+        after: root.digest,
+      })
     }
   })
 })

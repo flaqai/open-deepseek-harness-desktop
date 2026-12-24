@@ -36,6 +36,7 @@ export const KNOWN_SESSION_EVENT_TYPES: ReadonlySet<string> = new Set([
   'compaction/summary',
   'deliverables/presented',
   'developer/message',
+  'environment/change',
   'external-tools/resolved',
   'feedback/message-delete',
   'feedback/message-put',

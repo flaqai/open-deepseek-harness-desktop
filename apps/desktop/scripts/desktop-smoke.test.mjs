@@ -27,6 +27,7 @@ test('accepts only the fixed stages, targets, and trailing preview flag', () => 
 
 test('contracts preserve each platform check and add shared runner checks', () => {
   const basenames = target => createSmokePlan({ stage: 'contracts', target }).steps[0].args.map(arg => arg.replaceAll('\\', '/').split('/').at(-1))
+  assert.deepEqual(basenames('windows-arm64'), basenames('windows-x64'))
   assert.deepEqual(basenames('windows-x64'), ['--test', 'runtime-deploy-config.test.mjs', 'prepare-windows-installer-tools.test.mjs', 'collect-windows-smoke-evidence.test.mjs',
     'windows-package-candidate.test.mjs', 'smoke-windows-zip.test.mjs', 'electron-package-probe.test.mjs', 'desktop-upgrade-evidence.test.mjs', 'desktop-smoke.test.mjs'])
   assert.deepEqual(basenames('macos-arm64'), ['--test', 'smoke-macos-package.test.mjs', 'electron-package-probe.test.mjs', 'desktop-upgrade-evidence.test.mjs', 'desktop-smoke.test.mjs'])
@@ -64,6 +65,8 @@ test('package and unpacked plans retain exact artifact paths and acceptance scop
   assert.deepEqual(windows.steps[0].args.slice(1), ['verify', repositoryRoot,
     join(repositoryRoot, '.artifacts/desktop-windows/DeepSeek-Harness-windows-x64.exe'),
     join(repositoryRoot, '.artifacts/bundled-plugin-snapshot'), join(repositoryRoot, '.artifacts/desktop-windows/windows-package-candidate.json')])
+  const arm = createSmokePlan({ stage: 'package', target: 'windows-arm64' })
+  assert.equal(arm.steps[0].args[3], join(repositoryRoot, '.artifacts/desktop-windows/DeepSeek-Harness-windows-arm64.exe'))
   assert.equal(windows.steps[2].always, true)
   assert.equal(createSmokePlan({ stage: 'unpacked', target: 'windows-x64' }).scope, 'native-unpacked')
   for (const arch of ['arm64', 'x64']) {

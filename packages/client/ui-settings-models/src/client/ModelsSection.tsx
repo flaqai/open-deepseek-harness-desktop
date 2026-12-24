@@ -1,35 +1,18 @@
 /**
- * Models settings section: the provider rows joined from the configurable
- * directory, settings namespaces, and credential states, with one editor
- * card at a time. Rows retain the account-first order supplied by the store
- * and expose only confirmed API-key state: a solid dot when the key is
- * configured, and a dot beside its wording when it is missing. A row whose
- * editor is open becomes the editing surface itself, under its own name, and
- * offers no second Edit. A whole-section provider without a
- * configured key renders as its open setup card instead of a row, but only in
- * the first-run posture — no provider on the page can serve requests yet — and
- * only until the user closes that card. The add flow is one card behind one
- * button: a mode switch chooses between adopting a dormant directory provider
- * (the catalog select over the provider editor) and declaring a custom model
- * API (the create form). A panel mounts the first time its mode is shown and
- * stays mounted, hidden, while the card is open and its mode stays offered,
- * so switching modes discards neither draft and an unvisited mode costs
- * nothing; the switch holds still while either panel has a write or an
- * endpoint interrogation in flight, since a switch underneath one would
- * orphan the answer. Each card kind owns its own open state, so closing one
- * never discards a draft in another. Every
- * mutation writes through the wire, while a provider removal first requires
- * confirmation; the page re-renders from pushed invalidations or the
- * post-apply reload.
+ * Shows confirmed credential state and opens provider editors in place. Keep visited add panels mounted so
+ * switching preserves drafts. Prevent switching during a write or endpoint check so the initiating panel
+ * receives the result.
+ * @see [Adding and deleting providers](../../README.md#adding-and-deleting-providers)
  */
 
-import { useCallback, useId, useState } from 'react'
+import { useCallback, useId, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button, IconPlusOutlineRegular, Modal, SegmentedControl, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { InjectFace, PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { LlmNativeAuth, SettingsNamespaceView } from '@deepseek-ai/dsh-api-remotes/client'
 // Type-only: pulls this package's SlotMap merge (the two Models child slots).
 import type {} from './slot-contract.ts'
+import { AuxiliaryModels, auxiliaryActions } from './AuxiliaryModels.tsx'
 import { CustomProviderCard } from './CustomProviderCard.tsx'
 import { deriveKeyRef, PI_AI_ADAPTER_NS, PI_AI_PROFILE_PATH, protocolChoices, providerUsable, reasoningLevelChoices } from './store.ts'
 import type { ModelsSettingsStore, ProviderRow } from './store.ts'
@@ -294,6 +277,10 @@ export function ModelsSection(props: ModelsSectionProps): ReactNode {
 
 function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderSlot: ModelsRenderSlot }): ReactNode {
   const { controller, operations, schema, t } = injected
+  const auxiliary = useMemo(() => ({
+    ...auxiliaryActions(controller, operations),
+    reload: () => controller.reloadAuxiliary(),
+  }), [controller, operations])
   const snapshot = injected.useSnapshot(value => value)
   const state = { ...snapshot, rows: snapshot.rows.map(row => row.entry.provider === 'deepseek-account'
     ? { ...row, entry: { ...row.entry, displayName: t('deepSeekAccount') } } : row) }
@@ -826,6 +813,9 @@ function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderS
           </div>
         )}
       </div>
+      {state.auxiliary !== undefined && (
+        <AuxiliaryModels {...auxiliary} data={state.auxiliary} readOnly={!state.writable} loading={state.status !== 'ready'} t={t} />
+      )}
       {renderSlot('settings.models.footer', {})}
       <Modal
         open={deleteTarget !== undefined}

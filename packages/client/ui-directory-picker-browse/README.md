@@ -1,5 +1,5 @@
 ---
-description: "In-app directory-browsing surface: provider of the directory.browser.web Component Factory, the Miller-column Select Workspace Directory dialog used by workspace directory flows."
+description: "In-app directory-browsing surface: provider of the directory.browser.web Component Factory, the Miller-column Select folder dialog used by workspace directory flows."
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-This package provides the in-app directory-browsing surface for the Web GUI as the reusable Component Factory `directory.browser.web`: a Select Workspace Directory dialog that lists, navigates, and creates folders through the Host, with no operating-system chooser involved. The web-app roster registers the Factory in every browser independently of which backend the Host mounted; [`dsh-host-directory-picker-auto`](../../host/directory-picker-auto/README.md)'s browser half selects it and fills the three directory-flow holes declared by `ui-workspace`. Choose the browse interaction when the browser is remote or in-process and no local OS chooser exists; local deployments may prefer [`-native`](../ui-directory-picker-native/README.md).
+This package provides the in-app directory-browsing surface for the Web GUI as the reusable Component Factory `directory.browser.web`: a Select folder dialog that lists, navigates, and creates folders through the Host, with no operating-system chooser involved. The web-app roster registers the Factory in every browser independently of which backend the Host mounted; [`dsh-host-directory-picker-auto`](../../host/directory-picker-auto/README.md)'s browser half selects it and fills the four directory-flow holes declared by `ui-workspace`. Choose the browse interaction when the browser is remote or in-process and no local OS chooser exists; local deployments may prefer [`-native`](../ui-directory-picker-native/README.md).
 
 ## Table of Contents
 
@@ -39,7 +39,7 @@ Step through folders, edit the path directly, or filter the last pane by prefix;
 <details>
 <summary>Implementation internals — click to expand</summary>
 
-The dialog is this package's `DirectoryBrowser.tsx`, a 680×500 Miller-column view (clamped on short or narrow viewports) built from ui-primitives atoms; the owner supplies the listing call and optionally child creation, and workspace picks reach the Host `listDirectory` and `createDirectory` primitives through `ctx.uiWorkspace`. Its copy lives in this package's `directory-browser` locale namespace, whose typed dictionaries in `locales.ts` register in one call. `ctx.slots.registerFactory()` installs two definitions: `directory.browser.web`, with `DirectoryFlowOwnerProps` as input props and `BrowseFlowInjected` (the listing/creation callbacks and translated copy) as its injected face, and `directory.browser.dialog`, which accepts any owner's listing source and optional creation call while injecting this package's translated labels. Both depend on no parent declaration and live for this plugin's fiber. Browse failures stay inside the dialog's own alert surfaces, so neither definition drives the owner's `onError` arm. The node half is an empty `apply` that keeps the plugin on the host roster.
+The dialog is this package's `DirectoryBrowser.tsx`, a 680×500 Miller-column view (clamped on short or narrow viewports) built from ui-primitives atoms; the owner supplies the listing call and optionally child creation, and workspace picks reach the Host `listDirectory` and `createDirectory` primitives through `ctx.uiWorkspace`. Its copy lives in this package's `directory-browser` locale namespace, whose typed dictionaries in `locales.ts` register in one call. `ctx.slots.registerFactory()` installs two definitions: `directory.browser.web`, with `DirectoryFlowOwnerProps` as input props and `BrowseFlowInjected` (the listing/creation callbacks and translated copy) as its injected face, and `directory.browser.dialog`, which accepts any owner's listing source and optional creation call while injecting this package's translated labels. An owner whose source the dialog's own title does not describe, such as another machine, passes a localized `title`, which replaces the dialog's heading and accessible name. Both depend on no parent declaration and live for this plugin's fiber. Browse failures stay inside the dialog's own alert surfaces, so neither definition drives the owner's `onError` arm. The node half is an empty `apply` that keeps the plugin on the host roster.
 
 The New folder and Cancel actions use the shared [Button](../ui-primitives/README.md)'s inset hairline, which preserves their layout border and keeps the stroke complete at fractional button widths.
 

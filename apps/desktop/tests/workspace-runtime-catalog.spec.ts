@@ -10,7 +10,7 @@ afterEach(async () => { await Promise.all(roots.splice(0).map(root => rm(root, {
 
 const version = '0.1.6-alpha.2.1'
 const documentName = `workspace-runtimes-${version}.v2.json`
-function artifact(target: 'win32-x64' | 'darwin-arm64' | 'darwin-x64' | 'linux-x64') {
+function artifact(target: 'win32-x64' | 'win32-arm64' | 'darwin-arm64' | 'darwin-x64' | 'linux-x64') {
   return {
     target, fileName: `DeepSeek-Harness-workspace-runtime-${target}.tar.gz`,
     size: 1024, sha256: 'a'.repeat(64), payloadDigest: 'b'.repeat(64), pythonVersion: '3.12.14',
@@ -31,7 +31,7 @@ const manifest = {
   schema: 'dsh/desktop-workspace-runtimes/v2', desktopVersion: version,
   issuedAt: '2026-09-19T00:00:00.000Z', expiresAt: '2026-09-20T00:00:00.000Z',
   artifacts: {
-    'win32-x64': artifact('win32-x64'), 'darwin-arm64': artifact('darwin-arm64'),
+    'win32-x64': artifact('win32-x64'), 'win32-arm64': artifact('win32-arm64'), 'darwin-arm64': artifact('darwin-arm64'),
     'darwin-x64': artifact('darwin-x64'), 'linux-x64': artifact('linux-x64'),
   },
 }

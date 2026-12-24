@@ -136,7 +136,9 @@ Initialize-SmokeJournal -Path $smokeJournalPath
 
 try {
 Start-SmokePhase -Name 'package-contract'
-$installer = (Resolve-Path (Join-Path $PSScriptRoot '../../../.artifacts/desktop-windows/DeepSeek-Harness-windows-x64.exe')).Path
+$runtimeArch = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant()
+if ($runtimeArch -notin @('arm64', 'x64')) { throw 'Unsupported native Windows architecture' }
+$installer = (Resolve-Path (Join-Path $PSScriptRoot "../../../.artifacts/desktop-windows/DeepSeek-Harness-windows-$runtimeArch.exe")).Path
 $fixtureDirectories = Get-DesktopQualificationInstallDirectories -Root $env:RUNNER_TEMP -ChangeDirectory:$ChangeUpgradeDirectory
 $installRoot = $fixtureDirectories.Candidate
 $dshHome = Join-Path $env:RUNNER_TEMP 'DeepSeek Harness Home'
@@ -270,9 +272,9 @@ $required = @(
   (Join-Path $installRoot 'Open DeepSeek Harness Desktop.exe'),
   (Join-Path $installRoot 'resources/harness/lib/bin.js'),
   (Join-Path $installRoot 'resources/harness/node_modules'),
-  (Join-Path $installRoot 'resources/runtime/win32-x64/node.exe'),
-  (Join-Path $installRoot 'resources/runtime/win32-x64/pnpm.cmd'),
-  (Join-Path $installRoot 'resources/runtime/win32-x64/node_modules/pnpm/bin/pnpm.mjs'),
+  (Join-Path $installRoot "resources/runtime/win32-$runtimeArch/node.exe"),
+  (Join-Path $installRoot "resources/runtime/win32-$runtimeArch/pnpm.cmd"),
+  (Join-Path $installRoot "resources/runtime/win32-$runtimeArch/node_modules/pnpm/bin/pnpm.mjs"),
   (Join-Path $installRoot 'resources/cli/desktop-cli.mjs'),
   (Join-Path $cliDirectory 'dsh.cmd'),
   (Join-Path $cliDirectory 'manage-path.ps1'),
@@ -337,7 +339,7 @@ $app = [System.Diagnostics.Process]::Start($appStart)
 $appStdout = $app.StandardOutput.ReadToEndAsync()
 $appStderr = $app.StandardError.ReadToEndAsync()
 $orphanStart = [System.Diagnostics.ProcessStartInfo]::new()
-$orphanStart.FileName = Join-Path $installRoot 'resources/runtime/win32-x64/node.exe'
+$orphanStart.FileName = Join-Path $installRoot "resources/runtime/win32-$runtimeArch/node.exe"
 $orphanStart.UseShellExecute = $false
 $orphanStart.ArgumentList.Add('-e')
 $orphanStart.ArgumentList.Add('setInterval(() => {}, 1000)')

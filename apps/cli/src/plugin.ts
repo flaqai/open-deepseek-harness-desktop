@@ -114,7 +114,8 @@ function withSnapshotMutation<T>(profile: string, operation: () => T): T {
 
 /** Initialize one named profile with the official template shape. */
 function initializeProfile(dir: string, profile: string): void {
-  const template = PROFILE_TEMPLATES[profile]
+  const template = Object.hasOwn(PROFILE_TEMPLATES, profile)
+    ? PROFILE_TEMPLATES[profile as keyof typeof PROFILE_TEMPLATES] : undefined
   initProfile(
     dir,
     template?.bundles ?? DEFAULT_PROFILE_BUNDLES,
@@ -765,7 +766,7 @@ async function versionCommand(profile: string, args: readonly string[]): Promise
     if (profile !== 'desktop') await mkdir(dir, { recursive: true })
     await withFileLock(join(dir, 'package.json'), async () => {
       if (profile === 'desktop') requireDesktopProfile(dir)
-      else if (!existsSync(join(dir, 'package.json'))) initProfile(dir, PROFILE_TEMPLATES[profile]?.bundles ?? DEFAULT_PROFILE_BUNDLES)
+      else if (!existsSync(join(dir, 'package.json'))) initializeProfile(dir, profile)
       if (request === undefined) {
         const { exemptions, warnings } = readProfileCompatibility(dir)
         for (const warning of warnings) process.stderr.write(`dsh: warning: ${warning}\n`)

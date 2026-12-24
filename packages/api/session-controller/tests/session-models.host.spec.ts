@@ -4,7 +4,7 @@
  * boundary for a running selection change.
  */
 import { AgentModel, modelSelectionProjectionDefinition } from '@deepseek-ai/dsh-agent'
-import { createInboxStub, createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { createInboxStub, createLiveSession, registerTestAgent } from '@deepseek-ai/dsh-agent-loop-testkit'
 import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 
@@ -146,11 +146,12 @@ async function harness(logged?: {
     runMaintenance: async () => { throw new Error('unexpected maintenance') },
     send: vi.fn(),
     inject: vi.fn(),
+    wake: vi.fn(),
     cancel: vi.fn(),
     followup: vi.fn(),
     steer: vi.fn(),
   } satisfies Agent
-  await ctx.agents.register(agent)
+  await registerTestAgent(ctx, agent)
   return { ctx, agent, sessionId: session.id }
 }
 
@@ -424,18 +425,17 @@ describe('Web session model selection', () => {
       cwd: '/tmp',
     })
     ctx.agents.setFactory({
-      async createAgent(ownerCtx, options) {
+      async start(ownerCtx, options) {
+        if (options.kind !== 'create') throw new Error('expected a new Session')
         const session = await createLiveSession(ctx, { id: options.sessionId })
         const agentOptions = options.agentOptions ?? {}
         const projection = await ownerCtx.sessionProjections.register(modelSelectionProjectionDefinition)
         const model = new AgentModel(() => projection.stateOf(session), session, agentOptions)
         const agent: Agent = { ...template, id: session.id, session, ctx: ownerCtx, options: agentOptions, model }
         await options.setup?.(ownerCtx, agent)
-        await ctx.agents.register(agent)
+        await registerTestAgent(ctx, agent)
         return { agent, dispose: () => Promise.resolve() }
       },
-      resume: () => Promise.reject(new Error('unexpected resume')),
-      createFromData: () => Promise.reject(new Error('unexpected createFromData')),
     })
     const first = expectValue(await remote.create({ cwd: '/tmp' }))
     const second = expectValue(await remote.create({ cwd: '/tmp' }))

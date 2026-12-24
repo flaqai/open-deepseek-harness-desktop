@@ -33,6 +33,12 @@ export const en = {
   quotaTitle: 'No balance available',
   quotaDescription: 'DeepSeek Harness cannot start a new task with this account when no balance is available. Would you like to top up? You can also top up later in Settings → Connect to DeepSeek.',
   quotaTopUp: 'Top up',
+  greetingMorning: 'Good morning, let curiosity lead the way',
+  greetingCreateToday: 'What do you want to create today?',
+  greetingDeepDive: 'Time for a deep dive',
+  greetingWelcomeBack: 'Welcome back, got a new idea?',
+  greetingEvening: "Let's explore the edges of intelligence",
+  greetingLateNight: "What's on your mind tonight?",
 } as const
 /** Account locale keys. */
 export type AccountKey = keyof typeof en
@@ -68,6 +74,12 @@ export const zh: Record<AccountKey, string> = {
   quotaTitle: '当前无可用余额',
   quotaDescription: '没有可用额度时，DeepSeek Harness 无法开始新的任务，是否前往充值？或者可以稍后前往 设置 → 连接官方 进行充值。',
   quotaTopUp: '去充值',
+  greetingMorning: '早上好，带着好奇心出发吧',
+  greetingCreateToday: '今天想创造什么？',
+  greetingDeepDive: '开始深度求索吧',
+  greetingWelcomeBack: '欢迎回来，有新想法了吗？',
+  greetingEvening: '一起探索智能的边界',
+  greetingLateNight: '夜深了，在想什么？',
 }
 
 /** Japanese copy, checked against the English keys. */
@@ -129,6 +141,12 @@ export const ja = {
   'quotaTitle': '残高がありません',
   'quotaDescription': '残高がない場合、DeepSeek Harness はこのアカウントで新しいタスクを開始できません。チャージしますか？後から設定 → アカウントでチャージすることもできます。',
   'quotaTopUp': 'チャージ',
+  'greetingMorning': 'おはようございます、好奇心の向くままに',
+  'greetingCreateToday': '今日は何を作りますか？',
+  'greetingDeepDive': 'じっくり掘り下げましょう',
+  'greetingWelcomeBack': 'おかえりなさい、何か新しいアイデアは？',
+  'greetingEvening': '知能の境界を一緒に探りましょう',
+  'greetingLateNight': '今夜は何を考えていますか？',
 } satisfies Record<keyof typeof en, string>
 
 /** Spanish dictionary, checked against the English keys. */
@@ -165,6 +183,12 @@ export const es = {
   quotaTitle: 'No hay saldo disponible',
   quotaDescription: 'DeepSeek Harness no puede iniciar una nueva tarea con esta cuenta cuando no hay saldo disponible. ¿Quieres recargar? También puedes recargar más tarde en Configuración → Cuenta.',
   quotaTopUp: 'Recargar',
+  greetingMorning: 'Buenos días, que la curiosidad te guíe',
+  greetingCreateToday: '¿Qué quieres crear hoy?',
+  greetingDeepDive: 'Hora de profundizar',
+  greetingWelcomeBack: 'Hola de nuevo, ¿alguna idea nueva?',
+  greetingEvening: 'Exploremos los límites de la inteligencia',
+  greetingLateNight: '¿Qué tienes en mente esta noche?',
 } satisfies Record<keyof typeof en, string>
 
 /** French dictionary, checked against the English keys. */
@@ -201,6 +225,12 @@ export const fr = {
   quotaTitle: 'Aucun solde disponible',
   quotaDescription: "DeepSeek Harness ne peut pas démarrer une nouvelle tâche avec ce compte lorsqu'aucun solde n'est disponible. Souhaitez-vous recharger ? Vous pouvez également recharger plus tard dans Paramètres → Compte.",
   quotaTopUp: 'Recharger',
+  greetingMorning: 'Bonjour, laissez la curiosité vous guider',
+  greetingCreateToday: "Que voulez-vous créer aujourd'hui\u00A0?",
+  greetingDeepDive: "Il est temps d'approfondir",
+  greetingWelcomeBack: 'Bon retour, une nouvelle idée\u00A0?',
+  greetingEvening: "Explorons les frontières de l'intelligence",
+  greetingLateNight: 'À quoi pensez-vous cette nuit\u00A0?',
 } satisfies Record<keyof typeof en, string>
 
 /** German dictionary, checked against the English keys. */
@@ -237,6 +267,12 @@ export const de = {
   quotaTitle: 'Kein Guthaben verfügbar',
   quotaDescription: 'DeepSeek Harness kann mit diesem Konto keine neue Aufgabe starten, wenn kein Guthaben verfügbar ist. Möchten Sie aufladen? Sie können das Guthaben auch später unter Einstellungen → Konto aufladen.',
   quotaTopUp: 'Auffüllen',
+  greetingMorning: 'Guten Morgen, folgen Sie Ihrer Neugier',
+  greetingCreateToday: 'Was möchten Sie heute erstellen?',
+  greetingDeepDive: 'Zeit, tiefer einzutauchen',
+  greetingWelcomeBack: 'Willkommen zurück, eine neue Idee?',
+  greetingEvening: 'Erkunden wir die Grenzen der Intelligenz',
+  greetingLateNight: 'Was beschäftigt Sie heute Nacht?',
 } satisfies Record<keyof typeof en, string>
 
 /** Russian dictionary, checked against the English keys. */
@@ -244,35 +280,41 @@ export const ru = {
   ...en,
   'contactUsSignedOut': 'Связаться с DeepSeek (официально)',
   modelSignInRequired: 'Модель недоступна. Пожалуйста, войдите в систему и повторите попытку.',
-  sessionExpired: 'Вы вышли из своей учетной записи, пожалуйста, войдите снова.',
+  sessionExpired: 'Срок действия входа истек. Пожалуйста, войдите снова.',
   ...onboardingRu,
-  close: 'Закрыть', addApiKey: 'Добавить ключ API', retry: 'Войдите снова',
-  loginTitle: 'Начать', loginDescription: 'Войдите в свою учетную запись DeepSeek или добавьте ключ API, чтобы начать. Ваши проекты и файлы хранятся локально.',
-  browserTitle: 'Ожидание входа в систему', browserPrompt: 'Страница не открылась автоматически? ', copyLink: 'Скопировать ссылку для входа', copiedLink: 'Ссылка скопирована', copyFailed: 'Не удалось скопировать',
-  browserDescription: ', затем откройте его в браузере, чтобы завершить вход.',
+  close: 'Закрыть', addApiKey: 'Добавить ключ API', retry: 'Войти снова',
+  loginTitle: 'Начало работы', loginDescription: 'Войдите в свой аккаунт DeepSeek или добавьте ключ API, чтобы начать работу. Ваши проекты и файлы хранятся локально.',
+  browserTitle: 'Ожидание входа в систему', browserPrompt: 'Страница не открылась автоматически? ', copyLink: 'Скопируйте ссылку для входа', copiedLink: 'Ссылка скопирована', copyFailed: 'Не удалось скопировать',
+  browserDescription: ', затем откройте ее в браузере, чтобы завершить вход.',
   timeoutTitle: 'Время входа в систему истекло', timeoutDescription: 'Войдите еще раз, чтобы продолжить.',
   failureTitle: 'Не удалось войти в систему',
   platformFailed: 'Не удалось завершить операцию. Попробуйте еще раз.', platformRetry: 'Повторить',
   loading: 'Загрузка…', backToHarness: 'Вернуться к DeepSeek Harness',
   settings: 'Настройки', contactUs: 'Обратная связь', menu: 'Меню аккаунта',
-  nav: 'Аккаунт', signedIn: 'Вошёл в DeepSeek', signedOut: 'Не авторизован',
+  nav: 'Аккаунт', signedIn: 'Выполнен вход в DeepSeek', signedOut: 'Вход не выполнен',
   signIn: 'Войти', signOut: 'Выйти',
-  signOutUnknownDescription: 'Не удалось проверить запущенные задачи. Выход из системы может прервать выполнение задач с использованием этой учетной записи. Выйти сейчас?',
-  signOutDescription: 'Выход из системы не приведет к удалению данных. Вы можете снова войти в эту учетную запись.',
+  signOutUnknownDescription: 'Не удалось проверить запущенные задачи. Выход из системы может прервать задачи, использующие этот аккаунт. Выйти сейчас?',
+  signOutDescription: 'Выход из системы не приведет к удалению данных. Вы сможете снова войти в этот аккаунт.',
   signOutRunningDescription: 'Задачи в настоящее время выполняются. Выход из системы прервет их. Выйти сейчас?', cancel: 'Отмена', open: 'Открыть браузер',
-  initializing: 'Начинаем вход…', waiting: 'Продолжить в браузере',
+  initializing: 'Запуск входа…', waiting: 'Продолжите в браузере',
   completing: 'Завершение входа…', expired: 'Срок действия входа истек. Попробуйте еще раз.',
   failed: 'Не удалось завершить операцию. Попробуйте еще раз.',
   noResponse: 'Что-то пошло не так. Пожалуйста, проверьте сетевое соединение и повторите попытку.',
-  settingsSignedOutTitle: 'Вы не вошли в DeepSeek Harness.',
-  settingsSignedOutDescription: 'Войдите в DeepSeek Harness, чтобы получить специальный ключ API.',
-  signInDescription: 'Используйте свою учетную запись DeepSeek, чтобы начать.',
-  profileUnavailable: 'Детали аккаунта пока недоступны.',
-  balance: 'Пополненный баланс', bonusBalance: 'Предоставленный баланс', balanceUnavailable: 'Посмотреть на платформе', balanceSignedOut: 'Войдите, чтобы просмотреть',
+  settingsSignedOutTitle: 'Вы не вошли в DeepSeek Harness',
+  settingsSignedOutDescription: 'Войдите в DeepSeek Harness, чтобы получить персональный ключ API',
+  signInDescription: 'Используйте свой аккаунт DeepSeek, чтобы начать работу.',
+  profileUnavailable: 'Сведения об аккаунте пока недоступны.',
+  balance: 'Пополненный баланс', bonusBalance: 'Бонусный баланс', balanceUnavailable: 'Посмотреть на платформе', balanceSignedOut: 'Войдите, чтобы просмотреть',
   accountInfo: 'Дополнительная информация об аккаунте', more: 'Ещё', usage: 'Посмотреть использование', topUp: 'Пополнить',
   quotaTitle: 'Нет доступного баланса',
-  quotaDescription: 'DeepSeek Harness не может запустить новую задачу с этой учетной записью, если на ней нет баланса. Хотите пополнить счет? Вы также можете пополнить счет позже в «Настройки» → «Аккаунт».',
+  quotaDescription: 'DeepSeek Harness не может запустить новую задачу с этим аккаунтом, если на нем нет доступного баланса. Хотите пополнить баланс? Вы также можете сделать это позже в разделе «Настройки» → «Аккаунт».',
   quotaTopUp: 'Пополнить',
+  greetingMorning: 'Доброе утро, пусть вас ведёт любопытство',
+  greetingCreateToday: 'Что вы хотите создать сегодня?',
+  greetingDeepDive: 'Время погрузиться глубже',
+  greetingWelcomeBack: 'С возвращением, есть новая идея?',
+  greetingEvening: 'Давайте исследуем границы интеллекта',
+  greetingLateNight: 'О чём вы думаете этой ночью?',
 } satisfies Record<keyof typeof en, string>
 
 /** Portuguese dictionary, checked against the English keys. */
@@ -309,4 +351,10 @@ export const pt = {
   quotaTitle: 'Nenhum saldo disponível',
   quotaDescription: 'DeepSeek Harness não pode iniciar uma nova tarefa com esta conta quando não houver saldo disponível. Você gostaria de recarregar? Você também pode recarregar mais tarde em Configurações → Conta.',
   quotaTopUp: 'Recarregar',
+  greetingMorning: 'Bom dia, deixe a curiosidade guiar você',
+  greetingCreateToday: 'O que você quer criar hoje?',
+  greetingDeepDive: 'Hora de mergulhar fundo',
+  greetingWelcomeBack: 'Olá de novo, alguma ideia nova?',
+  greetingEvening: 'Vamos explorar os limites da inteligência',
+  greetingLateNight: 'O que você tem em mente esta noite?',
 } satisfies Record<keyof typeof en, string>

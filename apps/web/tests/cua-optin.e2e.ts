@@ -60,9 +60,10 @@ it.skipIf(process.platform !== 'darwin').each([
     await connectFreshWorkspaceZh(page, scaffold.workspaceCwd)
     await page.getByRole('navigation', { name: '全局面板' }).getByRole('button', { name: '插件', exact: true }).click()
     const plugins = page.locator('[data-plugin-panel]')
-    const card = plugins.locator('[data-plugin-group="basic"] [data-plugin-item="ui-cua"]')
+    const card = plugins.locator('[data-mine-group="builtin"] [data-plugin-item="ui-cua"]')
     await card.waitFor()
-    let toggle = card.getByRole('switch', { name: '启用自动电脑操作', exact: true })
+    expect(await card.getByRole('switch').count()).toBe(0)
+    let toggle = plugins.locator('[data-plugin-item-detail="ui-cua"]').getByRole('switch', { name: '启用自动电脑操作', exact: true })
     const originalAgent = scaffold.ctx.agents.list()[0]!
     const ptcAgent = (await scaffold.ctx.agents.create({
       sessionId: brandString<SessionId>('cua-existing-ptc'),
@@ -78,6 +79,12 @@ it.skipIf(process.platform !== 'darwin').each([
     expect(scaffold.ctx.get('computerUse')).toBeUndefined()
     const profileManifest = () => readProfileManifest('scaffold', join(scaffold.harnessHome, 'profiles/scaffold'))
     const initialManifest = profileManifest()
+    await card.getByRole('button', { name: '自动电脑操作', exact: true }).click()
+    const itemDetail = plugins.locator('[data-plugin-item-detail="ui-cua"]')
+    await itemDetail.waitFor()
+    const detailToggle = itemDetail.getByRole('switch', { name: '启用自动电脑操作', exact: true })
+    expect(await detailToggle.textContent()).toContain('启用插件')
+    await card.hover()
     await toggle.click()
     await toggle.and(page.locator('[aria-checked="true"]')).waitFor()
     const setup = page.getByRole('dialog', { name: '配置自动电脑操作', exact: true })
@@ -88,20 +95,13 @@ it.skipIf(process.platform !== 'darwin').each([
     expect(await setup.getByRole('group', { name: '新会话默认模式', exact: true }).count()).toBe(0)
     expect(scaffold.ctx.agentPresets.defaultId).toBe(initialDefault)
     expect(profileManifest()).toEqual(initialManifest)
-    expect(await card.getByText('实验性', { exact: true }).count()).toBe(0)
-    expect(await card.textContent()).not.toContain('将 PTC 模式改为可持久化')
-    expect(await card.textContent()).not.toContain('请切换到 PTC 模式')
-    expect(await card.textContent()).toContain('允许智能体直接操作电脑上的应用程序。')
-    expect(await card.textContent()).not.toContain('helper')
-    expect(await card.textContent()).not.toContain('Swift')
-    const description = await card.getByRole('button', { name: '查看 自动电脑操作', exact: true }).evaluate((button) => {
-      const element = document.getElementById(button.getAttribute('aria-describedby')!)!
-      const style = getComputedStyle(element)
-      return { lines: style.webkitLineClamp, height: element.getBoundingClientRect().height,
-        lineHeight: Number.parseFloat(style.lineHeight) }
-    })
-    expect(description.lines).toBe('1')
-    expect(description.height).toBeLessThanOrEqual(description.lineHeight + 1)
+    const hero = itemDetail.locator(':scope > div').first()
+    expect(await hero.getByText('实验性', { exact: true }).count()).toBe(0)
+    expect(await hero.textContent()).not.toContain('将 PTC 模式改为可持久化')
+    expect(await hero.textContent()).not.toContain('请切换到 PTC 模式')
+    expect(await hero.textContent()).toContain('允许智能体直接操作电脑上的应用程序。')
+    expect(await hero.textContent()).not.toContain('helper')
+    expect(await hero.textContent()).not.toContain('Swift')
     expect(scaffold.ctx.get('computerUse')).toBeDefined()
     expect(scaffold.ctx.agents.get(originalAgent.id) === originalAgent).toBe(true)
     expect(scaffold.ctx.agents.get(ptcAgent.id) === ptcAgent).toBe(true)
@@ -154,22 +154,48 @@ it.skipIf(process.platform !== 'darwin').each([
     })).agent
     expect(scaffold.ctx.agentPresets.composedPreset(fresh.ctx)).toBe('ptc')
     expect((await reachable(scaffold, fresh)).includes('cua')).toBe(true)
-    await card.getByRole('button', { name: '查看 自动电脑操作', exact: true }).click()
-    const detail = plugins.locator('[data-detail-document]')
-    await detail.getByRole('img', { name: '允许智能体直接操作电脑上的应用程序。' }).waitFor()
+    const detail = itemDetail.locator('[data-detail-document]')
+    const preview = detail.getByRole('img', { name: '允许智能体直接操作电脑上的应用程序。' })
+    await preview.waitFor()
+    const stage = preview.locator('..')
+    const corners = await stage.evaluate((element) => {
+      const style = getComputedStyle(element)
+      return { radius: style.borderRadius, expected: style.getPropertyValue('--dsw-radius-xl').trim() }
+    })
+    expect(corners.radius).toBe(corners.expected)
     const guidance = plugins.locator('[data-cua-guidance]')
     await guidance.getByText(/请确保目标应用允许自动化操作，并注意操作风险/).waitFor()
     expect(await guidance.textContent()).not.toContain('helperPath')
     expect(await detail.textContent()).not.toContain('PTC')
-    toggle = page.locator('[data-plugin-panel]').getByRole('switch', { name: '启用自动电脑操作', exact: true })
+    toggle = detailToggle
+    expect(await toggle.textContent()).toContain('停用插件')
     const panel = page.locator('[data-cua-settings]')
     await expect.poll(() => panel.getAttribute('aria-busy')).toBe('false')
     for (const title of ['新会话默认模式', 'PTC 执行方式']) {
       expect(await panel.getByText(title, { exact: true }).count()).toBe(0)
     }
     if (!codingTools) {
-      for (const width of [1680, 390]) {
+      for (const width of [1680, 1024, 390]) {
         await page.setViewportSize({ width, height: 1000 })
+        const layout = await itemDetail.evaluate((element) => {
+          const identity = element.querySelector('[class*="identity"]')!.getBoundingClientRect()
+          const image = element.querySelector('[data-plugin-preview]')!.getBoundingClientRect()
+          const settings = element.querySelector('[data-cua-settings]')!.getBoundingClientRect()
+          return {
+            top: image.top - identity.top, horizontal: image.left - identity.right,
+            vertical: image.top - identity.bottom, aspect: image.width / image.height,
+            below: settings.top - image.bottom, fullWidth: image.width - element.clientWidth,
+          }
+        })
+        expect(layout.aspect).toBeCloseTo(16 / 9, 2)
+        expect(layout.below).toBeGreaterThanOrEqual(31)
+        if (width === 1680) {
+          expect(layout.top).toBeCloseTo(0, 0)
+          expect(layout.horizontal).toBeCloseTo(64, 0)
+        } else {
+          expect(layout.vertical).toBeCloseTo(24, 0)
+          expect(layout.fullWidth).toBeCloseTo(0, 0)
+        }
         for (const colorScheme of ['light', 'dark'] as const) {
           await page.emulateMedia({ colorScheme })
           await expect.poll(() => page.evaluate(() => document.body.hasAttribute('data-ds-dark-theme'))).toBe(colorScheme === 'dark')

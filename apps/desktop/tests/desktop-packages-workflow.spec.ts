@@ -4,6 +4,8 @@ import { parse } from 'yaml'
 import { describe, expect, it } from 'vitest'
 
 interface WorkflowJob {
+  readonly 'runs-on'?: string
+  readonly strategy?: { matrix: { arch: string } }
   readonly if?: string
   readonly needs?: string | string[]
   readonly env?: Record<string, string>
@@ -99,7 +101,7 @@ describe('desktop package workflow bundled plugins', () => {
         expect(step.with?.pattern ?? '').not.toMatch(/^workspace-runtime-/u)
       }
     }
-    expect(workflow.jobs.windows?.steps?.some(step => step.run?.includes('prepare-workspace-runtime.ts win-x64'))).toBe(true)
+    expect(workflow.jobs.windows?.steps?.some(step => step.run?.includes('prepare-workspace-runtime.ts win-${{ matrix.arch }}'))).toBe(true)
     expect(workflow.jobs.checksums?.steps?.some(step => step.uses === 'pnpm/action-setup@v4')).toBe(false)
     expect(workflow.jobs.checksums?.steps?.some(step => step.uses === 'actions/setup-node@v6')).toBe(false)
   })
@@ -108,7 +110,7 @@ describe('desktop package workflow bundled plugins', () => {
     const { workflow } = readWorkflow()
     const releaseArtifactNames = new Set([
       'desktop-macos-${{ matrix.arch }}',
-      'desktop-windows-x64',
+      'desktop-windows-${{ matrix.arch }}',
       'desktop-linux-x64',
     ])
     for (const job of Object.values(workflow.jobs)) {
@@ -136,7 +138,7 @@ describe('desktop package workflow bundled plugins', () => {
       jobs: Record<string, WorkflowJob>
     }
     expect(workflow.on.workflow_dispatch.inputs.target.options).toEqual([
-      'all', 'macos', 'windows-x64', 'linux-x64',
+      'all', 'macos', 'windows-x64', 'windows-arm64', 'linux-x64',
     ])
     expect(workflow.jobs.macos?.if).toContain("inputs.target == 'macos'")
     expect(workflow.jobs.windows?.if).toContain("inputs.target == 'windows-x64'")
@@ -191,18 +193,25 @@ describe('desktop package workflow bundled plugins', () => {
     const preflight = workflow.jobs['windows-preflight']
     const smoke = workflow.jobs['windows-smoke']
 
+    for (const job of [build, preflight, smoke]) {
+      expect(job?.if).toContain("inputs.target == 'windows-arm64'")
+      expect(job?.['runs-on']).toContain("matrix.arch == 'arm64' && 'windows-11-arm'")
+      expect(job?.strategy?.matrix.arch).toContain('["x64","arm64"]')
+      expect(job?.steps?.find(step => step.uses?.startsWith('actions/setup-node@'))?.with?.architecture).toBe('${{ matrix.arch }}')
+    }
+    expect(build?.steps?.some(step => step.run?.includes('build:native:arm64'))).toBe(true)
     expect(build?.needs).toEqual(['bundled-plugins', 'windows-preflight'])
     expect(preflight?.if).toContain("inputs.target == 'windows-x64'")
     expect(preflight?.steps?.some(step => (
       step.name === 'Verify Windows packaging and candidate contracts'
-      && step.run === 'node apps/desktop/scripts/desktop-smoke.mjs contracts windows-x64'
+      && step.run === 'node apps/desktop/scripts/desktop-smoke.mjs contracts windows-${{ matrix.arch }}'
     ))).toBe(true)
     expect(preflight?.steps?.find(step => step.name === 'Verify Windows runner protocol')?.run)
       .toContain('packages/subprocess/subprocess-local/tests/spawn-runner.spec.ts')
     expect(build?.steps?.some(step => step.name === 'Verify Windows runner protocol')).toBe(false)
     expect(build?.steps?.some(step => step.run === 'pnpm run build:community-desktop')).toBe(true)
-    expect(build?.steps?.some(step => step.run === 'node apps/desktop/scripts/prepare-windows-runtime.mjs')).toBe(true)
-    expect(build?.steps?.some(step => step.run === 'node apps/desktop/scripts/desktop-smoke.mjs unpacked windows-x64')).toBe(true)
+    expect(build?.steps?.some(step => step.run === 'node apps/desktop/scripts/prepare-windows-runtime.mjs ${{ matrix.arch }}')).toBe(true)
+    expect(build?.steps?.some(step => step.run === 'node apps/desktop/scripts/desktop-smoke.mjs unpacked windows-${{ matrix.arch }}')).toBe(true)
     expect(build?.steps?.some(step => step.run === 'node apps/desktop/scripts/smoke-windows-zip.mjs')).toBe(true)
     expect(build?.steps?.some(step => (
       step.name === 'Record Windows candidate identity'
@@ -211,9 +220,9 @@ describe('desktop package workflow bundled plugins', () => {
     expect(build?.steps?.some(step => (
       step.name === 'Preserve Windows candidate'
       && step.if === '${{ always() }}'
-      && step.with?.name === 'qualification-windows-x64-candidate'
-      && step.with?.path?.includes('DeepSeek-Harness-windows-x64.exe')
-      && step.with?.path?.includes('DeepSeek-Harness-windows-x64.zip')
+      && step.with?.name === 'qualification-windows-${{ matrix.arch }}-candidate'
+      && step.with?.path?.includes('DeepSeek-Harness-windows-${{ matrix.arch }}.exe')
+      && step.with?.path?.includes('DeepSeek-Harness-windows-${{ matrix.arch }}.zip')
       && step.with?.path?.includes('windows-package-candidate.json')
       && !step.with?.path?.includes('win-unpacked')
       && step.with?.['if-no-files-found'] === 'warn'
@@ -235,14 +244,14 @@ describe('desktop package workflow bundled plugins', () => {
     expect(installedSmoke?.run).toBe('pwsh -NoLogo -NoProfile -NonInteractive -File apps/desktop/scripts/windows-qualification-host.ps1 -Privilege ${{ matrix.privilege }}')
     expect(smoke?.steps?.some(step => (
       step.name === 'Preserve Windows smoke evidence'
-      && step.with?.name?.includes('qualification-windows-x64-evidence')
+      && step.with?.name?.includes('qualification-windows-${{ matrix.arch }}-evidence')
       && step.with?.path === '.artifacts/windows-smoke-evidence'
       && step.if === '${{ always() }}'
     ))).toBe(true)
-    expect(smoke?.steps?.some(step => step.with?.name === 'desktop-windows-x64')).toBe(true)
+    expect(smoke?.steps?.some(step => step.with?.name === 'desktop-windows-${{ matrix.arch }}')).toBe(true)
     expect(build?.steps?.some(step => step.run === 'node tools/windows-install-repair/generate-launchers.mjs --check')).toBe(true)
-    expect(build?.steps?.some(step => step.run?.includes('--win nsis zip --x64'))).toBe(true)
-    expect(smoke?.steps?.find(step => step.with?.name === 'desktop-windows-x64')?.with?.path)
-      .toContain('DeepSeek-Harness-windows-x64.zip')
+    expect(build?.steps?.some(step => step.run?.includes('--win nsis zip --${{ matrix.arch }}'))).toBe(true)
+    expect(smoke?.steps?.find(step => step.with?.name === 'desktop-windows-${{ matrix.arch }}')?.with?.path)
+      .toContain('DeepSeek-Harness-windows-${{ matrix.arch }}.zip')
   })
 })

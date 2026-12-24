@@ -64,9 +64,9 @@ export const de = {
 export const ru = {
   ...en,
   title: 'HTML',
-  frame: 'Предварительный просмотр HTML-документа',
-  loading: 'Оформление документа...',
-  failed: 'Этот HTML-документ не удалось просмотреть.',
+  frame: 'Предпросмотр HTML-документа',
+  loading: 'Отрисовка документа…',
+  failed: 'Не удалось открыть предпросмотр этого HTML-документа.',
 } satisfies Record<keyof typeof en, string>
 
 /** Portuguese dictionary, checked against the English keys. */

@@ -9,15 +9,9 @@ import type {
 } from '@deepseek-ai/dsh-api-remotes/client'
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
-// Type-only, and deliberately NOT `@deepseek-ai/dsh-api-remotes/client`: this
-// package is reachable from the Host build graph through its feature-package
-// callers, and api-remotes' Client face imports a Host-tsdown-generated
-// `/remote` artifact, which would deadlock the Host tsc phase. The gateway's
-// Client half declares `ctx.remote` with no generated import, and the
-// allowlist's `types` subpath is a pure-type source file, so the pair supplies
-// `$on` and its key face without dragging a build artifact in. The runtime
-// `remote` injection belongs to the providing plugin's apply, which registers
-// the mirror's invalidation subscriptions.
+// The remotes Client declares ctx.remote and the types entry selects forwarded events for $on.
+// Keep both imports type-only to avoid loading generated /remote modules here. The provider
+// plugin injects remote and remote.settings at runtime.
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
 import type {} from '@deepseek-ai/dsh-api-remotes/types'
 // The forwarded event's own declaration: `$on`'s key face is
@@ -61,7 +55,7 @@ export class ConfigFormController<T> implements ConfigForm<T> {
   private pendingRevision: number | undefined
 
   /**
-   * @param ctx - the providing plugin's context, whose `remote.settings`
+   * @param ctx - the providing plugin's context, whose `remote:settings`
    * namespace carries this form's writes (reads ride the mirror).
    * @param spec - namespace identity and optional narrowing decoder.
    * @param mirror - the shared describe mirror this form derives from.
@@ -242,7 +236,7 @@ export class ConfigForms extends Service {
   /**
    * The PROVIDING fiber, kept because a Service reads `ctx` as its *consumer's*
    * fiber: letting a shared form write through the caller's context would make
-   * every caller declare `remote.settings` in its own `inject`.
+   * every caller declare `remote:settings` in its own `inject`.
    */
   private readonly owner: Context
 

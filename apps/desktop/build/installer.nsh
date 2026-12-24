@@ -252,9 +252,15 @@ Var DesktopRegistrationPowerShellPath
       Quit
     desktop_payload_extract:
     CreateDirectory "$PLUGINSDIR\7z-out"
-    File /oname=$PLUGINSDIR\desktop-7za.exe "${BUILD_RESOURCES_DIR}\..\..\..\.artifacts\desktop-runtime-win-x64\installer\7za.exe"
-    File /oname=$PLUGINSDIR\7zip-COPYING "${BUILD_RESOURCES_DIR}\..\..\..\.artifacts\desktop-runtime-win-x64\installer\COPYING"
-    File /oname=$PLUGINSDIR\7zip-LICENSE.txt "${BUILD_RESOURCES_DIR}\..\..\..\.artifacts\desktop-runtime-win-x64\installer\LICENSE.txt"
+    !ifdef APP_ARM64
+      !define DSH_EXTRACTOR_ARCH arm64
+    !else
+      !define DSH_EXTRACTOR_ARCH x64
+    !endif
+    File /oname=$PLUGINSDIR\desktop-7za.exe "${BUILD_RESOURCES_DIR}\..\..\..\.artifacts\desktop-runtime-win-${DSH_EXTRACTOR_ARCH}\installer\7za.exe"
+    File /oname=$PLUGINSDIR\7zip-COPYING "${BUILD_RESOURCES_DIR}\..\..\..\.artifacts\desktop-runtime-win-${DSH_EXTRACTOR_ARCH}\installer\COPYING"
+    File /oname=$PLUGINSDIR\7zip-LICENSE.txt "${BUILD_RESOURCES_DIR}\..\..\..\.artifacts\desktop-runtime-win-${DSH_EXTRACTOR_ARCH}\installer\LICENSE.txt"
+    !undef DSH_EXTRACTOR_ARCH
     File /oname=$PLUGINSDIR\installer-extract.ps1 "${BUILD_RESOURCES_DIR}\installer-extract.ps1"
     nsExec::ExecToStack '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\installer-extract.ps1" -Extractor "$PLUGINSDIR\desktop-7za.exe" -Archive "${FILE}" -Destination "$PLUGINSDIR\7z-out" -DiagnosticDirectory "$DesktopDiagnosticDirectory"'
     Pop $R0

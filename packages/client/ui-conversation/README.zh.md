@@ -7,7 +7,7 @@ kind: "package-reference"
 
 [English](README.md) | 中文
 
-桌面端产品事件使用可选的[产品埋点服务](../product-analytics/README.zh.md)，不包含普通 Web 交互。
+桌面端和 Web 交互遵循[产品采集策略](../product-analytics/README.zh.md)。
 
 ## 概述
 
@@ -77,6 +77,10 @@ Queue 预览启用空白折叠和文档边缘 trim，保留 emoji，并使用 CS
 输入框对普通文字启用本地拼写检查，引用实体除外。拼写更正会更新草稿并支持撤销。
 
 root 作用域的 hoc Slot `conversation.hero.frame` 在所有阶段都包裹滚动区，因此首页结束时各层不会让输入框重新挂载。它的所有者 props 提供 `hero`，仅在独立 Conversation 的空白首页时为 true。各层需让滚动区仍是 body 的直接 flex 子项，例如使用 `display: contents`。首页阶段，绘制背景的 Conversation 根元素隔离层叠上下文：层中负 `z-index` 的装饰画在该背景之上、所有 Conversation 内容之下，包括输入区的接管面板。其他阶段根元素不参与层叠隔离，未经 portal 的 Conversation 浮层仍能盖住悬浮在中栏上方的 AppFrame 元素。各层自行处理输入。没有占用者时，body 保持原样。
+
+root 作用域的 hoc Slot `conversation.hero.headline` 包裹独立 Conversation 空白首页的默认标题文字。省略 `children` 的层会替换这段文字；它渲染的内容成为标题组的子项，继承标题的字体样式，其后仍是预览版徽标。所有者提供的 `headline` 和嵌入式实例在该 Slot 之外渲染。没有层时，标题保持原样。
+
+输入框上方的新会话行包含工作区控件、模式控件和 `conversation.hero.options` 列表。Session 作用域的 `conversation.hero.workspace.mark` 列表渲染在工作区控件内部、其文件夹图标之前：标记把插件对这个 Session 所知的信息加到工作区的名称上，例如其工具调用所在的机器。只有在注册了条目、控件显示的是这个 Session 的工作区、并且没有已选中的工作区在等待其 Session 时，控件才渲染该列表；没有条目时，控件的 DOM 结构和无障碍名称与没有该列表时相同。这个列表让实验包能够标出关于 Session 的某项信息，而本包无需了解那是什么；它不构成随附某个标记的承诺，也没有任何正式包注册条目。控件仍然是一个按钮，因此标记只包含短语内容（phrasing content），不包含自己的控件，各标记的文字位于按钮无障碍名称的开头。标记的根元素是控件的一个 flex 子项：它应当带有较大的 `flex-shrink`，并为要保留的内容设置 `min-width`，这样它先于标题让出空间。没有标记的控件最宽 360px。显示标记的控件可以更宽：它的标题保留没有标记时最宽控件中的 308px，标记再加上自身的宽度，因此只要该行有空间，标记就不会挤短标题。在空间不足的行中，显示标记的控件先于模式控件和各选项让出空间：先是标记，然后是标题。不显示标记的控件按没有该列表时的方式布局：它保持标题的宽度，最宽 360px，不足的空间由模式控件承担。标记不是第二个控件：它不包含可聚焦或可点击的元素，停在它上面的指针、对它的按下以及键盘焦点都属于控件。
 
 宽度小于 768px 时，Web 的 View 标签与页头的 20px 左内边距对齐。桌面客户端和较宽的 Web 窗口保留标签额外的 8px 左内边距。
 
@@ -162,7 +166,7 @@ View 在自己的某个元素上标记 `data-conversation-overscroll="none"` 可
 
 排队提交的本地回显在禁用的编辑、删除、插话按钮旁显示“发送中…”；折叠后的队列在标题栏保留发送状态。匹配的 Host 队列行替换回显后，各操作按原有的纯文本内容和运行状态要求启用。仅收到提示词确认不会启用队列操作。被拒绝或失败的提交不会公开回显，草稿留在 composer 中并显示错误提示。Agent 接纳阶段的拒绝（`session/prompt-rejected`）显示它自带的文字；若 `presented` 表明拒绝它的插件会在自己的界面里说明，composer 不再提示。
 
-Send 和 Stop 按钮禁用时不显示提示气泡，轮次结束后由 Stop 切换成禁用 Send 的按钮也遵循此规则。composer 运行时，如果草稿为空或输入不可用，主指针操作保持为 Stop。可提交的文字或附件会把同一位置切换为 Send；清空或成功提交草稿后恢复 Stop。消息等待 Host 接收期间，该位置显示发送进度，旁边另有独立的 Stop。繁忙态 Enter 设置为普通 Session 与可继续 child 选择 Queue 或 Steer 投递，运行中的 Send 按钮按 plain Enter 解析出的同一模式投递；当它在普通消息草稿上可用（没有待上传文件）时，其标签以该模式命名（排队发送或插话发送），因此该设置同时约束 Enter 与按钮，而 Cmd/Ctrl+Enter 仍使用另一模式；空闲会话、空草稿与 `/` 命令行保留普通的 Send 标签。它们的 QueueDock 行共享 Edit、Remove 与 Steer，空草稿也共享 steer-all 组合键。One-shot child 继续只读。Plan Mode 与 active goal 不改变附件入口。可继续 child 复用同一个主 Stop/Send 位置；创建者的在线状态不禁用输入，Host 接收失败使用普通提示词错误反馈（[inbox 控制](../../subagent/subagent/README.zh.md)）。
+Send 和 Stop 按钮禁用时不显示提示气泡，轮次在队列为空时结束、由 Stop 切换成禁用 Send 的按钮也遵循此规则。composer 运行时，如果草稿为空或输入不可用，主指针操作保持为 Stop。可提交的文字或附件会把同一位置切换为 Send；清空或成功提交草稿后恢复 Stop。消息等待 Host 接收期间，该位置显示发送进度，旁边另有独立的 Stop。繁忙态 Enter 设置为普通 Session 与可继续 child 选择 Queue 或 Steer 投递，运行中的 Send 按钮按 plain Enter 解析出的同一模式投递；当它在普通消息草稿上可用（没有待上传文件）时，其标签以该模式命名（排队发送或插话发送），因此该设置同时约束 Enter 与按钮，而 Cmd/Ctrl+Enter 仍使用另一模式；空闲会话、空草稿与 `/` 命令行保留普通的 Send 标签。它们的 QueueDock 行共享 Edit、Remove 与 Steer，空草稿也共享 steer-all 组合键。空闲、草稿为空、存在 Host 投影排队行且具备 `session/resumeQueue` 权限时，主按钮切换为继续发送队列（播放图标），按原队列顺序唤醒 Agent 而不插入新消息；输入文字或添加附件后恢复为发送。One-shot child 继续只读。Plan Mode 与 active goal 不改变附件入口。可继续 child 复用同一个主 Stop/Send 位置；创建者的在线状态不禁用输入，Host 接收失败使用普通提示词错误反馈（[inbox 控制](../../subagent/subagent/README.zh.md)）。
 
 文件标签和可编辑的 skill 引用共用覆盖整个引用的悬停背景，并跟随输入框的行高与文字基线。首次点击立即由已注册的引用来源负责打开预览，包括双击序列的第一次点击。后续点击保留原生文本选择行为；已有非折叠选区时，指针点击不打开预览。预览不改变草稿、剪贴板文本或提交内容。
 

@@ -29,12 +29,12 @@ it('opens an in-page consent dialog and treats Escape as skipping the check', as
   const { panel, invoke } = showPrompt({
     title: 'Update installed plugins', message: 'Check for updates?', dismiss: 'Skip and start', accept: 'Check online',
   })
-  await vi.waitFor(() => expect(panel.open).toBe(true))
+  await vi.waitFor(() => { expect(panel.open).toBe(true) })
   expect(panel.textContent).toContain('Check for updates?')
   expect(document.activeElement?.textContent).toBe('Skip and start')
   panel.dispatchEvent(new Event('cancel', { cancelable: true }))
   expect(invoke).toHaveBeenCalledWith('dsh:desktop:startup-plugin-updates:select', 'offer-id', false, [])
-  await vi.waitFor(() => expect(panel.open).toBe(false))
+  await vi.waitFor(() => { expect(panel.open).toBe(false) })
 })
 
 it('submits only the checked plugin names', async () => {
@@ -45,22 +45,22 @@ it('submits only the checked plugin names', async () => {
       { packageName: 'second-plugin', installedVersion: '2.0.0', version: '3.0.0' },
     ],
   })
-  await vi.waitFor(() => expect(panel.open).toBe(true))
+  await vi.waitFor(() => { expect(panel.open).toBe(true) })
   const rows = panel.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')
   expect(rows).toHaveLength(2)
   rows[0]!.click()
   panel.querySelector<HTMLButtonElement>('#apply-startup-plugin-updates')!.click()
   expect(invoke).toHaveBeenCalledWith('dsh:desktop:startup-plugin-updates:select', 'offer-id', true, ['second-plugin'])
-  await vi.waitFor(() => expect(panel.open).toBe(false))
+  await vi.waitFor(() => { expect(panel.open).toBe(false) })
 })
 
 it('dismisses a result in the same dialog without showing a skip button', async () => {
   const { panel, invoke } = showPrompt({
     title: 'Update installed plugins', message: 'No installable compatible updates were found.', accept: 'Continue',
   })
-  await vi.waitFor(() => expect(panel.open).toBe(true))
+  await vi.waitFor(() => { expect(panel.open).toBe(true) })
   expect(panel.querySelector<HTMLButtonElement>('#skip-startup-plugin-updates')?.hidden).toBe(true)
   panel.querySelector<HTMLButtonElement>('#apply-startup-plugin-updates')!.click()
   expect(invoke).toHaveBeenCalledWith('dsh:desktop:startup-plugin-updates:select', 'offer-id', true, [])
-  await vi.waitFor(() => expect(panel.open).toBe(false))
+  await vi.waitFor(() => { expect(panel.open).toBe(false) })
 })

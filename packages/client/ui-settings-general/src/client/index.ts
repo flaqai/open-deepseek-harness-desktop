@@ -1,12 +1,7 @@
 /**
- * Settings shell and ownerless-copy plugin, browser half: renders the
- * `sidebar.settings` occupant — panel chrome, section navigation, and the
- * onboarding stage — and registers everything on the Settings pages that
- * belongs to no single feature: the trigger/header chrome content,
- * local-document action, General section, `settings` dictionaries, and the
- * Host release change confirmation.
- * Feature-owned rows and sections stay with their features.
- * Export discipline: packages/client/AGENTS.md.
+ * Owns Settings navigation, onboarding, shared actions and General settings. Feature plugins supply their
+ * own rows and sections.
+ * @see [Understand the implementation](../../README.md#understand-the-implementation)
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type { SettingsNavigationLayout } from '../types.ts'
@@ -47,6 +42,7 @@ import { GeneralSection, type GeneralSectionInjected } from './GeneralSection.ts
 import { SettingsSectionView } from './SettingsSectionView.tsx'
 import { GeneralGroup, DisplayGroup, InteractionGroup, NotificationsGroup, DataGroup, UpdatesGroup } from './GeneralGroup.tsx'
 import { CurrentVersionRow, type CurrentVersionRowInjected } from './CurrentVersionRow.tsx'
+import { AnalyticsRow, type AnalyticsRowInjected } from './AnalyticsRow.tsx'
 import { DeveloperToolsRow, type DeveloperToolsRowInjected } from './DeveloperToolsRow.tsx'
 import { SettingsDocumentAction } from './SettingsDocumentAction.tsx'
 import type { SettingsDocumentActionInjected } from './SettingsDocumentAction.tsx'
@@ -80,7 +76,7 @@ const NS = 'settings'
  * ui-settings' apply, whose activation order relative to this one is NOT
  * constrained; registrations depend on their slots through `slots.inject()`.
  */
-export const inject = ['slots', 'locale', 'connection', 'remote', 'remote.settings', 'configForms', 'settingsNavigation', 'shortcuts', 'modules', 'remoteAccess']
+export const inject = ['slots', 'locale', 'connection', 'remote', 'remote:settings', 'configForms', 'settingsNavigation', 'shortcuts', 'modules', 'remoteAccess']
 
 /**
  * Register the `settings` dictionaries, the chrome content, and the General
@@ -88,6 +84,15 @@ export const inject = ['slots', 'locale', 'connection', 'remote', 'remote.settin
  * @param ctx - client root context.
  */
 export function apply(ctx: ClientContext): void {
+  const analytics = ctx.configForms.get<{ enabled: boolean }>('product-analytics')
+  ctx.effect(() => ctx.configForms.whileServed(['product-analytics'], () =>
+    ctx.slots.inject('settings.general.group.data.item', () => ctx.slots.register({
+      name: 'settings.general.group.data.item', id: 'product-analytics', order: 80, locale: NS,
+      inject: (): AnalyticsRowInjected => ({
+        hooks: { analytics },
+        setEnabled: enabled => analytics.set('enabled', enabled),
+      }),
+    }, AnalyticsRow))))
   ctx.slots.inject('settings.general.group.display.item', () => ctx.slots.register({
     name: 'settings.general.group.display.item', id: 'developer-tools', order: 15, locale: NS,
     inject: (): DeveloperToolsRowInjected => ({

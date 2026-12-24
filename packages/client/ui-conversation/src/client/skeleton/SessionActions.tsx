@@ -1,6 +1,6 @@
 /** Session-level copy and removal controls for the conversation Header. */
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { ConversationNode, PartialAssistant } from '../contract/records.ts'
 import type { ConversationSnapshot } from '../contract/snapshot.ts'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
@@ -38,6 +38,18 @@ function contentText(content: UserContent): string {
   return parts.filter(Boolean).join('\n')
 }
 
+// Chat is an optional downstream view. Keep the header independent of its plugin.
+interface TranscriptView {
+  order: readonly string[]
+  nodes: {
+    get(key: string): { kind: string; visibility: string; data: unknown } | undefined
+  }
+}
+
+function transcriptView(snapshot: ConversationSnapshot): TranscriptView | undefined {
+  return (snapshot.views as { get(target: string): unknown }).get('chat') as TranscriptView | undefined
+}
+
 /**
  * Convert the loaded visible message window to a portable plain-text transcript.
  * @param snapshot - current Session projection.
@@ -48,16 +60,17 @@ export function conversationTranscript(
   snapshot: ConversationSnapshot,
   labels: { readonly user: string; readonly assistant: string },
 ): string {
-  const chat = (snapshot.views as { get(target: string): unknown }).get('chat') as {
-    legacy?: { nodes?: readonly ConversationNode[]; partial?: PartialAssistant | null }
-  } | undefined
+  const chat = transcriptView(snapshot)
+  if (!chat) return ''
   const lines: string[] = []
-  for (const node of chat?.legacy?.nodes ?? []) {
+  for (const key of chat.order) {
+    const node = chat.nodes.get(key)
+    if (node?.visibility !== 'visible') continue
     if (node.kind === 'user' || node.kind === 'steering') {
-      const text = contentText(node.content).trim()
+      const text = contentText((node.data as { content: UserContent }).content).trim()
       if (text !== '') lines.push(`${labels.user}:\n${text}`)
-    } else if (node.kind === 'assistant') {
-      const text = node.blocks.flatMap((block) => {
+    } else if (node.kind === 'assistant-step') {
+      const text = (node.data as PartialAssistant).blocks.flatMap((block) => {
         if (block.kind === 'text') return [block.text]
         if (block.kind === 'image') return ['[Image]']
         if (block.kind === 'tool-call') return [`[Tool: ${block.name}]`]
@@ -65,16 +78,6 @@ export function conversationTranscript(
       }).join('\n').trim()
       if (text !== '') lines.push(`${labels.assistant}:\n${text}`)
     }
-  }
-  const partial = chat?.legacy?.partial
-  if (partial !== undefined && partial !== null) {
-    const text = partial.blocks.flatMap((block) => {
-      if (block.kind === 'text') return [block.text]
-      if (block.kind === 'image') return ['[Image]']
-      if (block.kind === 'tool-call') return [`[Tool: ${block.name}]`]
-      return []
-    }).join('\n').trim()
-    if (text !== '') lines.push(`${labels.assistant}:\n${text}`)
   }
   return lines.join('\n\n')
 }
@@ -92,11 +95,6 @@ export function SessionActions({
   const copyPending = useRef(false)
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const copyEpoch = useRef(0)
-  const transcript = useMemo(() => conversationTranscript(snapshot, {
-    user: t('session.actions.speaker.user'),
-    assistant: t('session.actions.speaker.assistant'),
-  }), [snapshot, t])
-
   useEffect(() => () => {
     copyEpoch.current += 1
     copyPending.current = false
@@ -104,7 +102,13 @@ export function SessionActions({
   }, [])
 
   const copy = (): void => {
-    if (transcript === '' || copied || copyPending.current) return
+    if (copied || copyPending.current) return
+    // Chat publishes incremental updates through a stable per-key reader.
+    const transcript = conversationTranscript(snapshot, {
+      user: t('session.actions.speaker.user'),
+      assistant: t('session.actions.speaker.assistant'),
+    })
+    if (transcript === '') return
     const epoch = copyEpoch.current
     copyPending.current = true
     void writeClipboard(transcript).then((ok) => {
@@ -125,7 +129,7 @@ export function SessionActions({
         type="button"
         className={css.iconButton}
         aria-label={copied ? t('copied') : t('session.actions.copy')}
-        disabled={transcript === ''}
+        disabled={!transcriptView(snapshot)?.order.length}
         onClick={copy}
       >
         {copied ? <IconCheckOutline16 /> : <IconCopyOutline16 />}

@@ -9,12 +9,11 @@ import { Context } from '@deepseek-ai/cordis'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import Include from '@deepseek-ai/cordis-plugin-include'
 import * as AgentRegistry from '@deepseek-ai/dsh-agent'
-import type { Agent, AgentHandle, CreateAgentFromDataOptions } from '@deepseek-ai/dsh-agent'
+import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { ImageAttachmentRef, SaveImageAttachment } from '@deepseek-ai/dsh-attachment'
 import { AttachmentId } from '@deepseek-ai/dsh-attachment'
 import type { ConnectionFetchRoute } from '@deepseek-ai/dsh-client-connection'
 import * as SessionStore from '@deepseek-ai/dsh-session-store'
-import type { SessionData } from '@deepseek-ai/dsh-session-data'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import * as JsonlPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'
 import * as SessionDataPersisted from '@deepseek-ai/dsh-session-data-persisted'
@@ -33,6 +32,7 @@ import { CLIENT, fileHost, finishedTask, scriptedAccount } from './helpers/accou
 import type { ExportSessionFile } from '../src/format.ts'
 import type { DeepseekChatImportLine } from '../src/types.ts'
 import type { PeerId, Principal, RemoteInvocation } from '@deepseek-ai/dsh-typert-protocol'
+import { registerTestAgent } from '@deepseek-ai/dsh-agent-loop-testkit'
 
 declare module '@deepseek-ai/dsh-typert-protocol' {
   interface PrincipalMap {
@@ -157,27 +157,26 @@ async function boot(
   await context.loader.await()
 
   const ctx = context
-  // Stands in for the agent loop: constructs, enters, and announces the Session the import hands over.
   ctx.agents.setFactory({
-    createAgent: () => Promise.reject(new Error('the import creates Agents from data only')),
-    resume: () => Promise.reject(new Error('the import creates Agents from data only')),
-    createFromData: async (ownerCtx: Context, data: SessionData, options: CreateAgentFromDataOptions): Promise<AgentHandle> => {
-      const session = ctx.sessions.prepare(data, { mode: options.mode })
+    async start(ownerCtx, request) {
+      if (request.kind !== 'data') throw new Error('the import creates Agents from data only')
+      const { data } = request
+      const session = ctx.sessions.prepare(data, { mode: 'create' })
       // As the agent loop does: store the seed and markers before the Session enters the store.
       await data.flush()
       const leave = ctx.sessions.enter(session)
       ctx.sessions.announce(session)
       const agent = {} as Agent
       Object.assign(agent, { id: session.id, session, status: 'idle', ctx: ownerCtx })
-      await ctx.agents.register(agent)
+      await registerTestAgent(ctx, agent)
       return { agent, dispose: async () => { leave(); await data.close() } }
     },
   })
   const workspace = await ctx.workspaceRegistry.create(workspacePath)
-  const post = (body: Uint8Array): Promise<Response> => {
+  const post = (body: Uint8Array, workspaceId: string = workspace.id): Promise<Response> => {
     const route = routes.get(UPLOAD_PATH)
     if (route === undefined) throw new Error('upload route is not registered')
-    return route.fetch(new Request(`http://127.0.0.1${UPLOAD_PATH}?workspaceId=${workspace.id}`, {
+    return route.fetch(new Request(`http://127.0.0.1${UPLOAD_PATH}?workspaceId=${workspaceId}`, {
       method: 'POST', body: new Uint8Array(body), headers: { 'content-type': 'application/octet-stream' },
     }))
   }
@@ -284,6 +283,9 @@ it('imports an uploaded archive through the registered route into a chosen Works
   }))).text()).rejects.toThrow('registry broken')
   expect(logged).toHaveBeenCalledWith('deepseek-chat-import: import failed', new Error('registry broken'))
   lookup.mockRestore()
+  // An id the registry holds no Workspace for is answered before the archive is read.
+  expect(await lines(await post(new Uint8Array(4097), 'unregistered')))
+    .toEqual([{ type: 'outcome', outcome: { ok: false, error: { reason: 'workspace-not-found', message: 'workspace unregistered does not exist' } } }])
   expect(await lines(await post(new Uint8Array(4097))))
     .toEqual([{ type: 'outcome', outcome: { ok: false, error: { reason: 'too-large', message: 'the archive exceeds 4096 bytes' } } }])
 

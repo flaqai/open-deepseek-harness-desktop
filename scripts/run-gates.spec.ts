@@ -418,7 +418,7 @@ describe('gate graph validation', () => {
       'optional-dependency-imports', 'client-packages', 'installer-locales', 'locale-metadata', 'client-ui-i18n', 'client-route-resolution', 'no-bare-dispatcher',
       'typescript-compiler', 'plugin-record-callers', 'exec-host-functions', 'no-unknown-casts',
       'no-new-deprecated-api-uses', 'no-nested-ternary', 'empty-catch', 'typed-errors',
-      'css-selectors', 'theme-attributes', 'cordis-root', 'no-top-level-await', 'plugin-entry-exports',
+      'css-selectors', 'theme-attributes', 'cordis-root', 'cordis-service-keys', 'no-top-level-await', 'plugin-entry-exports',
       'cordis-config', 'runtime-closure',
     ])
   })
@@ -449,9 +449,9 @@ describe('gate graph validation', () => {
   it('schedules the longest documentation leaves before short checks', () => {
     const ids = withPnpmEntrypoint(() => gatesForMode('doc-sync').map(subject => subject.id))
 
-    expect(ids.slice(0, 11)).toEqual([
+    expect(ids.slice(0, 10)).toEqual([
       'doc-typecheck', 'docs-site-build', 'doc-graphs', 'cli-help', 'markdown-links', 'type-equivalence',
-      'cordis-catalog', 'cordis-inspect-catalog', 'workflow-guest', 'mermaid', 'translation-pairing',
+      'cordis-catalog', 'cordis-inspect-catalog', 'mermaid', 'translation-pairing',
     ])
   })
 
@@ -530,6 +530,16 @@ describe('gate graph validation', () => {
       const gate = withPnpmEntrypoint(() => gatesForMode(mode).find(subject => subject.id === 'cordis-root'))
 
       expect(gate?.args).toContain('verify-cordis-root')
+      expect(gate?.allowFailure).not.toBe(true)
+    },
+  )
+
+  it.each(['ci-primary', 'ci-static', 'check-all', 'hygiene'] as const)(
+    'rejects legacy dot-separated Cordis service keys in %s',
+    (mode) => {
+      const gate = withPnpmEntrypoint(() => gatesForMode(mode).find(subject => subject.id === 'cordis-service-keys'))
+
+      expect(gate?.args).toContain('verify-cordis-service-keys')
       expect(gate?.allowFailure).not.toBe(true)
     },
   )
@@ -1101,7 +1111,6 @@ describe('Node compatibility graph', () => {
         'exec',
         'vitest',
         'run',
-        'packages/workflow/workflow-ptc/tests/source-runtime.compat.spec.ts',
         'packages/session/session-persistence-jsonl/tests/zstd.compat.spec.ts',
         'apps/cli/tests/source-launch.compat.spec.ts',
         'scripts/vitest-environment.compat.spec.ts',
@@ -1239,6 +1248,7 @@ describe('Node 24 lane ownership', () => {
         'apps/cli/tests/profiles/headless/tests/source-tool.built.e2e.ts',
         'apps/desktop/tests/acl-skill.built.e2e.ts',
         'apps/desktop/tests/installed-docs-asar.built.e2e.ts',
+        'packages/test-support/agent-loop-testkit/tests/built-register-test-agent.e2e.ts',
         'packages/subprocess/subprocess-local/tests/spawn-runner-built.e2e.ts',
         'packages/subagent/subagent-codex/tests/loader-composition.e2e.ts',
         'packages/subagent/subagent-claude-code/tests/loader-composition.e2e.ts',

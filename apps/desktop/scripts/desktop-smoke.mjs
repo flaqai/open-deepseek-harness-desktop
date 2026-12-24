@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url'
 
 const REPOSITORY_ROOT = resolve(import.meta.dirname, '../../..')
 const TARGETS = {
+  'windows-arm64': ['win32', 'arm64'],
   'windows-x64': ['win32', 'x64'],
   'macos-arm64': ['darwin', 'arm64'],
   'macos-x64': ['darwin', 'x64'],
@@ -17,11 +18,11 @@ const SCRIPT_DIRECTORY = 'apps/desktop/scripts'
 /** Parse the closed CLI, with no forwarded arguments or platform aliases. */
 export function parseSmokeArguments(args) {
   if (args.length < 2 || args.length > 3 || (args.length === 3 && args[2] !== '--plan')) {
-    throw new Error('usage: desktop-smoke.mjs <contracts|unpacked|package> <windows-x64|macos-arm64|macos-x64|linux-x64> [--plan]')
+    throw new Error('usage: desktop-smoke.mjs <contracts|unpacked|package> <windows-x64|windows-arm64|macos-arm64|macos-x64|linux-x64> [--plan]')
   }
   const [stage, target] = args
   if (!STAGES.includes(stage) || !Object.hasOwn(TARGETS, target)) throw new Error('desktop smoke: unsupported stage or target')
-  if (stage === 'unpacked' && target !== 'windows-x64') throw new Error('desktop smoke: unpacked is supported only for windows-x64')
+  if (stage === 'unpacked' && !target.startsWith('windows-')) throw new Error('desktop smoke: unpacked is supported only for Windows')
   return { stage, target, plan: args.length === 3 }
 }
 
@@ -35,13 +36,13 @@ export function createSmokePlan(request, repositoryRoot = REPOSITORY_ROOT, node 
   let steps
   if (stage === 'contracts') {
     const shared = ['electron-package-probe.test.mjs', 'desktop-upgrade-evidence.test.mjs', 'desktop-smoke.test.mjs']
-    const tests = target === 'windows-x64'
+    const tests = target.startsWith('windows-')
       ? ['runtime-deploy-config.test.mjs', 'prepare-windows-installer-tools.test.mjs', 'collect-windows-smoke-evidence.test.mjs', 'windows-package-candidate.test.mjs', 'smoke-windows-zip.test.mjs', ...shared]
       : target === 'linux-x64'
         ? ['runtime-file-policy.test.mjs', 'workspace-runtime-packaging.test.mjs', 'packaged-resource-contract.test.mjs', ...shared]
         : ['smoke-macos-package.test.mjs', ...shared]
     steps = [step('node-contracts', node, ['--test', ...tests.map(script)])]
-    if (target === 'windows-x64') {
+    if (target.startsWith('windows-')) {
       steps.push(step('windows-journal-contract', 'pwsh', ['-NoLogo', '-NoProfile', '-NonInteractive', '-File', script('windows-smoke-journal.test.ps1')]))
       steps.push(step('windows-upgrade-contract', 'pwsh', ['-NoLogo', '-NoProfile', '-NonInteractive', '-File', script('windows-upgrade-qualification.test.ps1')]))
       steps.push(step('windows-gui-contract', 'pwsh', ['-NoLogo', '-NoProfile', '-NonInteractive', '-File', script('windows-installer-ui-automation.test.ps1')]))
@@ -54,11 +55,11 @@ export function createSmokePlan(request, repositoryRoot = REPOSITORY_ROOT, node 
   } else if (stage === 'unpacked') {
     scope = 'native-unpacked'
     steps = [nodeStep('windows-unpacked', 'smoke-windows-unpacked.mjs', [], 180_000)]
-  } else if (target === 'windows-x64') {
+  } else if (target.startsWith('windows-')) {
     const directory = join(repositoryRoot, '.artifacts/desktop-windows')
     steps = [
       nodeStep('windows-candidate', 'windows-package-candidate.mjs', [
-        'verify', repositoryRoot, join(directory, 'DeepSeek-Harness-windows-x64.exe'),
+        'verify', repositoryRoot, join(directory, `DeepSeek-Harness-${target}.exe`),
         join(repositoryRoot, '.artifacts/bundled-plugin-snapshot'), join(directory, 'windows-package-candidate.json'),
       ]),
       step('windows-installed', 'pwsh', ['-NoLogo', '-NoProfile', '-NonInteractive', '-File', script('smoke-windows-package.ps1')], 3_600_000),
@@ -101,7 +102,7 @@ export async function executeSmoke(request, options = {}) {
     throw new Error(`desktop smoke: ${plan.target} requires its matching native host`)
   }
   const environment = { ...(options.environment ?? process.env) }
-  if (plan.stage === 'package' && plan.target === 'windows-x64') {
+  if (plan.stage === 'package' && plan.target.startsWith('windows-')) {
     if (typeof environment.RUNNER_TEMP !== 'string' || !isAbsolute(environment.RUNNER_TEMP)) {
       throw new Error('desktop smoke: Windows package requires an absolute RUNNER_TEMP directory')
     }

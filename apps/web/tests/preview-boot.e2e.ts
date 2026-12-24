@@ -553,6 +553,14 @@ async function bootPreview(site: Site, manifest: ImageManifest, browser: Browser
       await terminal.evaluate((element, width) => { element.style.width = width }, originalWidth)
     }
 
+    // A pwsh call without a description shows its exit status beside the command. A command that
+    // continues as a background job shows its output so far without a terminal or an exit status.
+    await page.locator('[data-chat-call-id="preview-pwsh-failed"]').getByText('exit code 3', { exact: true }).waitFor()
+    const promotedCall = page.locator('[data-chat-call-id="preview-bash-promoted"]')
+    await promotedCall.locator('[data-sample="bash"] [data-disclosure-row]').click()
+    await promotedCall.getByText('[still running after 1000ms; moved to background job bash-7]', { exact: true }).waitFor()
+    expect(await promotedCall.locator('[data-terminal]').count()).toBe(0)
+
     await page.getByRole('button', { name: 'Parent workspace guide:1–8', exact: true }).click()
     const preview = page.locator('[data-rightbar-col]')
     await expect.poll(() => preview.locator('[data-textpreview-path]').textContent()).toBe('/dsh/workspace/PREVIEW.md')
@@ -631,10 +639,10 @@ async function requestLazyChunk(page: Page, site: Site, manifest: ImageManifest)
 async function toggleOptionalBundles(page: Page): Promise<void> {
   await page.getByRole('navigation', { name: 'Global panels' }).getByRole('button', { name: 'Plugins', exact: true }).click()
   const panel = page.locator('[data-plugin-panel]')
-  const cards = panel.locator('[data-plugin-group="extensions"] [data-plugin-package]')
+  const cards = panel.locator('[data-mine-group="experimental"] [data-plugin-package]')
   await cards.first().waitFor({ timeout: 30_000 })
   const listed = await cards.evaluateAll(nodes => nodes.map(node => node.getAttribute('data-plugin-package')))
-  expect(listed.filter(name => name !== null && OPTIONAL_BUNDLES.includes(name)).length).toBeGreaterThan(0)
+  expect(listed.filter(name => name !== null && OPTIONAL_BUNDLES.some(bundle => bundle === name)).length).toBeGreaterThan(0)
   // Package assets resolve from the Worker image: ui-chat's injected mask is a Blob URL that decodes.
   const mask = await page.evaluate(async () => {
     const styles = [...document.querySelectorAll('style[data-plugin="@deepseek-ai/dsh-client-ui-chat"]')]

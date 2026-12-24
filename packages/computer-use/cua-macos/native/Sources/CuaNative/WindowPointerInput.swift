@@ -18,13 +18,24 @@ final class WindowPointerInput {
     private let held: HeldInputs
     private let poster: PIDEventPoster
     private let systemKeyboard: SystemKeyboardInput
+    private let simulator: UUID?
     private let checkCancellation: @Sendable () throws -> Void
 
-    init(poster: PIDEventPoster, held: HeldInputs = HeldInputs(), systemKeyboard: SystemKeyboardInput? = nil, checkCancellation: @escaping @Sendable () throws -> Void = {}) {
+    init(poster: PIDEventPoster, held: HeldInputs = HeldInputs(), systemKeyboard: SystemKeyboardInput? = nil,
+         simulator: UUID? = nil, checkCancellation: @escaping @Sendable () throws -> Void = {}) {
+        self.simulator = simulator
         self.poster = poster
         self.held = held
-        self.systemKeyboard = systemKeyboard ?? SystemKeyboardInput(post: held.systemEvents.post)
+        self.systemKeyboard = systemKeyboard ?? SystemKeyboardInput(post: { [events = held.systemEvents] event in
+            events.postPointerModifier(event, simulator: simulator)
+        })
         self.checkCancellation = checkCancellation
+    }
+
+    private func postPointer(_ event: CGEvent, to pid: Int32, system: Bool) {
+        if system { held.systemEvents.post(event) }
+        else { poster.post(event, to: pid) }
+        if let simulator { held.systemEvents.recordSimulatedInput(owner: simulator, keyboard: false) }
     }
 
     /// Requested movement time is distributed across every validated drag segment.
@@ -113,8 +124,9 @@ final class WindowPointerInput {
         }
         try await Self.checkSystemHit(route, at: screen, gesture: .currentPointer)
         let point = WindowPoint(x: screen.x - route.bounds.x, y: screen.y - route.bounds.y)
+        let number = Self.clickGroup()
         let pair = try mousePair(source: CGEventSource.agentInput(), route: route, screen: screen, local: point,
-                                 button: selected, clickState: 1, group: Self.clickGroup())
+                                 button: selected, clickState: 1, group: number, downNumber: number, upNumber: number)
         try held.requirePointerAvailable(route: route, button: selected, system: false, owner: owner)
         return MouseDown(owner: owner, route: route, button: selected, down: pair.down, up: pair.up)
     }
@@ -125,15 +137,38 @@ final class WindowPointerInput {
         let poster = self.poster
         let route = press.route
         try held.pointerDown(owner: press.owner, route: route, button: press.button, system: false, down: press.down, up: press.up,
-                             post: { poster.post($0, to: route.owner.pid) }, prepareRelease: { event in
-            guard let screen = CGEvent(source: nil)?.location else { return }
+                             post: { poster.post($0, to: route.owner.pid) }, prepareRelease: { event, dragPoint in
             let current: WindowInfo
             do { current = try NativePlatform.ownedWindow(route.owner.pid, route.windowID) }
             catch let error as NativeFailure where error.code == "WINDOW_UNAVAILABLE" { return }
-            event.location = screen
-            try poster.stampWindow(event, pid: route.owner.pid, windowID: route.windowID,
-                                   point: WindowPoint(x: screen.x - current.bounds.x, y: screen.y - current.bounds.y))
+            let point: WindowPoint
+            if let dragPoint {
+                point = dragPoint
+                event.location = CGPoint(x: current.bounds.x + point.x, y: current.bounds.y + point.y)
+            } else {
+                guard let screen = CGEvent(source: nil)?.location else { return }
+                point = WindowPoint(x: screen.x - current.bounds.x, y: screen.y - current.bounds.y)
+                event.location = screen
+            }
+            try poster.stampWindow(event, pid: route.owner.pid, windowID: route.windowID, point: point)
         })
+    }
+
+    /// AppKit requires a location even when the application consumes only the deltas.
+    func moveBy(_ delta: MouseDelta, owner: HeldInputs.Owner, in route: WindowRoute) throws {
+        try Self.validateWindow(route)
+        let source = try CGEventSource.agentInput()
+        try held.moveWindow(owner: owner, route: route) { drag in
+            let point = drag?.point ?? WindowPoint(x: route.bounds.width / 2, y: route.bounds.height / 2)
+            let screen = Self.screenPoint(point, in: route)
+            let button = drag?.button ?? .left
+            let event = try mouseEvent(source: source, route: route, screen: screen, local: point,
+                                       type: drag == nil ? .mouseMoved : Self.dragged(button), button: button,
+                                       clickState: drag == nil ? 0 : 1, subtype: 0, group: nil, number: drag?.number)
+            delta.apply(to: event)
+            try checkCancellation()
+            postPointer(event, to: route.owner.pid, system: false)
+        }
     }
 
     /// Refuses a click or drag that cannot start, before anything is posted: its first point, its button and
@@ -184,8 +219,7 @@ final class WindowPointerInput {
         defer { releaseModifiers?() }
         if useSystemInput { releaseModifiers = try systemKeyboard.pressModifiers(modifiers, check: checkCancellation) }
         func post(_ event: CGEvent) {
-            if useSystemInput { held.systemEvents.post(event) }
-            else { poster.post(event, to: route.owner.pid) }
+            postPointer(event, to: route.owner.pid, system: useSystemInput)
         }
         try checkCancellation()
         post(move)
@@ -213,7 +247,8 @@ final class WindowPointerInput {
 
     /// Send one two-axis line-unit wheel event after its window-local tracking primer.
     func scroll(
-        in route: WindowRoute, at point: WindowPoint, deltaLinesX: Int32, deltaLinesY: Int32
+        in route: WindowRoute, at point: WindowPoint, deltaLinesX: Int32, deltaLinesY: Int32,
+        posted: (@MainActor @Sendable () -> Void)? = nil
     ) throws {
         try checkCancellation()
         try Self.validateScroll(in: route, at: point, deltaLinesX: deltaLinesX, deltaLinesY: deltaLinesY)
@@ -233,10 +268,11 @@ final class WindowPointerInput {
         wheel.flags = []
         try poster.stampWindow(wheel, pid: route.owner.pid, windowID: route.windowID, point: point)
         try checkCancellation()
-        poster.post(move, to: route.owner.pid)
+        postPointer(move, to: route.owner.pid, system: false)
+        if let posted { DispatchQueue.main.async(execute: posted) }
         Thread.sleep(forTimeInterval: 0.012)
         try checkCancellation()
-        poster.post(wheel, to: route.owner.pid)
+        postPointer(wheel, to: route.owner.pid, system: false)
         Thread.sleep(forTimeInterval: 0.030)
         try checkCancellation()
     }
@@ -267,11 +303,7 @@ final class WindowPointerInput {
             return try SystemPointerInput.event(type, source: source, at: screen, button: selected, group: group, flags: flags)
         }
         func post(_ event: CGEvent) {
-            if useSystemInput {
-                held.systemEvents.post(event)
-            } else {
-                poster.post(event, to: route.owner.pid)
-            }
+            postPointer(event, to: route.owner.pid, system: useSystemInput)
         }
         let down = try event(Self.down(selected), at: start)
         let initialRelease = try event(Self.up(selected), at: start)
@@ -391,8 +423,7 @@ final class WindowPointerInput {
         try poster.stampWindow(event, pid: route.owner.pid, windowID: route.windowID, point: local)
         let fields: [(UInt32, Int64)] = [(1, clickState), (3, Int64(button.rawValue)), (7, subtype)]
         for (field, value) in fields { try poster.stamp(event, field: field, value: value) }
-        if let group { try poster.stamp(event, field: 58, value: group) }
-        if let number { try poster.stamp(event, field: 0, value: number) }
+        if let number { event.setIntegerValueField(.mouseEventNumber, value: number) }
         return event
     }
 

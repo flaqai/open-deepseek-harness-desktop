@@ -1,12 +1,7 @@
 /**
- * Model selection plugin, browser half — TWO entries over ONE per-session
- * directory owned by ModelDirectoryResolver (`ctx.modelDirectories`). The /model popupSelect
- * contribution and the composer's named `conversation.input.model` seat share
- * one Host-generation `models/catalog` catalog, combine it with the Session's
- * durable model-selection projection, and submit through their Session's owning Remote service.
- * A switch made in either entry is what the other shows next. Failures
- * ride each entry's own retry surface (popup shell error/retry; seat menu
- * inline error) without forking the state. Continuable subagents use the same entries with their own Session id.
+ * Shares one model directory per Session between /model and the composer. Each entry handles its own
+ * retries, including when targeting a continuable subagent.
+ * @see [Understand the implementation](../../README.md#understand-the-implementation)
  */
 // Type-only: the carrier types, the forwarded Host-event face and the ctx.remote merge.
 import type { ModelSelection } from '@deepseek-ai/dsh-api-session-controller/types'
@@ -27,12 +22,13 @@ import { ModelDirectoryResolver } from './service.ts'
 import type { ModelSelectInjected } from './slots.ts'
 import { ModelSelect } from './ModelSelect.tsx'
 import { en, ja, es, fr, de, ru, pt, zh, type ModelKey } from './locales.ts'
-import { orderModelProviders } from './provider-order.ts'
+import { pickerGroups } from './provider-order.ts'
 
 export { ModelDirectory } from './directory.ts'
+export type { ModelCatalogState } from './catalog.ts'
 export type { ModelDirectoryState } from './directory.ts'
 export { ModelDirectoryResolver } from './service.ts'
-export type { ModelLabelOwner, ModelSelectInjected } from './slots.ts'
+export type { ModelLabelOwner, ModelSelectInjected, ModelTeamIconOwner } from './slots.ts'
 export type { ModelKey } from './locales.ts'
 
 declare module '@deepseek-ai/dsh-client-ui-slots/client' {
@@ -50,13 +46,12 @@ function rowId(providerId: string, modelId: string): string {
 /** Flatten the directory into popup rows; failure rows are listed for visibility but never selectable. */
 function optionsOf(directory: ModelDirectoryState, t: TranslateNS<'model'>): SelectOption[] {
   const rows: SelectOption[] = []
-  for (const group of orderModelProviders(directory.groups)) {
-    const name = group.id === 'deepseek-account' ? t('provider.account') : group.name
+  for (const group of pickerGroups(directory.groups, t('provider.account'))) {
     for (const model of group.models) {
       rows.push({
         id: rowId(group.id, model.id),
         label: model.name,
-        group: { name: group.id, label: name },
+        group: { name: group.id, label: group.name },
         ...(directory.current !== null
           && directory.current.provider === group.id
           && directory.current.model === model.id
@@ -106,7 +101,7 @@ const NS = 'model'
  * Required services: the contribution registry, the seat's slot registry, locale, the service's own faces, and the
  * `uiResponsive` owner of the seat's `useMobile` prop.
  */
-export const inject = ['commandUi', 'locale', 'sessions', 'slots', 'remote', 'remote.session', 'remote.models', 'remote.subagents', 'uiResponsive']
+export const inject = ['commandUi', 'locale', 'sessions', 'slots', 'remote', 'remote:session', 'remote:models', 'remote:subagents', 'uiResponsive']
 
 /**
  * Client plugin body: mount ModelDirectoryResolver, register the `model` dictionaries,
@@ -176,6 +171,7 @@ export function apply(ctx: ClientContext): void {
       locale: NS,
       children: {
         'conversation.input.model.label': { kind: 'single', scope: 'session', inline: true },
+        'conversation.input.model.teamIcon': { kind: 'single', scope: 'session', inline: true },
         'conversation.input.model.options': { kind: 'list', scope: 'session' },
         'conversation.input.model.pane': { kind: 'keyed', scope: 'session' },
       },

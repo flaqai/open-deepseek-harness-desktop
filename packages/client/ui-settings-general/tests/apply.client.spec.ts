@@ -14,6 +14,7 @@ import { graphFromRoster } from '@deepseek-ai/dsh-client-test-runtime/src/assemb
 import { resolveSlotLabel } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { LOCALE_SETTINGS_NAMESPACE, LocaleSettingsSchema } from '@deepseek-ai/dsh-client-locale/src/locale-settings.ts'
 import { inject } from '../src/client/index.ts'
+import type { AnalyticsRowInjected } from '../src/client/AnalyticsRow.tsx'
 import type { DeveloperToolsRowInjected } from '../src/client/DeveloperToolsRow.tsx'
 import { HostReleasePrompt, type HostReleasePromptInjected } from '../src/client/HostReleasePrompt.tsx'
 import { CloseLabel, HeaderContent, TriggerContent } from '../src/client/chrome.tsx'
@@ -99,7 +100,7 @@ function setPageUrl(url: string): void {
 
 describe('ui-settings-general apply', () => {
   it('declares the services it uses', () => {
-    expect(inject).toEqual(['slots', 'locale', 'connection', 'remote', 'remote.settings', 'configForms', 'settingsNavigation', 'shortcuts', 'modules', 'remoteAccess'])
+    expect(inject).toEqual(['slots', 'locale', 'connection', 'remote', 'remote:settings', 'configForms', 'settingsNavigation', 'shortcuts', 'modules', 'remoteAccess'])
   })
 
   it('fills the five seats of the shell it declares, with the locale-following General label', async ({ mock, start }) => {
@@ -133,10 +134,26 @@ describe('ui-settings-general apply', () => {
     }
   }, COLD_BOOT_TIMEOUT_MS)
 
+  it('preserves the Host analytics preference when a requested change fails', async ({ mock, start }) => {
+    mock.remote.settings.describe.mockResolvedValue(ok({
+      writable: true, hasDocument: true,
+      namespaces: [{ ...localeView('en'), ns: 'product-analytics', autoGenerate: false, value: { enabled: true } }],
+    }))
+    const c = await start()
+    await c.ctx.configForms.describe().ensure()
+    const row = c.ctx.slots.entries('settings.general.group.data.item').find(item => item.options.id === 'product-analytics')!
+    const analytics = (row.inject as unknown as () => AnalyticsRowInjected)()
+    const form = c.ctx.configForms.get<{ enabled: boolean }>('product-analytics')
+    expect(analytics.hooks.analytics.getSnapshot().value?.enabled).toBe(true)
+    const write = vi.spyOn(form, 'set').mockResolvedValue(false)
+    expect(await analytics.setEnabled(false)).toBe(false)
+    expect(write).toHaveBeenCalledExactlyOnceWith('enabled', false)
+    expect(analytics.hooks.analytics.getSnapshot().value?.enabled).toBe(true)
+  })
+
   it('reports a Coding Tools toggle only when a known value changes to the requested one', async ({ mock, start }) => {
     const { c } = await client(mock, start)
-    const track = vi.fn()
-    c.ctx.provide('productAnalytics', { enabled: true, track } as never)
+    const track = vi.spyOn(c.ctx.productAnalytics, 'track')
     const form = c.ctx.configForms.get<{ enabled: boolean }>('ui-settings')
     const snapshot = form.getSnapshot()
     let value: { enabled: boolean } | undefined = { enabled: false }

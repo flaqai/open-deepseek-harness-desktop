@@ -69,7 +69,7 @@ async function signNativeResources(root, run) {
 
 /** Keep the native terminal payload that can execute on the packaged target. */
 export async function pruneForeignNodePtyPrebuilds(home, target) {
-  if (!/^(?:darwin-(?:arm64|x64)|linux-x64|win32-x64)$/u.test(target)) {
+  if (!/^(?:darwin-(?:arm64|x64)|linux-x64|win32-(?:arm64|x64))$/u.test(target)) {
     throw new Error(`invalid prebuilt target ${target}`)
   }
   const packageRoot = join(home, 'profiles/web/node_modules/node-pty')
@@ -126,7 +126,7 @@ export async function qualifyOfflinePluginRemoval(home, packageName, command) {
 
 /** Build scripts provide a bounded child runner and the platform's packaged executables. */
 export async function preparePrebuiltProfile({ destination: published, harnessRoot, node, pnpm, resources, target, nodeVersion, pnpmVersion, run }) {
-  if (!/^desktop-prebuilt-(?:darwin-(?:arm64|x64)|linux-x64|win32-x64)$/u.test(basename(published))) throw new Error('invalid prebuilt output directory')
+  if (!/^desktop-prebuilt-(?:darwin-(?:arm64|x64)|linux-x64|win32-(?:arm64|x64))$/u.test(basename(published))) throw new Error('invalid prebuilt output directory')
   const destination = await mkdtemp(join(dirname(published), 'prebuilt-build-'))
   const source = await readFile(join(resources, 'manifest.json'), 'utf8')
   const manifest = parseBundledPluginManifest(JSON.parse(source))

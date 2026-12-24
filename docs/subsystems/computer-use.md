@@ -20,7 +20,7 @@ Host plugins observe CUA operations through the [`cua/*` events](#cua-events). `
 | `CuaApplicationState` | Saved grants, refused applications, and whether persistence is available. Session-only grants remain internal to the provider. System observations and application icons are queried separately so the page can display each result as it arrives. |
 | `CuaSessionApp`, `CuaSessionAppStatus` | One live application operated by a Session or its subagents through window or `launchApp` operations (`appId`, `appName`, `lastUsedAt`, `status`). `status` is `running` while an operating Session whose handle has not closed acted on it within 60 seconds and is currently running, `done` while an active handle exists otherwise, and `inactive` once no active handle remains. |
 
-The [shared object API](../../packages/computer-use/cua/README.md) uses `connectCua` to select an application, then `app.getWindows()` and `app.getWindow(windowId)` to select a window for screenshots and pointer input. Accessibility operations use element IDs from the latest tree for that application handle. Providers declare keyboard scopes and application-level accessibility in `getCapabilities()`.
+The [shared object API](../../packages/computer-use/cua/README.md) uses `connectCua` to select an application, then `app.getWindows()` and `app.getWindow(windowId)` to select a window for screenshots and pointer input. Accessibility operations use element IDs from the latest tree for that application handle. Providers declare keyboard scopes and application-level accessibility in `getCapabilities()`. `CuaCoordinateOptions.normalized` selects window thousandths for positions. `CuaMouseMoveOptions.moveBy` selects motion with signed 32-bit integer components. `useSystemInput` selects the delivery route independently.
 
 ## Serve Computer Use to another harness
 
@@ -295,13 +295,15 @@ Source: [`packages/computer-use/cua/src/types.ts`](../../packages/computer-use/c
 
 #### `cua/operation-submit` — emit
 
-An Agent's CUA operation is submitted to the native client, inside or outside a turn; the native helper then validates it and resolves its target. Emitted once for each native request, after application consent admits an operation that names an application handle.
+An Agent's CUA operation is submitted to the native client, inside or outside a turn; the native helper then validates it and resolves its target. Emitted once for each Agent-submitted native operation, after application consent admits an operation that names an application handle. Internal preparation requests, including the implicit `activate` that restores target focus after system-input approval, do not emit this event; if implicit activation fails, observers see neither the activation attempt nor the subsequent input.
 
 ```ts cordis-catalog
 /**
  * An Agent's CUA operation is submitted to the native client, inside or outside a turn; the native helper then
- * validates it and resolves its target. Emitted once for each native request, after application consent admits
- * an operation that names an application handle.
+ * validates it and resolves its target. Emitted once for each Agent-submitted native operation, after application
+ * consent admits an operation that names an application handle. Internal preparation requests, including the
+ * implicit `activate` that restores target focus after system-input approval, do not emit this event; if implicit
+ * activation fails, observers see neither the activation attempt nor the subsequent input.
  * @param event - Session, operation, target, input route and request completion.
  * @mode emit
  */

@@ -8,11 +8,15 @@
 
 左侧工作区浏览区域在对话仍打开时发生故障，会显示局部重试入口，不重启 Harness 或清空历史。桌面端把有限长度、脱敏后的工作区前端错误及可取得的堆栈写入 `harness.log`。仅监听当前选中 Harness 的主框架，排除其他控制台输出及内嵌框架，并限制重复错误的记录频率。这些记录用于后续诊断，不能据此确认此前未记录故障的原因。
 
-本工作区使用 Harness 0.2.3-alpha.2 和开发版 Desktop 0.2.3-alpha.2，以及外部 Node 24.22.3。Electron 固定为 44.11.5，electron-builder 固定为 26.17.0，pnpm 固定为 11.28.5。macOS 安装版要求 macOS 13.5 或更高版本；这是内置 Node 二进制的最低要求，不能只根据 Electron 推断系统兼容性。
+本工作区使用 Harness 0.4.0-alpha.1 和开发版 Desktop 0.4.0-alpha.1，以及外部 Node 24.22.3。Electron 固定为 44.11.5，electron-builder 固定为 26.17.0，pnpm 固定为 11.28.5。macOS 安装版要求 macOS 13.5 或更高版本；这是内置 Node 二进制的最低要求，不能只根据 Electron 推断系统兼容性。
 
 托管 Python 运行时采用 Astral 20261021 构建的 CPython 3.12.15，保留 cp312 wheel 包 ABI。独立 Node 更新包含 [CVE-2026-111497 修复](https://nodejs.org/en/blog/release/v24.22.3)；Electron 则链接 Chromium 的 Brotli，不能只凭其显示的 Node 版本判断解码库补丁状态。Pillow 12.3.0 仍携带独立构建、尚未验证包含该修复的 Brotli 库，更新 CPython 不会替换它。Office 原生依赖也需单独核验供应方修复。这些源码更新不代表新安装包已验收，也不会修复已经安装的副本。用户选择的自定义解释器保持不变。
 
 会话历史遵循完整的 V0 → V1 → V2 → V3 → V4 迁移链。迁移保留旧代文件并写入经过校验的后继文件，但不能假设旧客户端能理解新写入的 V4 数据。插件快照不包含会话，也不能撤销会话格式升级。复用重要历史数据前，应使用数据目录的隔离副本验证升级。
+
+首次从旧版迁移到工作区 v3 前，桌面端自动将关键数据保存到 `DSH_HOME/before-workspace-v3`。备份包含已有的工作区与计划任务 JSON、已配置的本地 SQLite 存储、设置、Cordis 补丁和 Web Profile 的 `package.json`。选择**完整备份**还会复制 `sessions` 和 `attachments/v1`，请预留足够磁盘空间。备份通过校验后才会写入完成标记 `complete.json` 并发布到目标目录。若出现 `desktop.workspace-backup-failed`，迁移暂停。检查磁盘空间、路径和权限后重试。
+
+旧版无法读取升级后写入的会话环境事件。需要回退时，应先退出应用并保留当前数据目录，再在独立副本上恢复升级前的工作区、配置、会话和附件。仅备份关键数据无法完整恢复历史。备份可能含敏感配置和对话，请勿公开分享。
 
 只有普通 Profile 就绪才可以验证最近成功启动的插件快照。诊断进程可用不会把失败的活动 Profile 或应用标为健康；快照恢复期间进入诊断模式会触发现有启动失败回滚。只有完整的 owner 记录通过校验后，死亡进程才允许清理遗留锁；owner 元数据损坏时保持阻塞，等待人工检查。
 
@@ -49,7 +53,9 @@ macOS 使用系统拼写检查，支持语言取决于系统。Windows 和 Linux
 
 普通启动采用上游的必需/可选插件分类。可选插件失败时，客户端会列出包名和激活阶段，并在核心功能可用时继续进入界面；核心服务、根配置、未结事务或 Profile 锁失败仍进入诊断模式，不会显示为健康启动。桌面自有候选操作还会严格验证目标插件：指定版本、Bundle 注册和激活任一失败，受管依赖文件与 seed marker 都恢复到操作前状态；无关可选插件失败不会回滚已成功激活的目标。
 
-“模型”页面展示 DeepSeek 官方会话事件上报设置；官方端点默认开启，用户可立即关闭。说明会明确列出请求可能包含会话消息、工具事件与结果以及工作目录路径；自定义提供方不会收到该扩展。新建桌面 Profile 默认使用官方终端；Better Sidebar 0.24.1 不再提供单独的终端标签。导入或复用 Profile 保留用户已有设置。已归档会话继续使用社区版分组、搜索、Workspace 筛选、单项及批量恢复页面，底层采用上游 Workspace 恢复操作。
+桌面端和 Web 的**设置 → 通用设置 → 分享产品使用统计**默认关闭，保留用户已有的明确选择。开启后，功能使用与上下文压缩事件可能携带设备、账户和会话标识。启动时禁用产品统计服务会隐藏该开关。此偏好与下述会话事件上报相互独立。
+
+“模型”页面展示 DeepSeek 官方会话事件上报设置；官方端点默认开启，用户可立即关闭。说明会明确列出请求可能包含会话消息、工具事件与结果以及工作目录路径；自定义提供方不会收到该扩展。新建桌面 Profile 默认使用官方终端。导入或复用 Profile 保留用户已有设置。已归档会话继续使用社区版分组、搜索、Workspace 筛选、单项及批量恢复页面，底层采用上游 Workspace 恢复操作。
 
 在 macOS 和 Windows 安装版中，通用设置、文件菜单和托盘菜单都可以在系统浏览器中打开当前 Harness 启动代次。主进程校验并保留带认证的回环 URL，不向渲染层暴露该地址；浏览器接受启动令牌后会重定向到干净 URL，并继续使用同一 Profile 和进程。该页面可通过“设置”旁的“返回客户端”唤醒同一个 Electron 客户端。用户可保存“每次 Harness 成功启动后打开一个浏览器页面”的偏好。交接成功且托盘可用时，桌面窗口会隐藏；交接失败时，窗口保持或恢复显示。完整退出 Desktop 会停止共用 Harness，并断开浏览器页面。
 
@@ -80,7 +86,7 @@ Web Profile 内置 Schedule 服务与任务页面，提醒工具属于 `standard
 
 启动预装集合还包含原始 `@weibaohui/skills-management` 归档。其技能市场可管理本机发现的 coding agent 技能，并浏览在线技能目录。插件默认在启动后于后台同步目录，此后每天再次同步；用户可在插件设置中关闭这些同步选项。`@dsh-plugins/mcp-panel` 归档提供 MCP 服务设置面板；这个私有 workspace 包尚未发布到 npm，因此归档由[固定的 dsh-pluginHive 源码](https://github.com/seanchen88/dsh-pluginHive/tree/0998f5ac4e730d6c709e0638441892dab172c57e/packages/mcp-panel)构建。归档元数据补齐了上游 `files` 清单遗漏的生成 Host 文件，未改动插件运行源码。随包提供插件归档不等于把在线技能目录或普通传递依赖也一并预装。
 
-alpha.4 开发版暂停预装 Better Sidebar。已核对的 0.32.1 和 0.33.0 仍引用已移除的 `@deepseek-ai/dsh-session/surface` 入口。已有 Profile 继续使用现有插件恢复流程。[Better Sidebar 项目](https://github.com/omdsh-dev/DSH-better-sidebar)。
+本版不预装 Better Sidebar。已核对的 0.32.1 和 0.33.0 仍引用已移除的 `@deepseek-ai/dsh-session/surface` 入口。已有 Profile 继续使用现有插件恢复流程。[Better Sidebar 项目](https://github.com/omdsh-dev/DSH-better-sidebar)。
 
 <a id="application-menus"></a>
 恢复页的插件列表分别显示安装文件是否存在和启动是否已验证。Profile 暂停时，插件标为未启动；保留的诊断记录仅作为历史证据，不直接认定当前仍然失败。归档缺失证据分别指出来源不可用的依赖和被阻断的安装操作。对于匹配的预装插件，“修复安装来源”要求确认替换版本，再准备候选环境并验证启动。导出的恢复诊断包含有长度限制且经过脱敏的错误原因和操作身份；不能仅凭 Host 已就绪认定某个插件已激活。
@@ -139,10 +145,10 @@ Windows 辅助卸载向导默认保留本地配置和数据。用户可以主动
 
 桌面端只为官方 Codex Provider 解析系统代理，显式代理设置优先。插件下载保留 pnpm 与 Git 自身配置，不继承面向 ChatGPT 的专用路由。网络失败会附带有长度边界的分类与耗时提示；不会仅凭环境变量推断实际路由。详见[代理作用范围与验证限制](../../.agents/notes/implemented/bug-fix/2026-09-03-desktop-codex-proxy-scope.zh.md)。
 
-开发与打包脚本会从 Desktop 和 Web 各自的应用目录执行。每个 Unix 打包命令都会把明确的平台与架构同时传给运行时和 Codex 准备步骤，使 macOS Apple 芯片、macOS Intel、Linux x64 与 Windows x64 的 staging 相互独立。
+开发与打包脚本会从 Desktop 和 Web 各自的应用目录执行。每个 Unix 打包命令都会把明确的平台与架构同时传给运行时和 Codex 准备步骤，使 macOS Apple 芯片、macOS Intel、Linux x64、Windows x64 与 Windows ARM64 的 staging 相互独立。
 
 <a id="custom-application-icons"></a>
-schema 4 seed 状态会分别记录已经评估的安装包预设版本，以及从实体安装包读取的实际版本。只有这些字段与 Profile 声明及实体包一致时，启动才会跳过包管理。受管升级仅覆盖内置清单列出的精确历史版本。桌面端预装用于手机访问的 `dsh-pocket`。Agents Anywhere 2.0.2 的兼容范围尚未包括 Harness 0.3.0，归档暂作为手动安装资源保留。已有插件记录和 Pocket 设置会保留。启用 Agents Anywhere 前请更新到兼容版本。已有的 `dsh-skill-picker` 安装也仍保留在用户 Profile 中，但不再作为内置预设自动安装或管理。
+schema 4 seed 状态会分别记录已经评估的安装包预设版本，以及从实体安装包读取的实际版本。只有这些字段与 Profile 声明及实体包一致时，启动才会跳过包管理。受管升级仅覆盖内置清单列出的精确历史版本。桌面端预装用于手机访问的 `dsh-pocket`。Agents Anywhere 2.0.2 的兼容范围尚未包括 Harness 0.4.0-alpha.1，归档暂作为手动安装资源保留。已有插件记录和 Pocket 设置会保留。启用 Agents Anywhere 前请更新到兼容版本。已有的 `dsh-skill-picker` 安装也仍保留在用户 Profile 中，但不再作为内置预设自动安装或管理。
 
 ## 自定义应用图标
 
@@ -169,9 +175,11 @@ Windows 与 macOS 安装版可以注册由桌面客户端管理的 `dsh` 命令�
 
 桌面运行时预装 Playwright MCP 与 Chrome DevTools MCP 浏览器接入及其生产依赖。本机存在 Chrome 或 Chromium 且没有既有浏览器偏好时，一次性启动候选会启用 Playwright，DevTools 保持未选择。既有后端选择和明确停用配置保持不变。缺少浏览器时应用继续启动并显示可操作的诊断，下次启动可重试默认配置。浏览器 MCP 进程只随会话启动。构建禁止浏览器下载，并检查运行时不含浏览器可执行文件或 Playwright 浏览器缓存；接入复用另外安装的 Chrome 或 Chromium。
 
-在仓库根目录运行 `node apps/desktop/scripts/desktop-smoke.mjs <contracts|unpacked|package> <windows-x64|macos-arm64|macos-x64|linux-x64> --plan`，可预览固定验收命令而不执行。`contracts` 检查验收规则；`unpacked` 仅检查 Windows 未压缩应用；`package` 在匹配的原生宿主上检查已有目标产物。Windows 保留安装后启动、升级、卸载、CLI 和插件验收。macOS 通过原生入口检查最终 DMG 与 ZIP；Linux 只校验打包资源，不代表完成安装验收。
+在仓库根目录运行 `node apps/desktop/scripts/desktop-smoke.mjs <contracts|unpacked|package> <windows-x64|windows-arm64|macos-arm64|macos-x64|linux-x64> --plan`，可预览固定验收命令而不执行。`contracts` 检查验收规则；`unpacked` 仅检查 Windows 未压缩应用；`package` 在匹配的原生宿主上检查已有目标产物。Windows 保留安装后启动、升级、卸载、CLI 和插件验收。macOS 通过原生入口检查最终 DMG 与 ZIP；Linux 只校验打包资源，不代表完成安装验收。
 
-下一次原生升级验收保留 Windows 0.2.1-alpha.2 安装器测试。另在各平台运行以下命令，为每种格式从 0.2.3-alpha.4 和 0.3.0-rc.2 分别升级。TARGET 沿用上述平台名，VERSION 为新版语义版本。使用隔离的普通用户和模拟数据，先核对并填写新旧包 SHA-256。Windows 测试 EXE 和 ZIP，macOS 分别从 DMG 和 ZIP 替换应用，Linux 分别升级 DEB 和 RPM。对未继续写入的测试会话及其附件执行指纹命令，在升级前、首次启动、再次启动分别把结果和实际 version 填入 before、first、restart。实际打开历史和附件，验证离线跳过、更新失败回滚、在线来源及禁用偏好后逐项标记。脚本只检查记录完整性和一致性，需另存原生测试日志。
+下一次原生升级验收保留 Windows 0.2.1-alpha.2 安装器测试。在已有同架构旧包的平台上运行以下命令，为每种格式从 0.2.3-alpha.4 和 0.3.0-rc.2 分别升级。TARGET 沿用上述平台名，VERSION 为新版语义版本。使用隔离的普通用户和模拟数据，先核对并填写新旧包 SHA-256。Windows 测试 EXE 和 ZIP，macOS 分别从 DMG 和 ZIP 替换应用，Linux 分别升级 DEB 和 RPM。对未继续写入的测试会话及其附件执行指纹命令，在升级前、首次启动、再次启动分别把结果和实际 version 填入 before、first、restart。实际打开历史和附件，验证离线跳过、更新失败回滚、在线来源及禁用偏好后逐项标记。脚本只检查记录完整性和一致性，需另存原生测试日志。
+
+Windows ARM64 首次发布需单独验收原生 EXE 与 ZIP。缺少同架构历史包时，记录未验收的升级场景。禁止将 x64 运行结果记为 ARM64 原生升级通过。
 
 ```sh
 node apps/desktop/scripts/desktop-upgrade-evidence.mjs plan TARGET VERSION > report.json
@@ -196,17 +204,18 @@ npm run package:desktop:macos:x64
 
 暂存的生产 `node_modules` 会排除由 OS/CPU 清单标记为不兼容的包、其他平台的 Office 引擎及原生预构建文件、源映射、TypeScript 声明与构建缓存、包管理器元数据，以及已识别的测试、编译器和调试文件。未知运行时资源、许可证、目标平台二进制文件和选定的 Office 引擎仍会保留。此筛选不修改内置插件归档或用户的 Profile。
 
-在 Windows 上使用下列命令构建未签名的 Windows x64 NSIS 安装程序与 ZIP：
+在 Windows 原生构建机上按架构任选一条命令构建未签名的 NSIS 安装程序与 ZIP。下文的 `<arch>` 对应 `x64` 或 `arm64`。
 
 ```sh
-npm run package:desktop:win:x64
+pnpm run package:desktop:win:x64
+pnpm run package:desktop:win:arm64
 ```
 
-安装程序写入 `.artifacts/desktop-windows/DeepSeek-Harness-windows-x64.exe`。它包含官方 Windows x64 Node 24.22.3 可执行文件、pnpm 11.28.5，以及保留真实 `node_modules` 层级且无符号链接的 Harness 生产依赖闭包，用户无需在 `PATH` 中安装 Node 或 pnpm。Harness 环境会把内置运行时放在最前面，保证包含 `%SystemRoot%`、`System32`、Wbem 与 Windows PowerShell，再保留 Electron 启动时继承的用户 PATH。因此插件可以按裸命令名启动 Windows 系统程序和已继承的第三方命令。未出现在这份继承 PATH 中的第三方工具仍不可用；客户端运行期间修改注册表 PATH 或安装新命令后需要重启应用，客户端不会执行 PowerShell profile 来发现其他命令。Electron Builder 运行前，准备脚本会校验官方 Node 归档的 SHA-256、必需的 Windows 原生模块、内置 pnpm 版本，并实际启动 Harness 等待就绪。
+安装程序写入 `.artifacts/desktop-windows/DeepSeek-Harness-windows-<arch>.exe`。它包含与目标架构匹配的官方 Windows Node 24.22.3 可执行文件、pnpm 11.28.5，以及保留真实 `node_modules` 层级且无符号链接的 Harness 生产依赖闭包，用户无需在 `PATH` 中安装 Node 或 pnpm。Harness 环境会把内置运行时放在最前面，保证包含 `%SystemRoot%`、`System32`、Wbem 与 Windows PowerShell，再保留 Electron 启动时继承的用户 PATH。因此插件可以按裸命令名启动 Windows 系统程序和已继承的第三方命令。未出现在这份继承 PATH 中的第三方工具仍不可用；客户端运行期间修改注册表 PATH 或安装新命令后需要重启应用，客户端不会执行 PowerShell profile 来发现其他命令。Electron Builder 运行前，准备脚本会校验官方 Node 归档的 SHA-256、必需的 Windows 原生模块、内置 pnpm 版本，并实际启动 Harness 等待就绪。
 
 Windows CI 会在构建安装包前运行首次启动候选事务的聚焦测试和原生打包检查。安装版烟雾测试先检查首次启动，再检查升级与卸载。若只修改验收代码，已完成的候选安装包可免于重新构建，但打包输入指纹、打包工作流、预装插件内容和 EXE 哈希必须一致；快速预检和完整安装版烟雾测试仍会执行。产品代码或打包工作流有改动时必须重新构建安装包。
 
-同一产物目录还包含 `DeepSeek-Harness-windows-x64.zip`。请将整个 ZIP 解压到独立文件夹，运行 `Open DeepSeek Harness Desktop.exe`。此版本不运行 NSIS，也不注册安装记录或 PATH。它仍使用上文所述的标准用户数据位置；移动解压目录不会移动配置或历史。请勿覆盖解压到已有安装目录。两种 Windows 发行格式均在 `resources/support/windows-install-repair/` 提供独立的注册记录修复启动器及说明；修复用法与安全限制见其[源码目录](../../tools/windows-install-repair/README.zh.md)。
+同一产物目录还包含 `DeepSeek-Harness-windows-<arch>.zip`。请将整个 ZIP 解压到独立文件夹，运行 `Open DeepSeek Harness Desktop.exe`。此版本不运行 NSIS，也不注册安装记录或 PATH。它仍使用上文所述的标准用户数据位置；移动解压目录不会移动配置或历史。请勿覆盖解压到已有安装目录。两种 Windows 发行格式均在 `resources/support/windows-install-repair/` 提供独立的注册记录修复启动器及说明；修复用法与安全限制见其[源码目录](../../tools/windows-install-repair/README.zh.md)。
 
 Windows 升级会分别校验注册的旧安装目录与新目标目录。仍存在的安装只有旧卸载器退出码为 `0` 时才允许继续部署文件；原子清理退出码 `2` 最多执行十二次，间隔五秒，其他失败立即停止。临时卸载器启动失败时只允许一次原位置回退。安装器不会在原子清理期间强杀卸载器，因此这些限制不保证整个卸载过程的最长耗时。可疑关联进程的路径无法读取时，进程检查会以 200 毫秒间隔额外完整采样 CIM 最多三次，按最新快照重新判断归属，且不会终止归属不明的进程。注册信息损坏、仍存在的目录中缺少卸载器或应用进程归属持续无法确认时，安装会停止，不绕过旧版清理。
 
@@ -235,7 +244,7 @@ DEB 与 RPM 文件写入 `.artifacts/desktop-linux/`。与 macOS 相同，它们
 <a id="nas-runtime-mode"></a>
 ## 从 NAS 预览版升级
 
-社区桌面版 0.2.3-alpha.2 启动本机 Harness。旧 NAS 上的会话、工作区和配置仍留在原服务器，桌面启动不读取旧配对凭据。升级前可从旧版导出会话并备份工作区。官方远程访问继续通过本机 Harness 提供。
+社区桌面版 0.4.0-alpha.1 启动本机 Harness。旧 NAS 上的会话、工作区和配置仍留在原服务器，桌面启动不读取旧配对凭据。升级前可从旧版导出会话并备份工作区。官方远程访问继续通过本机 Harness 提供。
 
 macOS 和 Windows 默认开启官方电脑操作。可在 **插件 → 内置插件配置 → 电脑操作** 关闭。明确关闭的设置保持有效。升级后若旧驱动缺失，启动器会沿用内置后端的设置，并保留原驱动配置。若当前 Profile 已启用 Cua Driver，请先在插件页禁用该后端，再启用内置后端并重新授权。需要切回时，先关闭内置后端，再重新启用原来的 Cua Driver 条目。Linux 继续使用现有外部后端设置。`dsh --profile cua-mcp` 按需启动独立的 stdio 服务，默认由 MCP 客户端转发授权请求。
 
@@ -281,13 +290,17 @@ Electron 主进程不经过 shell，直接启动 `node apps/cli/lib/bin.js web -
 
 手动更新下载由桌面主进程持有，关闭设置或将窗口隐藏到托盘后仍会继续。“关于”显示进度、取消按钮和明确的安装包打开操作。可选的后台自动下载偏好默认关闭；开启后，每个所选版本可自动尝试一次下载，不弹出对话框、不停止 Harness，也不安装更新。取消或失败的下载不会在每次轮询时静默重试，用户可以主动重试或重新开启该偏好。关闭自动开始下载不会取消已有任务，用户仍可单独取消；退出应用则会取消未完成下载。临时检查更新或网络错误保留下载进度，确认撤回或目标变化时才取消。
 
-在 Windows x64 安装版的“关于”页选择**静默安装并重启**，确认本次更新的版本。客户端会开始或接续下载，再次核对更新来源和 SHA-256。存在运行中或已计划的任务、无法确认任务状态或插件变更尚未完成时，会跳过自动安装。更新助手会检查安装范围，等待客户端正常退出，保留原安装目录和命令行设置，核对新版本注册信息后再重新启动。Windows 可能要求管理员确认。若退出后安装失败，请查看下载的安装包旁的 `update.log`。安装器无法保证自动回滚。
+Windows 应用内更新保持当前应用架构。在 ARM Windows 上运行 x64 版时也继续获取 x64 安装包。跨架构切换尚未开放，须先完成原生升级与回退验收。后续开放时，用户可选择保留 x64 版，或明确确认后下载 ARM64 原生安装包并手动打开。跨架构切换不会自动静默安装。
+
+在 Windows x64 或 ARM64 安装版的“关于”页选择**静默安装并重启**，确认本次更新的版本。客户端会开始或接续下载，再次核对更新来源和 SHA-256。存在运行中或已计划的任务、无法确认任务状态或插件变更尚未完成时，会跳过自动安装。更新助手会检查安装范围，等待客户端正常退出，保留原安装目录和命令行设置，核对新版本注册信息后再重新启动。Windows 可能要求管理员确认。若退出后安装失败，请查看下载的安装包旁的 `update.log`。安装器无法保证自动回滚。
 
 ## 安全性
 
 渲染进程使用 `nodeIntegration: false`、`contextIsolation: true` 和 `sandbox: true`。导航仅允许 Harness 进程对应的精确回环来源。新开的 HTTPS 窗口交给系统浏览器，其余新窗口全部拒绝。受监管主框架发起的安全剪贴板写入保持静默，因此普通复制不会弹窗。其他已识别的渲染能力进入串行原生确认流程，只有用户允许后才会在当前 Harness 来源和本次渲染运行期间获得内存授权；麦克风与摄像头分别授权。未知权限、外部来源、子框架和 `openExternal` 权限请求继续拒绝。因此，共用客户端可使用标准 Web API，而不必暴露通用的高权限 Electron bridge。main 与 preload 为这些命名操作和发布共同引用唯一的 `DESKTOP_IPC` 词汇；每个 preload capability 仍保持显式，不存在面向渲染器的通用 invoke 或 send 方法。
 
 本机侧栏浏览器使用 Electron WebView，由主进程签发一次性 guest 租约，并按工作区隔离存储分区。guest 只允许 HTTP(S) 导航，不能访问当前 Harness 来源、请求设备权限或下载文件。关闭标签、重载 Harness 页面或销毁窗口都会释放 guest。Web 客户端继续使用 iframe；NAS 模式不暴露桌面 guest 桥接。
+
+若本地凭据文件损坏，可在诊断页选择**备份并重启**。默认操作为取消。桌面端会确认后台进程已停止，并在锁内重新检查文件。只有确认后文件仍损坏且未改变时，才将其移到同目录下的 `.credentials.yaml.bak-时间戳`。重启后需重新配置凭据。原文件含敏感信息，请妥善保管。
 
 API 密钥仍由 Harness credentials 服务持有。可选的首次导入只会把凭据文档作为不透明用户数据复制到独立 home；不会解析、显示、记录或删除来源。直接复用社区配置会显式共享所选社区 home 的 credentials 服务；官方数据则导入副本。沙箱 preload 在源码运行中暴露类型化源码更新调用，并提供桌面能力、偏好更新、不含 URL 的当前认证回环页面打开请求、固定日志定位、Release 发现、安装包归档精确白名单，以及桌面端拥有的导入插件恢复清单与插件快照中的不透明 id。Electron 从经过校验的进程状态或本机记录解析 Web URL、恢复说明符和快照文件；渲染层不能提交 URL、快照文件、包说明符、命令、路径或文件内容。一个使用独立随机端口的回环监听器只接受当前 Harness 精确来源发出的空 POST，并要求携带当前启动代次凭证；该请求只能显示已有窗口。浏览器通过 URL 片段接收此凭证，将其保存在当前标签页，并从可见地址中删除。其他任意包名仍必须经过受保护的 Harness 插件服务。Release URL 仅限本仓库。在 Windows 和 Linux 上，preload 还会渲染桌面宿主自有标题栏，并将固定的最小化、最大化或还原、关闭意图直接发送给主进程。它不暴露通用命令、文件系统、URL 打开或下载方法。
 
@@ -301,12 +314,13 @@ Profile 插件属于可信的可执行代码。内置包管理运行时让插件
 
 | 平台 | 原生运行器 | 产物 |
 | --- | --- | --- |
-| macOS arm64 | `macos-15` | DMG 与 ZIP |
+| macOS arm64 | `macos-26` | DMG 与 ZIP |
 | macOS x64 | `macos-15-intel` | DMG 与 ZIP |
 | Windows x64 | `windows-2025` | NSIS EXE 与 ZIP |
+| Windows ARM64 | `windows-11-arm` | NSIS EXE 与 ZIP |
 | Linux x64 | `ubuntu-24.04` | DEB 与 RPM |
 
-Windows 任务会把最终 NSIS 产物静默安装到包含空格和中文字符的路径，检查安装后的运行时，使用隔离的应用数据启动已安装程序，并在上传产物前要求 Harness 输出就绪行，同时确认六个启动预设的依赖、bundle 条目、Profile 锁文件和持久化 seed 标记均已生成。Better Sidebar 必须在 Harness 就绪前完成安装，而 Codex 与 Claude Code 在用户操作前必须保持未安装。其他平台仍需完成原生安装、首次启动、退出、子进程清理、目录选择、文件打开、PTY 与沙箱行为的发布验证。只有在发布签名与回滚可用后才添加已签名的更新元数据。
+Windows 任务会把最终 NSIS 产物静默安装到包含空格和中文字符的路径，检查安装后的运行时，使用隔离的应用数据启动已安装程序，并在上传产物前要求 Harness 输出就绪行，同时确认清单中的所有启动预设的依赖、bundle 条目、Profile 锁文件和持久化 seed 标记均已生成。Codex 与 Claude Code 在用户操作前必须保持未安装。其他平台仍需完成原生安装、首次启动、退出、子进程清理、目录选择、文件打开、PTY 与沙箱行为的发布验证。只有在发布签名与回滚可用后才添加已签名的更新元数据。
 
 Windows 验证会在构建前检查 runner 协议，再在未压缩的应用目录中分别探测受管 client 和 CLI task 启动。client 探针启动一个嵌套子进程，并要求确认进程范围已清理。首次安装启动和升级后启动一旦发现 supervisor 记录的终止性错误，就立即结束等待；可恢复的插件错误不会中止验证。进程管理者失败时，同时保留原始错误和清理状态观测错误。
 
@@ -322,7 +336,7 @@ Windows 验证会在构建前检查 runner 协议，再在未压缩的应用目�
 
 - 当前源码运行需要已构建的仓库和兼容的 Node 可执行文件。
 - macOS arm64 与 x64 的 DMG 和 ZIP 使用 ad-hoc 签名且未公证；首次启动时需要用户在 Gatekeeper 中明确授权。
-- Windows x64 安装程序未签名，Linux x64 软件包也没有仓库签名；用户必须核对 `SHA256SUMS` 与发布来源。
+- Windows x64 与 ARM64 安装程序未签名，Linux x64 软件包也没有仓库签名；用户必须核对 `SHA256SUMS` 与发布来源。
 - Developer ID 签名、公证、macOS 和 Linux 安装包自动安装、Windows/Linux 登录启动、深链接和 IM 控制尚未实现。源码升级器只接受来自官方 `master` 的干净快进更新；本地分叉仍需人工处理。
 - Windows 打包任务会在构建运行器上验证安装和 Harness 就绪；macOS 通过原生入口检查最终 DMG 与 ZIP，Linux 只校验打包资源。macOS 与 Linux 仍需完整安装及 Harness 运行时验收。
 

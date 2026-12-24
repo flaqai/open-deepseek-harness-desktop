@@ -1,6 +1,7 @@
-/** Prepare a self-contained Windows x64 Harness production runtime. */
+/** Prepare a self-contained Windows Harness production runtime. */
 
 import { verifyPreinstalledBrowserProviders, verifyPreinstalledComputerUse } from './preinstalled-browser-providers.mjs'
+import { matchingArchitecture } from './native-package-builds.mjs'
 import { createHash } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { cp, lstat, mkdir, readFile, readdir, realpath, rename, rm, unlink, writeFile } from 'node:fs/promises'
@@ -21,15 +22,20 @@ process.env.PUPPETEER_SKIP_DOWNLOAD = 'true'
 
 const desktopRoot = fileURLToPath(new URL('..', import.meta.url))
 const repositoryRoot = resolve(desktopRoot, '../..')
-const outputRoot = join(repositoryRoot, '.artifacts', 'desktop-runtime-win-x64')
-const prebuilt = join(repositoryRoot, '.artifacts', 'desktop-prebuilt-win32-x64')
-const prebuiltArchive = join(repositoryRoot, '.artifacts', 'desktop-prebuilt-win32-x64.tar')
+const arch = process.argv[2] ?? process.arch
+if (process.platform !== 'win32' || (arch !== 'x64' && arch !== 'arm64') || arch !== process.arch) {
+  throw new Error(`prepare-windows-runtime: requires native Windows ${arch}, received ${process.platform}-${process.arch}`)
+}
+const target = `win32-${arch}`
+const outputRoot = join(repositoryRoot, '.artifacts', `desktop-runtime-win-${arch}`)
+const prebuilt = join(repositoryRoot, '.artifacts', `desktop-prebuilt-win32-${arch}`)
+const prebuiltArchive = join(repositoryRoot, '.artifacts', `desktop-prebuilt-win32-${arch}.tar`)
 const harnessRoot = join(outputRoot, 'harness')
-const runtimeRoot = join(outputRoot, 'runtime', 'win32-x64')
+const runtimeRoot = join(outputRoot, 'runtime', target)
 const downloads = join(repositoryRoot, '.artifacts', 'downloads')
 const pnpmVersion = '11.28.5'
-const nodeArchiveName = nodeRuntimeArchivesByTarget['win32-x64'].name
-const nodeArchiveSha256 = nodeRuntimeArchivesByTarget['win32-x64'].sha256
+const nodeArchiveName = nodeRuntimeArchivesByTarget[target].name
+const nodeArchiveSha256 = nodeRuntimeArchivesByTarget[target].sha256
 const nodeArchive = join(downloads, nodeArchiveName)
 const nodeExecutable = join(runtimeRoot, 'node.exe')
 const pnpmCommand = join(runtimeRoot, 'pnpm.cmd')
@@ -38,9 +44,6 @@ const pnpmManifestPath = desktopRequire.resolve('pnpm')
 const pnpmEntry = join(dirname(pnpmManifestPath), 'bin', 'pnpm.mjs')
 const stagedPnpmEntry = join(runtimeRoot, 'node_modules', 'pnpm', 'bin', 'pnpm.mjs')
 
-if (process.platform !== 'win32' || process.arch !== 'x64') {
-  throw new Error(`prepare-windows-runtime: requires Windows x64, received ${process.platform}-${process.arch}`)
-}
 
 function run(command, args, options = {}) {
   return new Promise((resolvePromise, reject) => {
@@ -84,7 +87,7 @@ async function stageNodeRuntime() {
   await mkdir(extractedRoot, { recursive: true })
   await run('tar', ['-xf', nodeArchive, '-C', extractedRoot])
   await mkdir(dirname(runtimeRoot), { recursive: true })
-  await rename(join(extractedRoot, `node-v${nodeVersion}-win-x64`), runtimeRoot)
+  await rename(join(extractedRoot, `node-v${nodeVersion}-win-${arch}`), runtimeRoot)
   await rm(extractedRoot, { recursive: true, force: true })
   await rm(join(runtimeRoot, 'node_modules', 'npm'), { recursive: true, force: true })
   for (const name of ['npm', 'npm.cmd', 'npx', 'npx.cmd']) await rm(join(runtimeRoot, name), { force: true })
@@ -201,8 +204,8 @@ async function injectVendoredDependencies() {
 
 async function pruneForeignNativePackages() {
   const packageGroups = [
-    { directory: join(harnessRoot, 'node_modules', '@koromix'), keep: new Set(['koffi-win32-x64']) },
-    { directory: join(harnessRoot, 'node_modules', '@img'), keep: new Set(['colour', 'sharp-libvips-win32-x64', 'sharp-win32-x64']) },
+    { directory: join(harnessRoot, 'node_modules', '@koromix'), keep: new Set([`koffi-win32-${arch}`]) },
+    { directory: join(harnessRoot, 'node_modules', '@img'), keep: new Set(['colour', `sharp-libvips-win32-${arch}`, `sharp-win32-${arch}`]) },
   ]
   for (const group of packageGroups) {
     if (!existsSync(group.directory)) continue
@@ -214,14 +217,14 @@ async function pruneForeignNativePackages() {
   }
   const nodeModules = join(harnessRoot, 'node_modules')
   for (const entry of await readdir(nodeModules, { withFileTypes: true })) {
-    if (entry.isDirectory() && entry.name.startsWith('node-addon-require-builtin-') && entry.name !== 'node-addon-require-builtin-win32-x64-msvc') {
+    if (entry.isDirectory() && entry.name.startsWith('node-addon-require-builtin-') && entry.name !== `node-addon-require-builtin-win32-${arch}-msvc`) {
       await rm(join(nodeModules, entry.name), { recursive: true, force: true })
     }
   }
   const nodePtyPrebuilds = join(nodeModules, 'node-pty', 'prebuilds')
   if (existsSync(nodePtyPrebuilds)) {
     for (const entry of await readdir(nodePtyPrebuilds, { withFileTypes: true })) {
-      if (entry.isDirectory() && entry.name !== 'win32-x64') {
+      if (entry.isDirectory() && entry.name !== target) {
         await rm(join(nodePtyPrebuilds, entry.name), { recursive: true, force: true })
       }
     }
@@ -236,14 +239,14 @@ async function pruneForeignNativePackages() {
 const REMOVABLE_PACKAGE_DIRECTORIES = new Set(['.github', 'coverage', 'test', 'tests', '__tests__'])
 const REMOVABLE_DOCUMENTATION = /^(?:CHANGELOG|HISTORY|README)(?:\..*)?$/i
 
-function packageSupportsWindowsX64(manifest) {
+function packageSupportsWindowsTarget(manifest) {
   const allows = (values, target) => {
     if (!Array.isArray(values)) return true
     const positive = values.filter(value => typeof value === 'string' && !value.startsWith('!'))
     const negative = values.filter(value => typeof value === 'string' && value.startsWith('!')).map(value => value.slice(1))
     return !negative.includes(target) && (positive.length === 0 || positive.includes(target))
   }
-  return allows(manifest.os, 'win32') && allows(manifest.cpu, 'x64')
+  return allows(manifest.os, 'win32') && allows(manifest.cpu, arch)
 }
 
 async function prunePackageContents(directory, packageName, counters, selectedOfficePackage) {
@@ -284,7 +287,7 @@ async function pruneNodeModules(directory, counters, selectedOfficePackage) {
       counters.foreignPackages += 1
       continue
     }
-    if (!packageSupportsWindowsX64(manifest)) {
+    if (!packageSupportsWindowsTarget(manifest)) {
       await rm(candidate, { recursive: true, force: true })
       counters.foreignPackages += 1
       continue
@@ -298,7 +301,7 @@ async function pruneNodeModules(directory, counters, selectedOfficePackage) {
 /** Remove source-only material and manifest-declared non-Windows packages from the staged runtime. */
 async function pruneRuntimeBloat() {
   const kit = JSON.parse(await readFile(join(harnessRoot, 'node_modules', '@deepseek-ai', 'libreoffice-kit', 'package.json'), 'utf8'))
-  const selectedOfficePackage = `@deepseek-ai/libreoffice-kit-${selectOfficeEngine(kit, { platform: 'win32', arch: 'x64' })}`
+  const selectedOfficePackage = `@deepseek-ai/libreoffice-kit-${selectOfficeEngine(kit, { platform: 'win32', arch })}`
   const counters = { directories: 0, files: 0, foreignPackages: 0 }
   await pruneNodeModules(join(harnessRoot, 'node_modules'), counters, selectedOfficePackage)
   console.log(
@@ -374,7 +377,7 @@ async function smokeBundledPlugins() {
     destination: prebuilt,
     harnessRoot, node: nodeExecutable, pnpm: stagedPnpmEntry,
     resources: join(desktopRoot, 'bundled-plugins'),
-    target: 'win32-x64', nodeVersion, pnpmVersion, run,
+    target, nodeVersion, pnpmVersion, run,
   })
   await createPackagedArchive(prebuilt, prebuiltArchive, 'prebuilt-profile.tar')
   await rm(prebuilt, { recursive: true, force: true })
@@ -385,9 +388,9 @@ async function verifyRuntime(selectedOfficePackage) {
   if (!existsSync(entry)) throw new Error(`prepare-windows-runtime: missing ${entry}`)
   const require = createRequire(entry)
   for (const packagePath of [
-    '@koromix/koffi-win32-x64',
-    '@img/sharp-win32-x64/sharp.node',
-    'node-addon-require-builtin-win32-x64-msvc',
+    `@koromix/koffi-win32-${arch}`,
+    `@img/sharp-win32-${arch}/sharp.node`,
+    `node-addon-require-builtin-win32-${arch}-msvc`,
     '@deepseek-ai/dsh-scope',
     '@deepseek-ai/dsh-ptc-runtime-node/process',
     '@deepseek-ai/dsh-app-boot/worker/profile-resolution-bootstrap',
@@ -405,10 +408,10 @@ async function verifyRuntime(selectedOfficePackage) {
   for (const secretName of ['.env', 'auth.json']) {
     if (existsSync(join(harnessRoot, secretName))) throw new Error(`prepare-windows-runtime: contains forbidden ${secretName}`)
   }
-  await officePackageDirectories(harnessRoot, { platform: 'win32', arch: 'x64' })
+  await officePackageDirectories(harnessRoot, { platform: 'win32', arch })
   const verifiedOfficePackage = await verifyBundledOfficeIdentity(harnessRoot, {
-    release: 'win32-x64', platform: 'win32', arch: 'x64',
-  }, join(repositoryRoot, '.artifacts', 'workspace-runtime', 'workspace-runtime-win32-x64.json'))
+    release: target, platform: 'win32', arch,
+  }, join(repositoryRoot, '.artifacts', 'workspace-runtime', `workspace-runtime-win32-${arch}.json`))
   if (verifiedOfficePackage !== selectedOfficePackage) throw new Error('prepare-windows-runtime: selected Office engine changed')
   const engine = join(harnessRoot, 'node_modules', ...selectedOfficePackage.split('/'))
   if (!existsSync(join(engine, 'prebuilds.json'))) {
@@ -434,7 +437,7 @@ async function verifyRuntime(selectedOfficePackage) {
   await smokeBundledPlugins()
   await smokeHarness()
   const manifest = JSON.parse(await readFile(join(harnessRoot, 'package.json'), 'utf8'))
-  await writeFile(join(outputRoot, '.desktop-runtime-v4'), `${manifest.name}@${manifest.version}\ntarget=win32-x64\nnode@${nodeVersion}\npnpm@${pnpmVersion}\n`)
+  await writeFile(join(outputRoot, '.desktop-runtime-v4'), `${manifest.name}@${manifest.version}\ntarget=${target}\nnode@${nodeVersion}\npnpm@${pnpmVersion}\n`)
   console.log(`prepare-windows-runtime: verified ${manifest.name}@${manifest.version} with Node ${nodeVersion} and pnpm ${pnpmVersion}`)
 }
 
@@ -443,7 +446,7 @@ if (outputRoot === repositoryRoot || repositoryRoot.startsWith(outputRoot + sep)
 }
 await rm(outputRoot, { recursive: true, force: true })
 await mkdir(outputRoot, { recursive: true })
-await prepareWindowsInstallerTools({ repositoryRoot })
+await prepareWindowsInstallerTools({ repositoryRoot, arch })
 await preservePnpmWorkspaceState(repositoryRoot, () => run(process.execPath, [
   pnpmEntry,
   '--filter',
@@ -463,11 +466,23 @@ await injectVendoredDependencies()
 await pruneForeignNativePackages()
 const officeEngine = await pruneRuntimeBloat()
 const pruned = await pruneDesktopRuntime(join(harnessRoot, 'node_modules'), {
-  platform: 'win32', arch: 'x64',
+  platform: 'win32', arch,
 }, officeEngine)
 console.log(`prepare-windows-runtime: pruned ${pruned.packages} additional foreign packages, ${pruned.directories} directories, and ${pruned.files} files`)
 await stageNodeRuntime()
 await stagePackageManager()
 verifyPreinstalledBrowserProviders(harnessRoot)
 verifyPreinstalledComputerUse(harnessRoot)
+if (arch === 'arm64') {
+  const provider = join(harnessRoot, 'node_modules', '@deepseek-ai', 'dsh-cua-windows')
+  if (!existsSync(join(provider, 'package.json'))) throw new Error('Missing Windows CUA provider')
+  const bin = join(provider, 'native', 'bin')
+  await rm(join(bin, 'win-x64'), { recursive: true, force: true })
+  const source = join(repositoryRoot, 'packages/computer-use/cua-windows/native/bin/win-arm64')
+  await cp(source, join(bin, 'win-arm64'), { recursive: true })
+  const helper = await readFile(join(bin, 'win-arm64', 'dsh-cua-windows.exe'))
+  if (!matchingArchitecture(helper, { platform: 'win32', arch })) {
+    throw new Error('Expected Windows ARM64 CUA helper')
+  }
+}
 await verifyRuntime(officeEngine)

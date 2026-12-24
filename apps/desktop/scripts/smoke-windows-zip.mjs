@@ -32,8 +32,8 @@ export async function qualifyWindowsZip(archive, destination, run = spawnSync) {
 }
 
 async function main() {
-  if (process.platform !== 'win32' || process.arch !== 'x64') throw new Error('Windows ZIP qualification requires native Windows x64')
-  const archive = resolve(import.meta.dirname, '../../../.artifacts/desktop-windows/DeepSeek-Harness-windows-x64.zip')
+  if (process.platform !== 'win32' || !['x64', 'arm64'].includes(process.arch)) throw new Error('Windows ZIP qualification requires native Windows x64 or arm64')
+  const archive = resolve(import.meta.dirname, `../../../.artifacts/desktop-windows/DeepSeek-Harness-windows-${process.arch}.zip`)
   const destination = await mkdtemp(join(tmpdir(), 'DSH ZIP 中文 '))
   try {
     await qualifyWindowsZip(archive, destination)

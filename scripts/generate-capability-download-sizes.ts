@@ -79,7 +79,7 @@ if (process.argv.includes('--check')) {
     const stored = downloadSizeData.choices[id]
     if (stored === undefined) throw new Error(`Missing download size: ${id}`)
     if (JSON.stringify(stored.specs) !== JSON.stringify(specs)) throw new Error(`Capability target changed: ${id}; regenerate sizes`)
-    for (const target of ['darwin-arm64', 'darwin-x64', 'win32-x64', 'linux-x64']) {
+    for (const target of ['darwin-arm64', 'darwin-x64', 'win32-x64', 'win32-arm64', 'linux-x64']) {
       const row = stored.targets[target]
       if (!row || (row.downloadBytes !== null && (!Number.isSafeInteger(row.downloadBytes) || row.downloadBytes <= 0))
         || !Number.isSafeInteger(row.packageCount) || row.packageCount < 0) throw new Error(`Invalid size: ${id}/${target}`)
@@ -139,7 +139,7 @@ function supports(values: string[] | undefined, target: string): boolean {
   if (!values) return true
   return !values.includes(`!${target}`) && (!values.some(value => !value.startsWith('!')) || values.includes(target) || values.includes('any'))
 }
-const targets = [['darwin', 'arm64'], ['darwin', 'x64'], ['win32', 'x64'], ['linux', 'x64']] as const
+const targets = [['darwin', 'arm64'], ['darwin', 'x64'], ['win32', 'x64'], ['win32', 'arm64'], ['linux', 'x64']] as const
 const result: Record<string, unknown> = {}
 for (const [id, specs] of Object.entries(choices)) {
   const measured: Record<string, unknown> = {}

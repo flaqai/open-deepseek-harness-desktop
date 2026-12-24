@@ -67,7 +67,7 @@ if ($Privilege -eq 'administrator') {
     ConvertTo-Json | Set-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'qualification-token.json') -Encoding utf8
   try {
     Invoke-DesktopQualificationWithPrivateTemp -Directory $env:RUNNER_TEMP -Action {
-      & $node $entry package windows-x64
+      & $node $entry package "windows-$(& $node -p process.arch)"
       $script:qualificationExit = $LASTEXITCODE
     }
   } finally { Export-NativeQualificationRecords -Root $env:RUNNER_TEMP }
@@ -347,7 +347,7 @@ $env:USERDOMAIN = $identityParts[0]
 $env:USERNAME = $identityParts[-1]
 $env:COMPUTERNAME = [Environment]::MachineName
 if ($settings.profileOnly) { exit 0 }
-& $settings.node $settings.entry package windows-x64
+& $settings.node $settings.entry package "windows-$(& $settings.node -p process.arch)"
 exit $LASTEXITCODE
 '@
   [IO.File]::WriteAllText($childScript, $command, [Text.UTF8Encoding]::new($false))

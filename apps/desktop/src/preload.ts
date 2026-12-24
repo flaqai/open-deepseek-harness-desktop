@@ -79,6 +79,7 @@ export interface DesktopCapabilities {
   harnessVersion: string
   launchAtLoginAvailable: boolean
   silentUpdateAvailable?: boolean
+  windowsArm64MigrationAvailable?: boolean
   sourceUpdateAvailable: boolean
   commandLineAvailable: boolean
   developmentRecoveryAvailable: boolean
@@ -135,6 +136,7 @@ export interface DesktopReleasesBridge {
   startDownload(): Promise<DesktopReleaseDownloadStatus>
   cancelDownload(): Promise<DesktopReleaseDownloadStatus>
   openInstaller(): Promise<{ error: string }>
+  downloadWindowsArm64?(version: string, tag: string, source: 'github' | 'cnb'): Promise<DesktopReleaseDownloadStatus>
   installWindowsUpdate?(version: string, tag: string, source: 'github' | 'cnb'): Promise<'blocked' | 'failed' | 'cancelled' | 'started'>
   onDownloadStatus(callback: (status: DesktopReleaseDownloadStatus) => void): () => void
 }
@@ -302,6 +304,9 @@ const releasesBridge: DesktopReleasesBridge = {
   ) as Promise<DesktopReleaseDownloadStatus>,
   cancelDownload: () => ipcRenderer.invoke(
     DESKTOP_IPC.releasesDownloadCancel,
+  ) as Promise<DesktopReleaseDownloadStatus>,
+  downloadWindowsArm64: (version, tag, source) => ipcRenderer.invoke(
+    DESKTOP_IPC.releasesDownloadWindowsArm64, version, tag, source,
   ) as Promise<DesktopReleaseDownloadStatus>,
   installWindowsUpdate: (version, tag, source) => ipcRenderer.invoke(
     DESKTOP_IPC.releasesInstallWindows, version, tag, source,

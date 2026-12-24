@@ -81,7 +81,6 @@ const GROUP_ORDER = [
   'compact',
   'subagent',
   'tasks',
-  'workflow',
   'web',
   'webhook',
   'spill',
@@ -249,10 +248,10 @@ const SERVICE_ROLES: ServiceRole[] = [
   {
     key: 'execHostOption',
     pkg: 'client-ui-exec-host',
-    title: 'Execution host a Session\'s tool calls run on',
+    title: 'Workspaces of folders on execution hosts',
     mode: 'service',
-    consumers: ['tool-exec-host'],
-    note: 'Serves the New Session option that lists the registered execution hosts, browses one host\'s directories, and records the Session\'s execution host and directory through `ctx.toolExecHosts`, which owns the `workspace-root/change` record and the directory check on that host.',
+    consumers: ['client-ui-exec-host'],
+    note: 'Serves workspaces of folders on execution hosts: follows the registered execution hosts, lists one host\'s directories, creates the local workspace directory of a folder on a host after checking the folder there without listing it, and records that host and folder on each new Session of the workspace through `ctx.execHostPolicy`, which contacts no host.',
   },
   {
     key: 'pluginMarket',
@@ -279,7 +278,7 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'Applies source policy and shared HTTP request dispatch; credential verification belongs to ConnectionAuthentication, and API adapters register endpoints and streams.',
   },
   {
-    key: 'connection.authentication',
+    key: 'connection:authentication',
     pkg: 'client-connection',
     title: 'Connection authentication provider registry',
     mode: 'seam',
@@ -317,8 +316,15 @@ const SERVICE_ROLES: ServiceRole[] = [
     title: 'Git worktree creation',
     mode: 'seam',
     implementations: ['experimental-worktree'],
-    consumers: ['experimental-tool-worktree'],
-    note: 'Explicit experimental creation from a pinned local commit. Existing write permissions govern checkout and shared Git metadata; the working-directory service owns the resulting Session directory.',
+    consumers: ['experimental-tool-worktree', 'client-ui-worktree', 'experimental-client-ui-forge'],
+    note: 'Explicit experimental creation from a pinned local commit, and the request, creation, and restoration of the worktree a new Session starts in. Existing write permissions govern checkout and shared Git metadata; the working-directory service owns the resulting Session directory.',
+  },
+  {
+    key: 'worktreeUi',
+    pkg: 'client-ui-worktree',
+    title: 'Worktree surfaces Remote',
+    mode: 'service',
+    note: 'Streams the worktree state of each followed Session from `ctx.worktrees`, forwards the New Session option\'s request and the creation card\'s actions to that service, and makes a message entering the next-turn queue wait for the requested worktree.',
   },
   {
     key: 'execHosts',
@@ -329,13 +335,13 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'Providers contribute stable handles, display names and transports. The registry executes each run through the selected handle with one shared protocol.',
   },
   {
-    key: 'toolExecHosts',
-    pkg: 'tool-exec-host',
+    key: 'execHostPolicy',
+    pkg: 'exec-host-policy',
     title: 'Tool call host selection',
     mode: 'service',
-    implementations: ['tool-exec-host'],
-    consumers: ['tool-fs', 'tool-bash', 'tool-fs-search', 'agent-instructions', 'tool-skill', 'skill-filesystem', 'sandbox-policy', 'harness-dev-context', 'cli-account', 'working-directory-context'],
-    note: 'A Host plugin reads the selectable hosts and records the host a Session\'s tool calls run on; the same selection decides which entries the execution-host registry offers and where a bound call runs. Plugins that build model context read from it whether the model can switch hosts.',
+    implementations: ['exec-host-policy'],
+    consumers: ['tool-fs', 'tool-bash', 'tool-fs-search', 'agent-instructions', 'tool-skill', 'sandbox-policy', 'harness-dev-context', 'cli-account', 'working-directory-context', 'client-ui-exec-host', 'subagent'],
+    note: 'A Host plugin reads and records the machines a Session may use and the one its calls run on; the same selection decides which entries the execution-host registry offers and where a bound call runs, and a local child copies its parent\'s list through `setAllowedHosts` and starts on its parent\'s current host, which its starting directory change names. Plugins that build model context read from it whether the model can switch hosts.',
   },
   {
     key: 'workingDirectory',
@@ -896,6 +902,14 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'Reads the default ModelSelection from volatile Config and saves selections through the profile editor.',
   },
   {
+    key: 'auxiliaryModel',
+    pkg: 'auxiliary-model',
+    title: 'Auxiliary model selection',
+    mode: 'core',
+    consumers: ['api-settings-controller', 'session-title-llm', 'experimental-translator', 'experimental-auto-review', 'timeline'],
+    note: 'Selects a model and reasoning effort for each active task from profile settings.',
+  },
+  {
     key: 'agentLoop',
     pkg: 'agent-loop',
     title: 'Concrete loop driver',
@@ -1023,8 +1037,8 @@ const SERVICE_ROLES: ServiceRole[] = [
     title: 'PTC execution seam',
     mode: 'seam',
     implementations: ['ptc-runtime-node'],
-    consumers: ['tool-registry-ptc', 'workflow-ptc'],
-    note: 'Runs programs against host-provided async bindings; tool-registry-ptc owns PTC presentation and workflow-ptc owns workflow orchestration.',
+    consumers: ['tool-registry-ptc'],
+    note: 'Runs programs with asynchronous Host bindings. The PTC tool registry binds the tools available to the agent.',
   },
   {
     key: 'fs',
@@ -1043,7 +1057,7 @@ const SERVICE_ROLES: ServiceRole[] = [
     mode: 'seam',
     implementations: ['compaction-basic'],
     consumers: ['compaction-basic'],
-    note: 'The basic backend consumes post-step pressure and request-error recovery events; there is no model-facing compact tool.',
+    note: 'The basic backend consumes post-step pressure and failed-request recovery events; there is no model-facing compact tool.',
   },
   {
     key: 'subagents',
@@ -1051,8 +1065,8 @@ const SERVICE_ROLES: ServiceRole[] = [
     title: 'Subagent provider and continuation service',
     mode: 'seam',
     implementations: ['subagent-spawn-in-process', 'subagent-fork-in-process', 'subagent-acp', 'subagent-codex', 'subagent-claude-code', 'subagent-dsh-sdk'],
-    consumers: ['tool-subagent', 'tool-subagent-control', 'tool-ralph'],
-    note: 'Providers prepare local children or execute external tasks; one activation manager owns both lifecycles. The delegation tool selects a backend, control tools deliver local follow-ups, and workflows await activation results.',
+    consumers: ['tool-subagent', 'tool-subagent-control'],
+    note: 'Providers prepare local children or execute external tasks. One activation manager owns both lifecycles. The delegation tool selects a backend, and control tools deliver local follow-ups.',
   },
   {
     key: 'speechToText',
@@ -1162,15 +1176,6 @@ const SERVICE_ROLES: ServiceRole[] = [
     mode: 'core',
     consumers: ['client-hmr'],
     note: 'Composes the __DSH_BOOT__ entry graph from an incremental dsh.client scan, serves plugin bundles, and notifies rebuilt/graph-changed subscribers.',
-  },
-  {
-    key: 'workflowEngine',
-    pkg: 'workflow',
-    title: 'Workflow script engine',
-    mode: 'seam',
-    implementations: ['workflow-ptc'],
-    consumers: ['tool-workflow', 'tool-ralph'],
-    note: 'One engine per context, as in bash, with no named-provider registry; the general workflow and fixed Ralph consumers start runs whose agent() calls fan out through ctx.subagents.',
   },
   {
     key: 'webhookRuntime',
@@ -1289,7 +1294,7 @@ function renderCapabilitySeams(pkgs: Pkg[], services: readonly ServiceEntry[]): 
     const svc = nodeId('svc', role.key)
     const owner = nodeId('pkg', role.pkg)
     addNode(owner, role.pkg)
-    addNode(svc, `ctx.${role.key}<br/>${role.title}`)
+    addNode(svc, `ctx.${role.key.replaceAll(':', '.')}<br/>${role.title}`)
     addEdge(owner, svc)
     for (const impl of role.implementations ?? []) {
       addNode(nodeId('pkg', impl), impl)
@@ -1307,7 +1312,7 @@ function renderCapabilitySeams(pkgs: Pkg[], services: readonly ServiceEntry[]): 
   lines.push(...nodes.values(), ...[...edges].sort(), ...[...companionEdges].sort())
   lines.push('```', '', '| ctx key | Role | Owner | Implementations | Direct consumers | Companion plugins | Note |', '| --- | --- | --- | --- | --- | --- | --- |')
   for (const role of SERVICE_ROLES) {
-    lines.push(`| \`ctx.${role.key}\` | \`${role.mode}\` | ${pkgLink(pkgsByShort.get(role.pkg), role.pkg)} | ${pkgList(role.implementations, pkgsByShort)} | ${pkgList(role.consumers, pkgsByShort)} | ${pkgList(role.companions, pkgsByShort)} | ${tableCell(role.note)} |`)
+    lines.push(`| \`ctx.${role.key.replaceAll(':', '.')}\` | \`${role.mode}\` | ${pkgLink(pkgsByShort.get(role.pkg), role.pkg)} | ${pkgList(role.implementations, pkgsByShort)} | ${pkgList(role.consumers, pkgsByShort)} | ${pkgList(role.companions, pkgsByShort)} | ${tableCell(role.note)} |`)
   }
   lines.push('', ...maintenanceFooter(maintenance))
   return lines.join('\n')
@@ -1888,13 +1893,21 @@ function renderLifecycle(): string {
     `  Driver->>LLM: bound prepared call through ${mermaidCode('llm/stream')} waterfall`,
     '  LLM-->>Driver: StreamChunk*',
     `  Driver-->>SDK: ${mermaidCode('agent/assistant-stream')} chunk*`,
-    '  alt final adapter or terminal in-band request failure',
+    '  opt final adapter or terminal in-band request failure',
     `    Driver->>Session: ${mermaidCode('assistant/attempt')}`,
     `    Driver-->>SDK: ${mermaidCode('agent/assistant-stream')} committed end`,
-    `    Driver->>Hooks: ${mermaidCode('agent/request-error')} waterfall`,
-    '    Hooks-->>Driver: return retry action or preserve the original error',
+    '  end',
+    `  Driver->>Hooks: ${mermaidCode('agent/request-finish')} waterfall`,
+    '  Hooks-->>Driver: return retry action or keep the default outcome',
+    '  alt listener returned retry',
+    '    opt attempt did not fail',
+    `      Driver->>Session: ${mermaidCode('assistant/attempt')}`,
+    `      Driver-->>SDK: ${mermaidCode('agent/assistant-stream')} committed end`,
+    '    end',
     '    Note over Driver,LLM: retry in the open step: prepare and reconcile the same rendered assembly without repeating pre-step or users',
-    '  else model request succeeded',
+    '  else failed request without retry',
+    '    Driver-->>Driver: the original failure ends the step',
+    '  else reply kept',
     `  Driver->>Session: ${mermaidCode('assistant/message')}`,
     `  Driver-->>SDK: ${mermaidCode('agent/assistant-stream')} committed end`,
     '  Driver->>Tools: classify pending call by executionMode',
@@ -1925,9 +1938,9 @@ function renderLifecycle(): string {
     `  Driver-->>SDK: ${mermaidCode('agent/status')} idle`,
     '```',
     '',
-    'The `assistant/message` event records every successful provider call, including content-less and `max-tokens` finishes, and embeds the exact compact timed stream. Empty content stays out of derived history. A failed, retried, cancelled, or stream-error attempt that reaches settlement without a surface message records its stream as `assistant/attempt`. Live `agent/assistant-stream` chunk frames are transient; replay reads either durable settlement, and a hard process loss before settlement leaves no durable attempt stream.',
+    'The `assistant/message` event records every successful provider call that no `agent/request-finish` listener retries, including content-less and `max-tokens` finishes, and embeds the exact compact timed stream. Empty content stays out of derived history. A failed, retried, cancelled, or stream-error attempt that reaches settlement without a surface message records its stream as `assistant/attempt`. Live `agent/assistant-stream` chunk frames are transient; replay reads either durable settlement, and a hard process loss before settlement leaves no durable attempt stream.',
     '',
-    '`dsh-compaction-basic` uses `agent/pre-step` for pressure before request derivation and `agent/request-error` only for canonical context overflow. Once either trigger qualifies, optional tool-result pruning runs before summary selection. Recovery runs within the open step and retries only when pruning or summarization advances the surface replacement generation; otherwise the original request error remains authoritative. Each retry prepares its call and reconciles the retained rendered assembly before request derivation, without repeating assembly, pre-step, or user admission.',
+    '`dsh-compaction-basic` uses `agent/pre-step` for pressure before request derivation and `agent/request-finish` only for canonical context overflow. Once either trigger qualifies, optional tool-result pruning runs before summary selection. Recovery runs within the open step and retries only when pruning or summarization advances the surface replacement generation; otherwise the original request error remains authoritative. Each retry prepares its call and reconciles the retained rendered assembly before request derivation, without repeating assembly, pre-step, or user admission.',
     '',
     'The returned `agent/pre-step` decision is authoritative; listeners wrapping `next()` preserve downstream messages and `startsRequestSeries` unless replacement is intentional. Steering and injected context pass through the same waterfall after a later claim operation takes their next-step batch.',
     '',

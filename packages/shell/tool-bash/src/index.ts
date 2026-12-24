@@ -1,18 +1,8 @@
 /**
- * Model-facing Consumer of the `ctx.shell` capability seam. While a job
- * registry is composed, every local call registers its process with `ctx.jobs` as
- * it starts: `run_in_background` returns the id at once, and a foreground call
- * waits on its job until the command finishes or the wait times out, at which
- * point it returns the same id. Without a registry the tool is foreground-only
- * and the executor's deadline kills the command. A call that targets a
- * non-local execution host runs there through `./exec-host.ts`: in the
- * foreground until the command exits or times out, or, with
- * `run_in_background`, as a job bound to the target the call named. The
- * sandbox policy resolved here, or the mode an escalation approved here,
- * travels with the run and that machine enforces it.
- *
- * TODO(permissions): deployment policy belongs in `tools/pre-execute` and
- * sandboxing executors; see docs/architecture.md § Where new behavior goes.
+ * Runs Bash on the selected execution host with the approved sandbox policy. A local foreground timeout
+ * returns the running job ID when a registry exists and kills the command otherwise.
+ * TODO(permissions): Move deployment policy to tools/pre-execute and sandboxing executors.
+ * @see [Running a command](../README.md#running-a-command)
  * @module @deepseek-ai/dsh-tool-bash
  */
 
@@ -28,7 +18,7 @@ import type { JobId, JobRegistry, JobSpec, JobView } from '@deepseek-ai/dsh-jobs
 import type {} from '@deepseek-ai/dsh-user-approval'
 import type {} from '@deepseek-ai/dsh-shell-env'
 import type { EscalationHost, SandboxExecutionPolicy, SandboxMode } from '@deepseek-ai/dsh-sandbox'
-import { ESCALATION_TARGETS, approveEscalation, sandboxPermissionsDescription, validateEscalationArgs } from '@deepseek-ai/dsh-sandbox'
+import { ESCALATION_SCHEMA_FIELDS, ESCALATION_TARGETS, approveEscalation, validateEscalationArgs } from '@deepseek-ai/dsh-sandbox'
 import { subprocessSpawnFailure } from '@deepseek-ai/dsh-subprocess'
 import type { SandboxPolicyService } from '@deepseek-ai/dsh-sandbox-policy'
 import { DSH_ENV_PREFIX } from '@deepseek-ai/dsh-shell'
@@ -260,10 +250,11 @@ const BACKGROUND_UNAVAILABLE = 'background jobs unavailable: load @deepseek-ai/d
  * it, and
  * the calling agent's Session as its owner.
  */
-function jobIdentity(args: BashToolArgs, exec: ToolExecution): Pick<JobSpec, 'kind' | 'label' | 'toolCall' | 'owner'> {
+function jobIdentity(args: BashToolArgs, exec: ToolExecution): Pick<JobSpec, 'kind' | 'label' | 'description' | 'toolCall' | 'owner'> {
   return {
     kind: 'bash',
     label: args.command,
+    ...args.description !== undefined ? { description: args.description } : {},
     toolCall: { callId: exec.callId, rootCallId: exec.rootCallId },
     ...exec.agent ? { owner: exec.agent.id } : {},
   }
@@ -296,19 +287,16 @@ export function apply(ctx: Context, config: Config = {}): void {
   if (defaultMode !== undefined && sandboxPolicy === undefined) {
     throw new Error('tool-bash: the mounted bash executor confines but ctx.sandboxPolicy is missing')
   }
-  /** Resolve the complete standing policy for this call when a confining executor is mounted. */
+  /** Resolve the effective policy for this call (parent-inherited escalation or standing mode) when confined. */
   const resolveSandboxPolicy = (exec: ToolExecution): SandboxExecutionPolicy | undefined =>
-    sandboxPolicy?.resolve(exec.agent === undefined ? {} : { session: exec.agent.session })
+    sandboxPolicy?.resolve({
+      ...exec.agent === undefined ? {} : { session: exec.agent.session },
+      ...exec.parent === undefined ? {} : { parent: exec.parent.token },
+    })
 
   /**
-   * Resolve a sandbox-escalation request through `ctx.approval` BEFORE
-   * anything executes, delegating the shared fail-closed sequence (strict
-   * widening, channel resolution, outcome mapping) to
-   * {@link approveEscalation}. This tool contributes only the approval
-   * ingredients; {@link validateBashArgs} has already rejected the fields when
-   * no sandboxing executor advertises them. The shared policy resolver is
-   * required whenever the executor advertises confinement, so a split
-   * composition fails at tool-plugin load.
+   * Require the policy resolver at load when confinement is available. Resolve any escalation through
+   * {@link approveEscalation} before executing the command.
    */
   const approveBashEscalation = (
     mode: string,
@@ -339,14 +327,8 @@ export function apply(ctx: Context, config: Config = {}): void {
   })
 
   /**
-   * Run a call that targets a non-local execution host, with no local sandbox. A
-   * foreground call takes the executor's resolved timeout and output cap; a
-   * background call takes the output cap, no timeout, and the target this call
-   * names, so a later host switch leaves the job where it started. The standing
-   * `ctx.sandboxPolicy`, or the mode an escalation granted, travels with the
-   * call, so the target machine enforces that policy itself, or refuses a
-   * command it cannot confine. An escalation is approved on this host before
-   * anything reaches that machine, and its prompt names the execution host.
+   * Approve escalation locally before dispatch and require enforcement on the named host. Background
+   * jobs retain their original host and output cap without the foreground timeout.
    */
   const execHostBash = execHostBashRunners(ctx, escalationModes)
   const executeOnExecHost = async (
@@ -396,12 +378,15 @@ export function apply(ctx: Context, config: Config = {}): void {
     const background = jobs !== undefined
     const promote = background && promoteOnTimeout
     /** Register the command as a job; the process spawns inside the starter, after admission. */
-    const startJob = (registry: JobRegistry, args: BashToolArgs, exec: ToolExecution, spec: ShellExecSpec): StartedJob => {
+    const startJob = (
+      registry: JobRegistry, args: BashToolArgs, exec: ToolExecution, spec: ShellExecSpec, attached = false,
+    ): StartedJob => {
       let proc: ShellExecution | undefined
       let stopped: string | undefined
       let hooks: ProcessJobHooks | undefined
       const id = registry.start({
         ...jobIdentity(args, exec),
+        ...attached ? { attached: true } : {},
         output: processSources(() => proc),
         run: () => {
           const job = processJob(
@@ -433,12 +418,15 @@ export function apply(ctx: Context, config: Config = {}): void {
        * Stop the job on this call's own account and stay on it until it
        * settles, so the settlement is `awaited` and no completion notice
        * follows a result this call already carries; the record then leaves
-       * with the call, as the model never saw the id.
+       * with the call, as the model never saw the id. If it is still alive
+       * when the wait expires, detach it into the background roster so it
+       * stays visible alongside any later completion notice.
        */
       const stop = async (reason: string): Promise<JobView> => {
         registry.kill(attached.id, owner, reason)
         const settled = await registry.wait(attached.id, timeoutMs, owner)
         if (settled.status !== 'running' && settled.status !== 'stopping') registry.remove(attached.id, owner)
+        else registry.detach(attached.id, owner)
         return settled
       }
       let view: JobView
@@ -470,9 +458,10 @@ export function apply(ctx: Context, config: Config = {}): void {
         }
       }
       if (view.status === 'running' || view.status === 'stopping') {
-        // The wait timed out: the job keeps running. One consuming read seeds
-        // the result with the output so far, so `job_output` continues exactly
-        // where this result stops.
+        // The wait timed out: promote the job into the background roster. One
+        // consuming read seeds the result with the output so far, so
+        // `job_output` continues exactly where this result stops.
+        registry.detach(attached.id, owner)
         const read = registry.read(attached.id, owner)
         return {
           kind: 'promoted' as const,
@@ -521,17 +510,7 @@ export function apply(ctx: Context, config: Config = {}): void {
         ...background ? {
           run_in_background: { type: 'boolean' as const, description: 'Run in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies.' },
         } : {},
-        ...escalationModes.length > 0 ? {
-          sandbox_permissions: {
-            type: 'string' as const,
-            enum: [...escalationModes],
-            description: sandboxPermissionsDescription('command'),
-          },
-          justification: {
-            type: 'string' as const,
-            description: 'Required with sandbox_permissions and shown to the user before approval: use the language of the user\'s latest request unless the user explicitly asks for another language, and explain in plain language what this exact command will do, what files, data, or services it may affect, its main risk, and whether its changes are reversible.',
-          },
-        } : {},
+        ...escalationModes.length > 0 ? ESCALATION_SCHEMA_FIELDS.command : {},
       },
       output: {
         schema: {
@@ -638,16 +617,16 @@ export function apply(ctx: Context, config: Config = {}): void {
           const spec = ctx.shell.resolve({ ...request, onExpiry: 'none' })
           return { kind: 'background' as const, jobId: startJob(jobs, args, exec, spec).id, cwd: spec.workdir }
         }
-        // A foreground call is a job the tool waits on, so the command is
-        // visible and killable from the moment it starts and outlives the wait
-        // when the timeout passes. Admission refused at the start (the owner's
-        // job limit, no controller) runs the command under the deadline kill
-        // instead, exactly as a composition without a registry does.
+        // A foreground call registers an attached job the tool waits on, staying
+        // out of the background roster until the timeout promotes (detaches) it.
+        // Admission refused at the start (the owner's job limit, no controller)
+        // runs the command under the deadline kill instead, exactly as a
+        // composition without a registry does.
         if (jobs !== undefined && promote) {
           const spec = ctx.shell.resolve({ ...request, onExpiry: 'none' })
           let attached: StartedJob | undefined
           try {
-            attached = startJob(jobs, args, exec, spec)
+            attached = startJob(jobs, args, exec, spec, true)
           } catch (error) {
             ctx.logger.warn(`bash: job registration refused, running in the foreground with the timeout kill instead: ${String(error)}`)
           }

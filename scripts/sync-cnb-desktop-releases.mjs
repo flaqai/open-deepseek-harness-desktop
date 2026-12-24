@@ -13,7 +13,7 @@ export const CNB_DEFAULT_BRANCH = 'master'
 export const DEFAULT_CNB_INDEX_TTL_HOURS = 6
 const GITHUB_API = `https://api.github.com/repos/${GITHUB_REPOSITORY}`
 const CNB_API = `https://api.cnb.cool/${CNB_REPOSITORY}`
-const ASSET_PATTERN = /^DeepSeek-Harness-(?:macos-(?:arm64|x64)\.(?:dmg|zip)|windows-x64\.(?:exe|zip)|linux-x64\.(?:deb|rpm))$/u
+const ASSET_PATTERN = /^DeepSeek-Harness-(?:macos-(?:arm64|x64)\.(?:dmg|zip)|windows-(?:arm64|x64)\.(?:exe|zip)|linux-x64\.(?:deb|rpm))$/u
 const RELEASE_TAG_PATTERN = /^odsh-v[0-9A-Za-z][0-9A-Za-z._-]*$/u
 export const DESKTOP_INSTALLER_NAMES = Object.freeze([
   'DeepSeek-Harness-linux-x64.deb',
@@ -22,15 +22,18 @@ export const DESKTOP_INSTALLER_NAMES = Object.freeze([
   'DeepSeek-Harness-macos-arm64.zip',
   'DeepSeek-Harness-macos-x64.dmg',
   'DeepSeek-Harness-macos-x64.zip',
+  'DeepSeek-Harness-windows-arm64.exe',
+  'DeepSeek-Harness-windows-arm64.zip',
   'DeepSeek-Harness-windows-x64.exe',
   'DeepSeek-Harness-windows-x64.zip',
 ])
 
-/** Accept the current eight-package set or the immutable historical seven-package set. */
+/** Accept the current ten-package set or historical eight- and seven-package sets. */
 export function isDesktopInstallerSet(names) {
   const sorted = [...names].sort()
-  const legacyNames = DESKTOP_INSTALLER_NAMES.filter(name => !name.endsWith('windows-x64.zip'))
-  return [DESKTOP_INSTALLER_NAMES, legacyNames].some(expected => JSON.stringify(sorted) === JSON.stringify([...expected].sort()))
+  const previous = DESKTOP_INSTALLER_NAMES.filter(name => !name.includes('windows-arm64'))
+  const legacyNames = previous.filter(name => !name.endsWith('windows-x64.zip'))
+  return [DESKTOP_INSTALLER_NAMES, previous, legacyNames].some(expected => JSON.stringify(sorted) === JSON.stringify([...expected].sort()))
 }
 
 export function parseChecksums(source) {

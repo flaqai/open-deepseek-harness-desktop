@@ -30,6 +30,12 @@ test('every desktop builder config satisfies the packaged resource contract', as
   }
 })
 
+test('Windows ARM64 mirrors the Windows installer contract with its native payload', async () => {
+  const x64 = await readFile(join(root, contract.platforms.windows.config), 'utf8')
+  const arm64 = await readFile(join(root, 'apps/desktop/electron-builder.windows-arm64.yml'), 'utf8')
+  assert.deepEqual(parse(arm64), parse(x64.replaceAll('x64', 'arm64')))
+})
+
 test('plugin recovery can import the official bundle registry from the packaged shell', async () => {
   const desktop = JSON.parse(await readFile(join(root, 'apps/desktop/package.json'), 'utf8'))
   assert.equal(desktop.dependencies['@deepseek-ai/dsh-official-bundles'], 'workspace:*')
@@ -67,7 +73,7 @@ const dictionaryResource = {
 
 function assertSpellcheckResourceLayout(candidate) {
   for (const platform of ['windows', 'linux']) {
-    assert.deepEqual(resourcesFor(candidate, platform)[0], dictionaryResource,
+    assert.deepEqual(candidate.platforms[platform].prependResources.find(resource => resource.to === dictionaryResource.to), dictionaryResource,
       `${platform} needs the complete offline dictionaries and notices before shared resources`)
   }
   assert.ok(resourcesFor(candidate, 'macos').every(resource =>
@@ -92,7 +98,7 @@ for (const platform of ['windows', 'linux']) {
     missing.platforms[platform].prependResources = []
     assert.throws(() => assertSpellcheckResourceLayout(missing), /needs the complete offline dictionaries/u)
     const filtered = structuredClone(contract)
-    filtered.platforms[platform].prependResources[0].filter = ['*.bdic']
+    filtered.platforms[platform].prependResources.find(resource => resource.to === dictionaryResource.to).filter = ['*.bdic']
     assert.throws(() => assertSpellcheckResourceLayout(filtered), /needs the complete offline dictionaries/u)
   })
 }

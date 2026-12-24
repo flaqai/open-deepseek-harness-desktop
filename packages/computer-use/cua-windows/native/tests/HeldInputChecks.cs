@@ -27,6 +27,32 @@ internal static class HeldInputChecks
             var up = isKey ? (input.Data.Keyboard.Flags & 2) != 0 : input.Data.Mouse.Flags == 4;
             events.Add($"{control}:{(up ? "up" : "down")}");
         }
+        foreach (var disconnect in new[] { false, true })
+        {
+            long time = 0;
+            var history = new WindowActivity(() => time);
+            history.Connect(a, 0, null, simulateUserInput: true);
+            history.Connect(b, 30_000, null);
+            var cleanup = new HeldInputs(_ => { }, (actor, held, keyboard) => history.Posted(actor, held.Window, 9, keyboard));
+            using var slot = new SemaphoreSlim(1, 1);
+            try
+            {
+                foreach (var keyboard in new[] { false, true })
+                {
+                    history.Dispatch(b, "editor", 72, 9);
+                    var input = new Win32.Input { Type = keyboard ? 1u : 0u };
+                    cleanup.Down(a, target, 1, "test", input, input, default);
+                    time += 5000;
+                    if (disconnect) cleanup.ReleaseOnDisconnect(a, slot, 1000, OnDesktop).GetAwaiter().GetResult();
+                    else cleanup.Release(a, default);
+                    check(history.IdleTime(b, InputEvents.All, null) == 0 && (history.IdleTime(b, InputEvents.Keyboard, null) == 0) == keyboard,
+                        "A cleanup release refreshes the corresponding input gap");
+                    check(history.Take(b).Single().Source == "external-input", "A simulated cleanup release reaches the watched window");
+                }
+            }
+            finally { history.Disconnect(a); history.Disconnect(b); }
+        }
+
         var inputs = new HeldInputs(Receive);
 
         bool Key(Guid connection, ushort key, string name, CancellationToken cancellation = default)
@@ -45,6 +71,14 @@ internal static class HeldInputChecks
         check(inputs.Down(a, target, 1, "left",
             new() { Data = new() { Mouse = new() { Flags = 2 } } },
             new() { Data = new() { Mouse = new() { Flags = 4 } } }, default), "Record the accepted mouse down");
+        inputs.RequireMotionRoute(a, "app", 72, true);
+        refuses(() => inputs.RequireMotionRoute(a, "app", 72, false), "INPUT_BUSY");
+        var local = new HeldInputs(_ => { });
+        local.RecordWindowEvent(a, new("app", 72, 71), 1, "left", false, true, () => true);
+        local.RequireMotionRoute(a, "app", 72, false);
+        refuses(() => local.RequireMotionRoute(a, "app", 72, true), "INPUT_BUSY");
+        local.Release(a, default);
+        local.RequireMotionRoute(a, "app", 72, true);
         check(Key(a, 87, "w") && !Key(a, 87, "w"), "A repeated key does not duplicate a hold");
         refuses(() => Key(b, 87, "w"), "INPUT_BUSY");
         foreach (var other in new[] { new HeldInputs.Target("app", 73), new HeldInputs.Target("other-app", 72) })

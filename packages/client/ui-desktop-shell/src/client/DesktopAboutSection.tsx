@@ -32,8 +32,10 @@ export function DesktopAboutSection({ controller, feedback, downloadNetwork, ope
   const releaseKey = state.release.phase === 'available'
     ? JSON.stringify([state.release.source, state.release.tagName, state.release.latestVersion]) : undefined
   useEffect(() => { setConfirmation(undefined) }, [releaseKey])
+  const migrating = state.arm64Migration === 'pending'
   const pending = state.silentUpdate === 'pending'
-  const confirming = confirmation !== undefined && confirmation === releaseKey
+  const confirmMigration = releaseKey !== undefined && confirmation === `arm64:${releaseKey}`
+  const confirming = confirmMigration || (confirmation !== undefined && confirmation === releaseKey)
   const updateRow = useRef<HTMLElement>(null)
   useEffect(() => {
     if (state.capabilities === null || state.menuDestination !== 'updates') return
@@ -75,6 +77,10 @@ export function DesktopAboutSection({ controller, feedback, downloadNetwork, ope
               : selectedDownload.phase === 'error' ? t('release.download.error', { message: selectedDownload.message }) : null
   const installerDownloadSupported = state.capabilities.packaged
     && (state.capabilities.platform === 'darwin' || state.capabilities.platform === 'win32')
+  const migrationSupported = state.capabilities.platform === 'win32' && installerDownloadSupported
+    && state.capabilities.windowsArm64MigrationAvailable === true
+  const nativeReady = migrationSupported && selectedDownload.phase === 'ready'
+    && selectedDownload.fileName === 'DeepSeek-Harness-windows-arm64.exe'
   return <div className={css.group}>
     <section className={css.aboutIntro}>
       <h2>{t('about.title')}</h2>
@@ -122,14 +128,14 @@ export function DesktopAboutSection({ controller, feedback, downloadNetwork, ope
             onClick={() => { controller.toggleSimulatedRelease() }}>
             {t(state.simulatedReleaseAvailable ? 'release.developmentOpen' : 'release.check')}
           </Button> : <>
-            <Button variant="outline" disabled={release.phase === 'checking' || downloadActive || pending}
+            <Button variant="outline" disabled={release.phase === 'checking' || downloadActive || pending || migrating || confirming}
               onClick={() => { void controller.checkRelease() }}>{t('release.check')}</Button>
             {selectedDownload.phase === 'error' && release.phase === 'available' && controller.downloadNetwork !== undefined
-              && <Button variant="outline" disabled={state.busy} onClick={() => { void controller.switchReleaseSource() }}>
+              && <Button variant="outline" disabled={state.busy || migrating || confirming} onClick={() => { void controller.switchReleaseSource() }}>
                 {t('release.download.switchSource')}</Button>}
             {(release.phase === 'available' || downloadActive || selectedDownload.phase === 'ready') && (installerDownloadSupported
               ? selectedDownload.phase === 'ready'
-                ? <Button variant="primary" disabled={pending || confirming} onClick={() => { void controller.openInstaller() }}>
+                ? <Button variant="primary" disabled={pending || confirming || migrating} onClick={() => { void controller.openInstaller() }}>
                   {t('release.download.open')}
                 </Button>
                 : downloadActive
@@ -137,26 +143,33 @@ export function DesktopAboutSection({ controller, feedback, downloadNetwork, ope
                     setConfirmation(undefined)
                     void controller.cancelReleaseDownload()
                   }}>{t('release.download.cancel')}</Button>
-                  : <Button variant="primary" disabled={pending || confirming} onClick={() => { void controller.downloadRelease() }}>
+                  : <Button variant="primary" disabled={pending || confirming || migrating} onClick={() => { void controller.downloadRelease() }}>
                     {t(selectedDownload.phase === 'error' || selectedDownload.phase === 'cancelled'
                       ? 'release.download.retry' : 'release.download.start')}</Button>
               : <Button variant="primary" onClick={() => { void controller.openRelease() }}>{t('release.open')}</Button>)}
+            {migrationSupported && !nativeReady && release.phase === 'available'
+              && !downloadActive && !pending && !migrating && !confirming
+              && <Button variant="outline" onClick={() => { setConfirmation(`arm64:${releaseKey}`) }}>{t('release.arm64.action')}</Button>}
             {state.capabilities.platform === 'win32' && state.capabilities.packaged && state.capabilities.silentUpdateAvailable
+              && !nativeReady && !migrating && !(migrationSupported && downloadActive)
               && release.phase === 'available' && !pending && !confirming
               && <Button variant="outline" onClick={() => { setConfirmation(releaseKey) }}>{t('release.silent.action')}</Button>}
           </>}
         </div>
-        {confirming && release.phase === 'available' && !pending
+        {state.arm64Migration === 'failed' && release.phase === 'available' && !nativeReady && !confirming
+          && <div role="alert" className={css.error}>{t('release.arm64.failed')}</div>}
+        {confirming && release.phase === 'available' && !pending && !nativeReady
           && <div className={css.updateConfirmation}>
             <div role="alert" id="silent-install-warning" className={css.description}>
-              {t('release.silent.warning', { version: release.latestVersion })}
+              {t(confirmMigration ? 'release.arm64.warning' : 'release.silent.warning', { version: release.latestVersion })}
             </div>
             <div className={css.actions}>
               <Button variant="outline" onClick={() => { setConfirmation(undefined) }}>{t('dataHome.cancel')}</Button>
               <Button variant="primary" aria-describedby="silent-install-warning" onClick={() => {
                 setConfirmation(undefined)
-                void controller.installWindowsUpdate()
-              }}>{t('release.silent.confirm')}</Button>
+                if (confirmMigration) void controller.downloadWindowsArm64(release)
+                else void controller.installWindowsUpdate()
+              }}>{t(confirmMigration ? 'release.arm64.confirm' : 'release.silent.confirm')}</Button>
             </div>
           </div>}
         {state.silentUpdate !== undefined && confirmation === undefined

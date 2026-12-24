@@ -97,9 +97,9 @@ test('workflow routes native smoke stages through one runner without repeating e
   const workflow = parse(await readFile(resolve(root, '.github/workflows/desktop-packages.yml'), 'utf8'))
   const step = (job, name) => workflow.jobs[job].steps.find(item => item.name === name)
   assert.equal(step('windows-preflight', 'Verify Windows packaging and candidate contracts')?.run,
-    'node apps/desktop/scripts/desktop-smoke.mjs contracts windows-x64')
+    'node apps/desktop/scripts/desktop-smoke.mjs contracts windows-${{ matrix.arch }}')
   assert.equal(step('windows', 'Probe unpacked app.asar and Electron entries')?.run,
-    'node apps/desktop/scripts/desktop-smoke.mjs unpacked windows-x64')
+    'node apps/desktop/scripts/desktop-smoke.mjs unpacked windows-${{ matrix.arch }}')
   assert.equal(step('macos', 'Smoke final macOS DMG and ZIP')?.run,
     'node apps/desktop/scripts/desktop-smoke.mjs package macos-${{ matrix.arch }}')
   assert.equal(step('linux', 'Verify packaged preset resources')?.run,

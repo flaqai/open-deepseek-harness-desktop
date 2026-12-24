@@ -1,5 +1,5 @@
 import { Context } from '@deepseek-ai/cordis'
-import type { SessionId, SessionEvent } from '@deepseek-ai/dsh-session'
+import { SessionSeq, type SessionId, type SessionEvent } from '@deepseek-ai/dsh-session'
 import * as JsonlSessionPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'
 import { afterEach, describe, expect, it } from 'vitest'
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
@@ -73,7 +73,16 @@ describe.each(['none', 'zstd'] as const)('V3 interrupted-turn publication (%s)',
     expect(await identity(f.path)).toEqual(original)
     expect(await readdir(directory)).toEqual(files)
     const writer = await ctx.sessionPersistence.open(f.id, 'write')
-    try { expect((await writer.read()).events).toEqual(prepared) } finally { await writer.close() }
+    const next: SessionEvent[] = [
+      { type: 'turn/start', seq: SessionSeq(prepared.length), time: 20, data: { turn: 3 } },
+      { type: 'turn/end', seq: SessionSeq(prepared.length + 1), time: 21, data: { turn: 3, reason: { kind: 'completed' } } },
+    ]
+    try {
+      expect((await writer.read()).events).toEqual(prepared)
+      await writer.append(next)
+    } finally {
+      await writer.close()
+    }
     expect(await identity(f.path)).toEqual(original)
     expect((await readdir(directory)).filter(name => name !== 'session.lock').sort()).toEqual([
       compression === 'none' ? 'session.v3.jsonl' : 'session.v3.jsonl.zstd',
@@ -81,7 +90,7 @@ describe.each(['none', 'zstd'] as const)('V3 interrupted-turn publication (%s)',
     ])
     const independent = await f.mount()
     const reopened = await independent.sessionPersistence.open(f.id, 'read')
-    try { expect((await reopened.read()).events).toEqual(prepared) } finally { await reopened.close() }
+    try { expect((await reopened.read()).events).toEqual([...prepared, ...next]) } finally { await reopened.close() }
     expect(await identity(f.path)).toEqual(original)
   })
 

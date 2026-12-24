@@ -9,6 +9,7 @@ import { CNB_DEFAULT_BRANCH, DEFAULT_CNB_INDEX_TTL_HOURS, DESKTOP_INSTALLER_NAME
 const checkedParseChecksums = parseChecksums as (source: string) => Map<string, string>
 const checkedDistributableReleases = distributableGithubReleases as (releases: unknown[]) => unknown[]
 const installerNames = DESKTOP_INSTALLER_NAMES as readonly string[]
+const previousNames = installerNames.filter(name => !name.includes('windows-arm64'))
 const requestUrl = (input: string | URL | Request): string => typeof input === 'string'
   ? input
   : input instanceof URL ? input.href : input.url
@@ -27,7 +28,9 @@ describe('CNB desktop Release sync', () => {
   it('mirrors current ZIP delivery and historical releases without accepting partial sets', () => {
     const check = isDesktopInstallerSet as (names: readonly string[]) => boolean
     expect(check(installerNames)).toBe(true)
-    expect(check(installerNames.filter(name => !name.endsWith('windows-x64.zip')))).toBe(true)
+    expect(check(previousNames)).toBe(true)
+    expect(check(installerNames.filter(name => !name.endsWith('windows-arm64.zip')))).toBe(false)
+    expect(check(previousNames.filter(name => !name.endsWith('windows-x64.zip')))).toBe(true)
     expect(check(installerNames.filter(name => !name.endsWith('windows-x64.exe')))).toBe(false)
     expect(check([...installerNames, 'DeepSeek-Harness-windows-x64.zip'])).toBe(false)
   })
@@ -42,7 +45,7 @@ describe('CNB desktop Release sync', () => {
   })
 
   it.each([false, true])('mirrors verified formal assets and rejects a missing ZIP before advancing the index (legacy=%s)', async (legacy) => {
-    const selectedNames = legacy ? installerNames.filter(name => !name.endsWith('windows-x64.zip')) : installerNames
+    const selectedNames = legacy ? previousNames.filter(name => !name.endsWith('windows-x64.zip')) : installerNames
     const directory = await mkdtemp(join(tmpdir(), 'dsh-cnb-sync-'))
     const outputPath = join(directory, 'desktop-update-v1.json')
     await writeFile(outputPath, JSON.stringify({ revision: 8 }))

@@ -194,3 +194,68 @@ it('keeps a shared home patch intact while another Profile holds a writer lease'
   await expect(migrateLegacyConfigCandidate(home, home, plan)).rejects.toThrow('another Profile writer')
   expect(await readFile(join(home, 'cordis.patch.yml'), 'utf8')).toBe(source)
 })
+
+it('keeps explicit title, timeline and paid translation settings through the auxiliary model migration', async () => {
+  const home = await fixture(`
+- id: session-title-llm
+  config: { provider: local, model: custom, targetWords: 4 }
+- id: timeline-experimental
+  config: { reportReasoningEffort: low }
+- id: translator
+  config: { provider: deepseek-account, deepseekTimeoutMs: 10000, deepseekMaxOutputTokens: 128 }
+- id: cot-translation
+  config: { provider: deepseek-account }
+`)
+  const plan = await inspectLegacyConfig(home, home)
+  expect(plan.issues).toEqual([])
+  expect(parse(plan.changes[0]!.after)).toEqual([
+    { id: 'session-title-llm', config: { targetWords: 4 } },
+    { id: 'timeline-experimental', config: {} },
+    { id: 'translator', config: { provider: 'llm', llmTimeoutMs: 10000, llmMaxOutputTokens: 128 } },
+    { id: 'cot-translation', config: { provider: 'llm' } },
+    { id: 'auxiliary-model-session-title', config: { model: { provider: 'local', model: 'custom' } } },
+    { id: 'auxiliary-model-timeline-report', config: { model: 'primary', reasoningEffort: 'low' } },
+    { id: 'auxiliary-model-translation', config: { model: { provider: 'deepseek-account', model: 'deepseek-flash' }, reasoningEffort: 'off' } },
+  ])
+  await migrateLegacyConfigCandidate(home, home, plan)
+  expect(await inspectLegacyConfig(home, home)).toEqual({ changes: [], issues: [] })
+})
+
+it.each([
+  '- id: session-title-llm\n  config: { provider: !!js ctx.provider, model: local }',
+  '- id: translator\n  config: { provider: deepseek-account }\n- id: cot-translation\n  config: { provider: deepseek-official }',
+  '- id: translator\n  config: { provider: deepseek-account }\n- id: auxiliary-model-translation\n  config: { model: primary }',
+])('never guesses conflicting or dynamic model routes (%s)', async (source) => {
+  const home = await fixture(source)
+  const plan = await inspectLegacyConfig(home, home)
+  expect(plan.issues[0]?.code).toBe('desktop.legacy-config-invalid')
+  await expect(migrateLegacyConfigCandidate(home, home, plan)).rejects.toThrow('explicit user decision')
+  expect(await readFile(join(home, 'profiles/web/cordis.patch.yml'), 'utf8')).toBe(source)
+})
+
+it('retires only shipped workflow wrappers while preserving preset tool settings', async () => {
+  const home = await fixture(`
+- id: preset-standard
+  config:
+    plugins:
+      - id: delegation
+        name: cordis:group
+        group: true
+        isolate: { workflowEngine: true }
+        config:
+          - { id: tool-subagent-control, name: '@deepseek-ai/dsh-tool-subagent-control', config: { interrupt: false } }
+          - { id: tool-subagent, name: '@deepseek-ai/dsh-tool-subagent' }
+          - { id: tool-subagent-fork, name: '@deepseek-ai/dsh-tool-subagent' }
+          - { id: workflow-ptc, name: '@deepseek-ai/dsh-workflow-ptc' }
+          - { id: tool-workflow, name: '@deepseek-ai/dsh-tool-workflow' }
+      - { id: my-tools, name: '@deepseek-ai/dsh-agent-tool-presentation', config: { mode: ptc } }
+`)
+  const plan = await inspectLegacyConfig(home, home)
+  expect(plan.issues).toEqual([])
+  expect(parse(plan.changes[0]!.after)).toEqual([{ id: 'preset-standard', config: { plugins: [
+    { id: 'tool-subagent-control', name: '@deepseek-ai/dsh-tool-subagent-control', config: { interrupt: false } },
+    { id: 'tool-subagent', name: '@deepseek-ai/dsh-tool-subagent' },
+    { id: 'tool-subagent-fork', name: '@deepseek-ai/dsh-tool-subagent' },
+    { id: 'my-tools', name: '@deepseek-ai/dsh-tool-registry-ptc' },
+  ] } }])
+})

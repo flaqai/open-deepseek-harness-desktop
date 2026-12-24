@@ -2,7 +2,7 @@
 
 export const WORKSPACE_RUNTIME_CAPABILITIES = ['office'] as const
 export type WorkspaceRuntimeCapability = typeof WORKSPACE_RUNTIME_CAPABILITIES[number]
-export const WORKSPACE_RUNTIME_TARGETS = ['win32-x64', 'darwin-arm64', 'darwin-x64', 'linux-x64'] as const
+export const WORKSPACE_RUNTIME_TARGETS = ['win32-x64', 'win32-arm64', 'darwin-arm64', 'darwin-x64', 'linux-x64'] as const
 export type WorkspaceRuntimeTarget = typeof WORKSPACE_RUNTIME_TARGETS[number]
 
 export interface WorkspaceRuntimeBundledOfficeArtifact {
@@ -48,14 +48,15 @@ export interface WorkspaceRuntimeManifest {
   readonly desktopVersion: string
   readonly issuedAt: string
   readonly expiresAt: string
-  readonly artifacts: Readonly<Record<WorkspaceRuntimeTarget, WorkspaceRuntimeArtifact>>
+  readonly artifacts: Readonly<Record<Exclude<WorkspaceRuntimeTarget, 'win32-arm64'>, WorkspaceRuntimeArtifact>
+    & { 'win32-arm64'?: WorkspaceRuntimeArtifact }>
 }
 
 const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/u
 const DIGEST = /^[a-f0-9]{64}$/u
-const FILE_NAME = /^DeepSeek-Harness-workspace-runtime-(?:win32-x64|darwin-arm64|darwin-x64|linux-x64)\.tar\.gz$/u
-const OFFICE_FILE_NAME = /^DeepSeek-Harness-office-runtime-(?:win32-x64|darwin-arm64|darwin-x64|linux-x64)\.tar\.gz$/u
-const NPM_FILE_NAME = /^libreoffice-kit-(?:win32-x64|darwin-arm64|darwin-x64|linux-x64-glibc|wasm)-\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\.tgz$/u
+const FILE_NAME = /^DeepSeek-Harness-workspace-runtime-(?:(?:win32|darwin)-(?:arm64|x64)|linux-x64)\.tar\.gz$/u
+const OFFICE_FILE_NAME = /^DeepSeek-Harness-office-runtime-(?:(?:win32|darwin)-(?:arm64|x64)|linux-x64)\.tar\.gz$/u
+const NPM_FILE_NAME = /^libreoffice-kit-(?:(?:win32|darwin)-(?:arm64|x64)|linux-x64-glibc|wasm)-\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\.tgz$/u
 const INTEGRITY = /^sha512-[A-Za-z0-9+/]+={0,2}$/u
 
 function record(value: unknown, label: string): Record<string, unknown> {
@@ -166,7 +167,7 @@ export function parseWorkspaceRuntimeManifest(value: unknown): WorkspaceRuntimeM
     throw new TypeError('desktop: workspace-runtime manifest timestamps are invalid')
   }
   const artifacts = record(source.artifacts, 'workspace-runtime artifacts')
-  if (Object.keys(artifacts).length !== WORKSPACE_RUNTIME_TARGETS.length
+  if (WORKSPACE_RUNTIME_TARGETS.some(target => target !== 'win32-arm64' && !Object.hasOwn(artifacts, target))
     || Object.keys(artifacts).some(key => !WORKSPACE_RUNTIME_TARGETS.includes(key as WorkspaceRuntimeTarget))) {
     throw new TypeError('desktop: workspace-runtime manifest target set is invalid')
   }
@@ -176,6 +177,9 @@ export function parseWorkspaceRuntimeManifest(value: unknown): WorkspaceRuntimeM
     issuedAt,
     expiresAt,
     artifacts: {
+      ...(Object.hasOwn(artifacts, 'win32-arm64') ? {
+        'win32-arm64': parseWorkspaceRuntimeArtifact(artifacts['win32-arm64'], 'win32-arm64', schema),
+      } : {}),
       'win32-x64': parseWorkspaceRuntimeArtifact(artifacts['win32-x64'], 'win32-x64', schema),
       'darwin-arm64': parseWorkspaceRuntimeArtifact(artifacts['darwin-arm64'], 'darwin-arm64', schema),
       'darwin-x64': parseWorkspaceRuntimeArtifact(artifacts['darwin-x64'], 'darwin-x64', schema),

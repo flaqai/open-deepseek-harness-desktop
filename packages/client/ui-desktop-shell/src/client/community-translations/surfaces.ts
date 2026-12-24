@@ -86,6 +86,13 @@ function surface(locale: keyof typeof COMMUNITY_TRANSLATIONS, extra: SurfaceExtr
     },
     sidebarPdf: {
       ...zoom,
+      ...(locale === 'ko' ? {
+        pageFailed: 'PDF {page}페이지를 표시할 수 없습니다',
+        viewFailedPages: '{count}개 페이지를 표시할 수 없습니다. 클릭하여 확인하세요.',
+        failedPagesTitle: '표시할 수 없는 페이지',
+        failedPagesDescription: '다음 페이지를 렌더링할 수 없습니다. 나머지 페이지는 계속 미리 볼 수 있습니다.',
+        failedPagesCount: '{count}페이지', closeDetails: '페이지 세부 정보 닫기',
+      } : {}),
       title: extra.pdf[0], pageImage: extra.pdf[1], loading: extra.pdf[2], rendering: extra.pdf[3], failed: extra.pdf[4],
       password: extra.pdf[5], workerFailed: extra.pdf[6], unsupported: extra.pdf[7], retry: extra.pdf[8],
     },

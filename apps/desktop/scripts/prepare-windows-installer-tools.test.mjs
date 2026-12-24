@@ -34,6 +34,9 @@ test('matches the pinned app-builder-lib toolset checksum and release', async ()
   assert.equal(builderRequire('app-builder-lib/package.json').version, '26.17.0')
   const source = await readFile(builderRequire.resolve('app-builder-lib/out/toolsets/7zip.js'), 'utf8')
   assert.ok(source.includes('7zip@1.0.0'))
+  const arm = windowsInstallerToolRequest('arm64')
+  assert.equal(arm.filenameWithExt, '7zip-win-arm64.tar.gz')
+  assert.ok(source.includes(`"${arm.filenameWithExt}": "${arm.checksums[arm.filenameWithExt]}"`))
   const digest = windowsInstallerToolRequest().checksums['7zip-win-x64.tar.gz']
   assert.match(source, new RegExp(`"7zip-win-x64\\.tar\\.gz": "${digest}"`, 'u'))
 })
@@ -81,8 +84,9 @@ for (const invalid of ['missing-license', 'empty-tool', 'linked-tool']) {
 
 test('normal Windows runtime preparation stages tools only after host validation and output reset', async () => {
   const source = await readFile(new URL('prepare-windows-runtime.mjs', import.meta.url), 'utf8')
-  const call = source.indexOf('await prepareWindowsInstallerTools({ repositoryRoot })')
-  assert.ok(call > source.indexOf("if (process.platform !== 'win32' || process.arch !== 'x64')"))
+  const call = source.indexOf('await prepareWindowsInstallerTools({ repositoryRoot, arch })')
+  const guard = source.indexOf("if (process.platform !== 'win32' || (arch !== 'x64' && arch !== 'arm64') || arch !== process.arch)")
+  assert.ok(guard >= 0 && call > guard)
   assert.ok(call > source.indexOf('await rm(outputRoot, { recursive: true, force: true })'))
   assert.ok(call < source.indexOf('await preservePnpmWorkspaceState(repositoryRoot'))
 })

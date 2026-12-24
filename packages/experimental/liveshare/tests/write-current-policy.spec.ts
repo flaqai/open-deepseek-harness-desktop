@@ -58,7 +58,7 @@ async function standInAgent(id: SessionId, cwd: string): Promise<Omit<Agent, 'ct
       nextTurn: [], nextStep: [], clear: unsupported, append: unsupported,
       prepend: unsupported, replace: unsupported, remove: unsupported, splice: unsupported,
     },
-    send: () => {}, followup: () => {}, steer: () => {}, inject: () => {}, cancel: () => {},
+    send: () => {}, followup: () => {}, steer: () => {}, inject: () => {}, wake: () => {}, cancel: () => {},
     whenIdle: () => Promise.resolve(),
     runMaintenance: task => task(new AbortController().signal),
   }
@@ -118,7 +118,7 @@ async function install(kind: AccessKind): Promise<void> {
   if (kind === 'source') {
     const access = installSourceSessionAccess({
       sessionId: agent.id, context: scope.ctx, scope: agent,
-      grantedRoot: await ctx.fs.resolve(root), cwd: root, fs: ctx.fs, tools: ctx.tools,
+      grantedRoot: await ctx.fs.resolve(root), cwd: root, fs: ctx.fs,
       describe: describeTool,
       write: { mayWrite: () => admitted },
       resolvePolicy: () => ctx.sandboxPolicy.resolve({ session: agent.session }),
@@ -129,8 +129,7 @@ async function install(kind: AccessKind): Promise<void> {
       },
     })
     disposeAccess = () => { access.dispose() }
-    expect(access.readConfined).toBe(true)
-    expect(access.writeConfined).toBe(true)
+    expect(access.tier).toBe('write')
   } else {
     disposeAccess = await installForkEnforcementForAgent(ctx, agent.id, scope.ctx, agent.session, {
       forks, describe: describeTool, write: true, authorized: () => admitted,
@@ -157,7 +156,7 @@ function intentBarrier() {
     entered.resolve(undefined)
     await released.promise
     return next()
-  }, true)
+  }, { prepend: true })
   return { entered: entered.promise, release: () => { released.resolve(undefined) }, dispose }
 }
 
@@ -233,14 +232,14 @@ describe('LiveShare current write policy', () => {
     let refreshes = 0
     const access = installSourceSessionAccess({
       sessionId: agent.id, context: scope.ctx, scope: agent,
-      grantedRoot: await ctx.fs.resolve(root), cwd: root, fs: ctx.fs, tools: ctx.tools,
+      grantedRoot: await ctx.fs.resolve(root), cwd: root, fs: ctx.fs,
       describe: describeTool,
       write: { mayWrite: () => { mayWriteChecks += 1; return tier === 'write' } },
       refreshAuthorization: async () => { refreshes += 1 },
       resolvePolicy: () => ctx.sandboxPolicy.resolve({ session: agent.session }),
     })
     disposeAccess = () => { access.dispose() }
-    expect(access.writeConfined).toBe(true)
+    expect(access.tier).toBe('write')
     const path = join(root, 'file.txt')
     expect((await call('read', { file_path: path })).isError).toBe(false)
     const refreshesBefore = refreshes

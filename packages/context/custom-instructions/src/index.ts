@@ -62,9 +62,7 @@ function activeVersion(history: {
 
 
 function workspaceIdOf(ctx: Context, agent: Agent): string | undefined {
-  const cwd = agent.session.header.cwd
-  if (cwd === undefined) return undefined
-  return ctx.workspaceRegistry.list().find(workspace => workspace.path === cwd)?.id
+  return ctx.workspaceRegistry.list().find(workspace => workspace.sessionIds.includes(agent.session.id))?.id
 }
 
 /** Register live settings-backed prompt contexts for every Agent scope. */

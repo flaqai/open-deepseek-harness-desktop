@@ -58,10 +58,10 @@ function manifest(): MutableManifest {
 }
 
 describe('workspace runtime manifest', () => {
-  it('accepts the exact four-target signed-document shape', () => {
+  it('accepts the five-target signed-document shape', () => {
     expect(parseWorkspaceRuntimeManifest(manifest()).artifacts['linux-x64'].pythonVersion).toBe('3.12.14')
     expect(workspaceRuntimeTarget('win32', 'x64')).toBe('win32-x64')
-    expect(workspaceRuntimeTarget('win32', 'arm64')).toBeUndefined()
+    expect(workspaceRuntimeTarget('win32', 'arm64')).toBe('win32-arm64')
   })
 
   it('accepts the native glibc engine for Linux and rejects it for macOS', () => {
@@ -78,6 +78,7 @@ describe('workspace runtime manifest', () => {
   it('continues to parse the previous signed catalog generation', () => {
     const value = manifest()
     value.schema = 'dsh/desktop-workspace-runtimes/v1'
+    delete value.artifacts['win32-arm64']
     for (const [target, entry] of Object.entries(value.artifacts)) {
       entry.office = {
         source: 'desktop-release',

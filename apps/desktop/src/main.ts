@@ -39,6 +39,8 @@ import { resolveLocalChromiumExecutable } from '@deepseek-ai/dsh-browser-use/loc
 import { browserDefaultNeeded, configureBrowserDefaultCandidate } from './browser-defaults.ts'
 import { applyFreshProfileDefaults } from './fresh-profile-defaults.ts'
 import { legacyScheduleMigrationNeeded, migrateLegacyScheduleCandidate } from './legacy-schedule-migration.ts'
+import { backupBeforeWorkspaceUpgrade } from './upgrade-backup.ts'
+import { invalidCredentialToken, moveRejectedCredentials } from './credential-recovery.ts'
 import { inspectLegacyConfig, legacyConfigExternalWriterActive, migrateLegacyConfigCandidate } from './legacy-config-migration.ts'
 import { deployPrebuiltProfile, readPrebuiltProfile, readProfileBuildApprovals, type PrebuiltProfileManifest } from './prebuilt-profile.ts'
 import {
@@ -132,7 +134,10 @@ import { CandidateWelcomeGate } from './candidate-welcome-gate.ts'
 import { connectDesktopWelcome, type DesktopWelcomeBackend } from './welcome-backend.ts'
 import { WELCOME_IPC } from './welcome-api.ts'
 import { resolveDesktopLocale as resolveWelcomeLocale } from './locale.ts'
-import { matchesUpdate, prepareWindowsUpdate, supportsWindowsUpdate, WindowsUpdate, type InstallResult } from './windows-update.ts'
+import {
+  matchesUpdate, prepareWindowsUpdate, supportsWindowsArm64Migration, supportsWindowsUpdate,
+  windowsArm64DependenciesCompatible, WindowsUpdate, type InstallResult,
+} from './windows-update.ts'
 import { inspectLocalHarnessQuit } from './quit-inspection-client.ts'
 import { ApplicationMenuController } from './application-menu-controller.ts'
 import { DesktopCliMenu } from './desktop-cli-menu.ts'
@@ -589,6 +594,7 @@ interface DesktopCapabilities {
   harnessVersion: string
   launchAtLoginAvailable: boolean
   silentUpdateAvailable: boolean
+  windowsArm64MigrationAvailable: boolean
   sourceUpdateAvailable: boolean
   commandLineAvailable: boolean
   developmentRecoveryAvailable: boolean
@@ -607,13 +613,17 @@ function applyDesktopThemeSource(source: DesktopThemeSource): void {
 }
 
 function desktopCapabilities(): DesktopCapabilities {
+  const silentUpdateAvailable = supportsWindowsUpdate(app.isPackaged, process.execPath, process.resourcesPath)
   return {
     runtimeKind: 'local',
     platform: process.platform,
     packaged: app.isPackaged,
     ...VERSION_IDENTITY,
     launchAtLoginAvailable: app.isPackaged && process.platform === 'darwin',
-    silentUpdateAvailable: supportsWindowsUpdate(app.isPackaged, process.execPath, process.resourcesPath),
+    silentUpdateAvailable,
+    windowsArm64MigrationAvailable: supportsWindowsArm64Migration(
+      process.platform, process.arch, process.platform === 'win32' && app.runningUnderARM64Translation, silentUpdateAvailable,
+    ),
     sourceUpdateAvailable: !app.isPackaged,
     // Keep the row discoverable in source builds as well. DesktopCliManager
     // reports `unsupported` there, while packaged macOS/Windows builds expose
@@ -1825,6 +1835,8 @@ async function startApplication(): Promise<void> {
   }
   applyStartupDockIcon()
   const dshHome = await prepareDesktopDshHome()
+  let workspaceUpgradeChecked = false
+  let rejectedCredentials: string | undefined
   const dataHomeSetup = await readDesktopDataHomeSetup(DESKTOP_DATA_HOME.setupFile)
   await applyFreshProfileDefaults(dshHome, dataHomeSetup)
   // Releases before the portable community import copied the complete Profile and did not write a
@@ -2513,6 +2525,22 @@ async function startApplication(): Promise<void> {
     return releaseDownloader?.cancel() ?? { phase: 'unsupported' }
   })
   const windowsUpdate = new WindowsUpdate()
+  ipcMain.handle(DESKTOP_IPC.releasesDownloadWindowsArm64, async (
+    event, version: unknown, tag: unknown, source: unknown,
+  ): Promise<DesktopReleaseDownloadStatus> => {
+    assertMainRenderer(event.sender)
+    const downloader = releaseDownloader
+    const checker = releaseChecker
+    const frame = event.senderFrame
+    const origin = harnessOrigin
+    const unavailable = { phase: 'error', message: 'Windows ARM64 migration unavailable' } as const
+    if (!downloader || !checker || !frame || !origin || !desktopCapabilities().windowsArm64MigrationAvailable) return unavailable
+    const current = (): boolean => !windowsUpdate.active && downloader === releaseDownloader && checker === releaseChecker
+      && matchesUpdate(checker.status, version, tag, source) && !event.sender.isDestroyed()
+      && event.sender.mainFrame === frame && origin === harnessOrigin && new URL(frame.url).origin === origin
+    if (!current() || !await downloader.windowsArm64Available() || !current()) return unavailable
+    return downloader.startWindowsArm64Migration()
+  })
   ipcMain.handle(DESKTOP_IPC.releasesInstallWindows, async (
     event, version: unknown, tag: unknown, source: unknown,
   ): Promise<InstallResult> => {
@@ -2524,7 +2552,8 @@ async function startApplication(): Promise<void> {
     const frame = event.senderFrame
     const generation = workspaceGeneration
     if (!downloader || !checker || !host || !origin || !frame || frame !== event.sender.mainFrame
-      || new URL(frame.url).origin !== origin || !desktopCapabilities().silentUpdateAvailable) return 'blocked'
+      || new URL(frame.url).origin !== origin || !desktopCapabilities().silentUpdateAvailable
+      || downloader.windowsArm64MigrationReady) return 'blocked'
     const current = (): boolean => downloader === releaseDownloader && checker === releaseChecker
       && matchesUpdate(checker.status, version, tag, source) && generation === workspaceGeneration
       && !event.sender.isDestroyed() && event.sender.mainFrame === frame && origin === harnessOrigin
@@ -2547,10 +2576,40 @@ async function startApplication(): Promise<void> {
       return 'failed'
     }
   })
-  ipcMain.handle(DESKTOP_IPC.releasesDownloadOpen, (event) => {
+  let openingWindowsMigration = false
+  ipcMain.handle(DESKTOP_IPC.releasesDownloadOpen, async (event) => {
     assertMainRenderer(event.sender)
-    if (windowsUpdate.active) return { error: 'Update already in progress.' }
-    return releaseDownloader?.open() ?? Promise.resolve({ error: 'Release downloads are unavailable.' })
+    if (windowsUpdate.active || openingWindowsMigration) return { error: 'Update already in progress.' }
+    const downloader = releaseDownloader
+    if (!downloader) return { error: 'Release downloads are unavailable.' }
+    if (!downloader.windowsArm64MigrationReady) return downloader.open()
+    const manager = pluginSnapshotManager
+    const origin = harnessOrigin
+    const frame = event.senderFrame
+    const generation = workspaceGeneration
+    if (!manager || !origin || !frame || !desktopCapabilities().windowsArm64MigrationAvailable) {
+      return { error: 'Windows ARM64 migration unavailable.' }
+    }
+    const idle = async (): Promise<boolean> => {
+      const tasks = await inspectLocalHarnessQuit(origin, event.sender.session.cookies, fetch)
+      return !tasks.activeTasks && !tasks.scheduledTasks && !windowsUpdate.active && generation === workspaceGeneration
+        && downloader === releaseDownloader && origin === harnessOrigin && manager === pluginSnapshotManager
+        && !event.sender.isDestroyed() && frame === event.sender.mainFrame && new URL(frame.url).origin === origin
+        && supervisor?.isDiagnosticMode === false && reportedDesktopReadiness.size === 2 && !menuBusy()
+        && !lifecycle?.quitPending && !preparingFirstStart && !profileMutation?.hasCandidate && !profileMutation?.awaitingReadiness
+        && !profileMutation?.recoveryRequired && !inspectProfileMutationLock(dshHome).active
+    }
+    openingWindowsMigration = true
+    try {
+      return await downloader.open(async () => {
+        if (!await idle() || !await windowsArm64DependenciesCompatible(dshHome)) return false
+        if ((await inspectLegacyBundledPluginSources({ home: dshHome, entries: manifest.plugins })).length) return false
+        await backupRepairSettings(dshHome)
+        const snapshot = await manager.create('Before Windows ARM64 migration')
+        const saved = (await manager.list()).find(item => item.snapshotId === snapshot.snapshotId)
+        return saved?.offlineState === 'best-effort' && await idle()
+      })
+    } finally { openingWindowsMigration = false }
   })
   ipcMain.handle(DESKTOP_IPC.sourceUpdateCheck, (event) => {
     assertMainRenderer(event.sender)
@@ -2734,6 +2793,29 @@ async function startApplication(): Promise<void> {
       || url.href.split('?')[0] !== pathToFileURL(LOADING_PAGE).href) throw new Error('Open diagnostics first')
     return owner
   }
+  ipcMain.handle('dsh:desktop:recovery:credentials', async (event) => {
+    const owner = diagnosticWindow(event)
+    const token = rejectedCredentials
+    const unavailable = (): boolean => !!supervisor || !!safeHost || lifecycle?.isQuitting === true
+    if (!token || switchingMode || unavailable()) return false
+    switchingMode = true
+    try {
+      const zh = menuLocale.startsWith('zh')
+      const answer = await dialog.showMessageBox(owner, {
+        type: 'warning', defaultId: 0, cancelId: 0,
+        buttons: zh ? ['取消', '备份并重启'] : ['Cancel', 'Back up and restart'],
+        message: zh ? '将损坏的凭据文件移到同目录的 .credentials.yaml.bak-时间戳？' : 'Move the invalid file to .credentials.yaml.bak-<timestamp> in the same folder?',
+        detail: zh ? '重启后需要重新配置凭据。原文件保留，请妥善保管。' : 'You will need to configure credentials again. Keep the original file private.',
+      })
+      if (answer.response !== 1) return undefined
+      diagnosticWindow(event)
+      if (unavailable() || inspectProfileMutationLock(dshHome).active
+        || await legacyConfigExternalWriterActive(dshHome) || !await moveRejectedCredentials(dshHome, token)) return false
+      rejectedCredentials = undefined
+      setTimeout(() => { requestDesktopRestart() }, 150)
+      return true
+    } catch { return false } finally { switchingMode = false }
+  })
   ipcMain.handle('dsh:desktop:recovery:ai-export', async (event) => {
     const owner = diagnosticWindow(event)
     const input = recoveryInput()
@@ -2858,7 +2940,8 @@ async function startApplication(): Promise<void> {
       desktopWebAccess?.clear()
       harnessOrigin = undefined
       harnessAuthenticationUrl = undefined
-      const isolateFirst = !processObserver || !!processObservationFailure || inspectProfileMutationLock(dshHome).active
+      const isolateFirst = !workspaceUpgradeChecked || !processObserver || !!processObservationFailure
+        || inspectProfileMutationLock(dshHome).active
         || profileMutation?.recoveryRequired === true || await legacyConfigExternalWriterActive(dshHome)
       const key = JSON.stringify([input.version, input.code, input.packageName, input.progress, input.evidence])
       for (const isolated of isolateFirst ? [true] : [false, true]) {
@@ -3746,7 +3829,7 @@ async function startApplication(): Promise<void> {
   let desktopCliRuntime: DesktopCliRuntime | undefined
   if (app.isPackaged) {
     if (process.platform === 'win32') {
-      const windowsRuntime = join(process.resourcesPath, 'runtime', 'win32-x64')
+      const windowsRuntime = join(process.resourcesPath, 'runtime', `win32-${process.arch}`)
       const harnessBin = join(process.resourcesPath, 'harness', 'lib', 'bin.js')
       const nodeCommand = join(windowsRuntime, 'node.exe')
       const packageManagerBin = join(windowsRuntime, 'node_modules', 'pnpm', 'bin', 'pnpm.mjs')
@@ -4120,13 +4203,38 @@ async function startApplication(): Promise<void> {
   }
   let startupProfileMutationAllowed = !profileMutationBlocked && !desktopMutations.recoveryRequired
     && sourcePreflightFailure === undefined && missingPluginSources.length === 0
-  if (startupProfileMutationAllowed) {
+  if (!profileMutationBlocked && !desktopMutations.recoveryRequired && sourcePreflightFailure === undefined) {
     if (await legacyConfigExternalWriterActive(dshHome)) {
       recoveryRestartRequired = true
       showLoading('failed', { message: shellMessages(app.getLocale()).profileWriterActive,
         diagnosticCode: 'desktop.legacy-config-writer', logPath: harnessLogPath })
       return
     }
+    const zh = menuLocale.startsWith('zh')
+    // Unreadable files are left to the Host's permission diagnostics.
+    rejectedCredentials = await invalidCredentialToken(dshHome).catch(() => undefined)
+    if (rejectedCredentials) {
+      recoveryRestartRequired = true
+      showLoading('failed', { diagnosticCode: 'config.credentials-invalid', logPath: harnessLogPath,
+        message: zh ? '凭据文件格式错误。可手动修正，或备份移出后重新配置。' : 'Invalid credentials. Correct the file or move it aside and reconfigure.' })
+      return
+    }
+    try {
+      await backupBeforeWorkspaceUpgrade(dshHome, async () => !hiddenLaunch && (await promptForStartupPluginUpdate({
+        title: zh ? '首次升级备份' : 'Back up before upgrading',
+        message: zh ? '自动备份工作区、计划任务和配置。完整备份另含会话和附件，需要更多磁盘空间。仅备份关键数据无法完整回退会话。'
+          : 'Workspaces, schedules and configuration will be saved. A full backup adds sessions and attachments and requires extra space. A partial backup cannot restore session history.',
+        accept: zh ? '完整备份' : 'Full backup', dismiss: zh ? '仅备份关键数据' : 'Essential files only',
+      })).accepted)
+      workspaceUpgradeChecked = true
+    } catch {
+      recoveryRestartRequired = true
+      showLoading('failed', { diagnosticCode: 'desktop.workspace-backup-failed', logPath: harnessLogPath,
+        message: zh ? '升级备份失败，已暂停迁移。请检查磁盘空间、存储配置和目录权限。' : 'Upgrade paused. Check free space, storage paths and directory permissions before retrying backup.' })
+      return
+    }
+  }
+  if (startupProfileMutationAllowed) {
     const legacy = await inspectLegacyConfig(dshHome, dshHome, harnessEnvironment.DSH_TOOLS_MODE)
     const issue = legacy.issues.at(0)
     if (issue !== undefined) {

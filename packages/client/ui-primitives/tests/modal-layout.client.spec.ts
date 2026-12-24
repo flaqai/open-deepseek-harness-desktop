@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-const css = readFileSync(fileURLToPath(new URL('../src/Modal.module.css', import.meta.url)), 'utf8')
+const css = readFileSync(fileURLToPath(new URL('../src/client/Modal.module.css', import.meta.url)), 'utf8')
 
 /** Read one exact selector's declarations from the CSS module source. */
 function declarations(selector: string): Map<string, string> {

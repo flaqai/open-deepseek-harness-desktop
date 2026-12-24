@@ -50,11 +50,12 @@ const GLOBAL_ACTIONS = [
 ] as const
 /** Session reads the served page's startup and render paths need; see {@link GLOBAL_ACTIONS}. */
 const SESSION_READS = [
+  'agentPresets/label',
   'commands/list', 'fileReferences/list', 'fileUploads/upload', 'goals/get', 'goals/edit',
   'goals/clear', 'goals/complete', 'goals/create', 'goals/pause', 'goals/resume', 'job/list', 'job/follow',
   'session/attachment', 'session/control',
   'session/events', 'session/follow', 'session/list', 'session/observeEvent', 'session/observeProjections',
-  'session/observeState', 'session/page', 'session/projections', 'session/state', 'session/wait',
+  'session/observeState', 'session/projections', 'session/state', 'session/wait',
   'sessionReferenceResolver/candidates', 'userQuestions/answer', 'userQuestions/attachWait',
   'skills/list', 'toolResults/watch',
   'workspace/follow',
@@ -188,7 +189,7 @@ describe('share reader access policy', () => {
   ] as const)('binds nothing and reports the share refusal while the share does not serve the reader (%o)', async (options, reason) => {
     const { decide, grants } = await fixture(options)
     expect(decide('session/list', GLOBAL)).toEqual(deny(reason))
-    expect(decide('session/page', session('source'))).toEqual(deny(reason))
+    expect(decide('session/events', session('source'))).toEqual(deny(reason))
     expect(decide('session/prompt', session('source'), CALL)).toEqual(deny(reason))
     expect(decide('event:api-session/status', session('source'))).toEqual(deny(reason))
     expect(grants()).toEqual([])
@@ -197,7 +198,7 @@ describe('share reader access policy', () => {
   it('allows the global reads and refuses every other action on the global resource as read-only', async () => {
     const { decide } = await fixture()
     for (const action of GLOBAL_ACTIONS) expect(decide(action, GLOBAL)).toEqual(ALLOW)
-    for (const action of ['settings/describe', 'goals/get', 'session/page', 'session/follow', 'session/create',
+    for (const action of ['settings/describe', 'goals/get', 'session/events', 'session/follow', 'session/create',
       'session/search', 'event:api-session/status'] as const) {
       expect(decide(action, GLOBAL)).toEqual(deny('liveshare/read-only'))
     }
@@ -264,7 +265,7 @@ describe('share reader access policy', () => {
     for (const action of SESSION_READS) expect(decide(action, session('second'))).toEqual(ALLOW)
     expect(decide('session/prompt', session('second'), CALL)).toEqual(ALLOW)
     expect(decide('session/fork', session('second'), CALL)).toEqual(ALLOW)
-    expect(decide('session/page', session('private'))).toEqual(deny('liveshare/read-only'))
+    expect(decide('session/events', session('private'))).toEqual(deny('liveshare/read-only'))
   })
 
   it('forwards Session notifications about the shared Session and the reader’s own forks only', async () => {
@@ -303,6 +304,18 @@ describe('share reader access policy', () => {
     expect(decide('workspace/follow', workspace('private-ws'))).toEqual(deny('liveshare/read-only'))
     expect(decide('workspace/follow', workspace('missing-ws'))).toEqual(deny('liveshare/read-only'))
     expect(decide('workspace/rename', workspace('shared-ws'))).toEqual(deny('liveshare/read-only'))
+  })
+
+  it('refuses to replace the resources of a saved environment', async () => {
+    const { decide } = await fixture()
+    // The request names an environment and no Workspace, so the write is decided on the global resource.
+    expect(decide('workspace/updateEnvironment', GLOBAL)).toEqual(deny('liveshare/read-only'))
+  })
+
+  it('refuses to answer which directories exist on the owner\'s machine', async () => {
+    const { decide } = await fixture()
+    // The check accepts any path, so a viewer that could call it would learn the owner's directory layout.
+    expect(decide('workspace/checkResources', GLOBAL)).toEqual(deny('liveshare/read-only'))
   })
 
   it('allows forking the shared Session and the reader’s own active fork while the share’s switch is on', async () => {
@@ -379,7 +392,7 @@ describe('share reader access policy', () => {
 
   it('reads a share whose tier this host cannot establish, and drives nothing of it', async () => {
     const { decide } = await fixture({ mode: null })
-    expect(decide('session/page', session('source'))).toEqual(ALLOW)
+    expect(decide('session/events', session('source'))).toEqual(ALLOW)
     expect(decide('session/prompt', session('source'), CALL)).toEqual(deny('source-write-unavailable'))
     // The switch is independent of the tier, so forking still answers for it.
     expect(decide('session/fork', session('source'), CALL)).toEqual(ALLOW)
@@ -601,7 +614,7 @@ describe('plugin policies a share exposes', () => {
   it('reads the offer only while the share exposes plugin methods', async () => {
     const { decide, grants, offer, select, offerReads } = await fixture()
     offer([catalogGroup([READABLE])])
-    expect(decide('session/page', session('source'))).toEqual(ALLOW)
+    expect(decide('session/events', session('source'))).toEqual(ALLOW)
     expect(decide(READABLE, GLOBAL)).toEqual(deny('liveshare/read-only'))
     expect(grants().length).toBeGreaterThan(0)
     expect(offerReads()).toBe(0)

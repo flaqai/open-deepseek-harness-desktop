@@ -6,20 +6,20 @@
   en: b921af829a0b2959
   zh: ab9dc330aa922b8c
 /open-deepseek-harness-desktop/runtime-and-session-compatibility:
-  en: 5acf6a7eaf3a8102
-  zh: f5260e46474e30bc
+  en: 575ba58e59923ffd
+  zh: 19325bd53ea57436
 /open-deepseek-harness-desktop/run-from-this-checkout:
-  en: f3c4b6b8210c225f
-  zh: e6c6cf73bd0140dd
+  en: 64c42b985f42ccd7
+  zh: 67c4a6b95389addd
 /open-deepseek-harness-desktop/plugin-changes:
-  en: d10b4eccbd3d1464
-  zh: 2410bcbc44812e5b
+  en: c1bc9179e7f2b1ef
+  zh: a1cb18a0b367cd6d
 /open-deepseek-harness-desktop/application-menus:
   en: 257738f909c57966
   zh: b5079daf194ccfe7
 /open-deepseek-harness-desktop/independent-data-home-and-copying:
-  en: a40d88d40b87af7f
-  zh: db583cbd96bbfcb8
+  en: cd517606fc2a1708
+  zh: c1feccc39cb0a2b5
 /open-deepseek-harness-desktop/custom-application-icons:
   en: 26ae4f68ef5435e8
   zh: 9d01c4111121758d
@@ -27,11 +27,11 @@
   en: 6136a9ea29056c78
   zh: 514f92d1710892d0
 /open-deepseek-harness-desktop/desktop-packages:
-  en: 5b67e3a3e8367c91
-  zh: f987b901b56d1dc7
+  en: 159f4d3a2ed15668
+  zh: 2658da0d5edb1cc9
 /open-deepseek-harness-desktop/upgrading-from-the-nas-preview:
-  en: c60a5dfef5d32067
-  zh: 270378b48dbcd756
+  en: be4fe130576cef4b
+  zh: ab9813179c230378
 /open-deepseek-harness-desktop/process-lifecycle:
   en: 6f70a178fd6342b7
   zh: d30556dfc8a88ac7
@@ -42,17 +42,17 @@
   en: 4bdee521caee7bd8
   zh: 07db0720f2644214
 /open-deepseek-harness-desktop/packaged-release-discovery:
-  en: 3afece8a326e8899
-  zh: fd515b416a3d8913
+  en: 5e073086e1c89733
+  zh: 728599056f26d3f9
 /open-deepseek-harness-desktop/security:
-  en: 60ffe97aa6e9a5f7
-  zh: a87d7c561b1c7e93
+  en: adead13afd43aa3d
+  zh: 1661b897c4da96fc
 /open-deepseek-harness-desktop/cross-platform-release-matrix:
-  en: 9a4a23dcb10ab310
-  zh: 1138bf328ea91509
+  en: f195503a617dbf78
+  zh: d18282bcf1a0e87a
 /open-deepseek-harness-desktop/extension-direction:
   en: 134aa1521dbfc597
   zh: 90c1f277264eb182
 /open-deepseek-harness-desktop/limitations:
-  en: 399eaa418de73d29
-  zh: 65e1c72fc23ae717
+  en: dd2e50efb1cf0ccb
+  zh: b2bfa76ba17f6131

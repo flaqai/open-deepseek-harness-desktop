@@ -1,19 +1,11 @@
 /**
- * The registration boundary between a sandboxed host half and the real runtime: ParameterSchemaSpec
- * normalization + validation with teaching errors, the marker-guarded `harness.defineTool` /
- * `harness.registerTool` pair, the `harness.handle` invoke-handler normalizer, the SANDBOX CONTEXT
- * FAÇADE a running plugin's `apply` receives in place of the real `ctx`, and the plugin-shape
- * helpers the run lifecycle narrows sandbox return values with. The façade is a whitelist of
- * lifecycle-safe verbs and declared services; framework internals and context-valued service
- * returns are denied.
- *
- * VM-realm schemas and canonical values are rebuilt as host objects, while rendered content and
- * presentation metadata are shape-checked before entering the registry. Common JSON-Schema spellings are normalized when they
- * have one meaning; invalid vocabulary fails during registration with a teaching error.
+ * Limits Host plugin access to allowed operations and declared services. Reject context-valued returns,
+ * rebuild VM values in the Host realm and validate schemas and presentation data before registration.
+ * @see [Trust stance](../README.md#trust-stance)
  * @module @deepseek-ai/dsh-cordis-host-runner/guard
  */
 
-import { Context } from '@deepseek-ai/cordis'
+import { Context, normalizeServiceName } from '@deepseek-ai/cordis'
 import type { Plugin } from '@deepseek-ai/cordis'
 import { scopeOf } from '@deepseek-ai/dsh-scope'
 import { assertSupportedJsonSchema, defineTool, projectToolSchema } from '@deepseek-ai/dsh-tools'
@@ -782,7 +774,8 @@ function guardedService(service: object, name: string, reportFailure: (error: Er
  * name-keyed map on the fiber before `apply` runs (`{ bash: null, tools: null }`),
  * so the gate just reads that map's keys. A host half may reach only the services
  * it declared — that is what lets cordis park it when a declared provider
- * goes away.
+ * goes away. Cordis normalizes those keys (P19), so a lookup normalizes the
+ * requested name the same way before comparing.
  */
 function declaredInjects(ctx: Context): Set<string> {
   return new Set(Object.keys(ctx.fiber.inject))
@@ -815,7 +808,7 @@ function sandboxContext(ctx: Context, reportFailure: (error: Error) => void): Co
   // is the façade's own API on either path.
   const readService = (name: string, requireDeclaration: boolean): unknown => {
     if (name === 'tools') return tools
-    if (requireDeclaration && !declared.has(name)) return denyRead(name)
+    if (requireDeclaration && !declared.has(normalizeServiceName(name))) return denyRead(name)
     const service = denyContext(ctx.get(name), name, reportFailure)
     if (service === null || (typeof service !== 'object' && typeof service !== 'function')) return service
     return guardedService(service, name, reportFailure)
@@ -853,7 +846,8 @@ function sandboxContext(ctx: Context, reportFailure: (error: Error) => void): Co
     // (whether or not currently live). Does not resolve/wrap — no throw.
     has: (_target, prop) => prop === 'tools' || prop === 'get'
       || (typeof prop === 'string'
-        && ((CTX_VERBS.has(prop) && (!TIMER_VERBS.has(prop) || declared.has('timer'))) || declared.has(prop))),
+        && ((CTX_VERBS.has(prop) && (!TIMER_VERBS.has(prop) || declared.has('timer')))
+          || declared.has(normalizeServiceName(prop)))),
   }) as Context
   /* jscpd:ignore-end */
 }

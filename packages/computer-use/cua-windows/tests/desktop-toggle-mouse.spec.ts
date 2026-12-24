@@ -136,9 +136,27 @@ it.skipIf(process.platform !== 'win32' || !helperPath || !fixturePath)(
         clicks: down.clicks + (mouseButton === 'left' ? 1 : 0) })
     }
 
+    const motion = { ...systemTarget, moveBy: true, x: 6, y: 0 }
+    for (const held of [false, true, false]) {
+      await fixture.command('pointer', FixtureState)
+      if (held) await toggle('left', 'down')
+      try {
+        if (held) await expect(native.request('mouseMove', { ...motion, useSystemInput: false }, signal))
+          .rejects.toMatchObject({ code: 'INPUT_BUSY', message: 'For moveBy, match useSystemInput to the held mouse button. No movement was sent.' })
+        expect(await native.request('mouseMove', motion, signal))
+          .toEqual({ dispatched: true, hoverRoute: 'system-pointer', systemPointerMoved: true })
+        await expect.poll(async () => (await inspect()).cursor.x).toBeGreaterThan(cursor.x)
+        expect((await inspect()).buttons).toBe(held ? 'Left' : 'None')
+      } finally { if (held) await toggle('left', 'up') }
+    }
+
     const sibling = await fixture.command('sibling', FixtureState)
     expect(sibling.foreground).toBe(sibling.window)
     const background = await inspect()
+    await expect(native.request('mouseMove', motion, signal)).rejects.toMatchObject({ code: 'FOREGROUND_REQUIRED' })
+    expect(await native.request('mouseMove', { ...motion, useSystemInput: false }, signal))
+      .toEqual({ dispatched: true, hoverRoute: 'window-message', systemPointerMoved: false })
+    expect(await inspect()).toMatchObject({ cursor: background.cursor, foreground: sibling.window })
     await expect(toggle('left', 'down')).rejects.toMatchObject({ code: 'FOREGROUND_REQUIRED' })
     expect(await inspect()).toMatchObject({ buttons: 'None', downs: background.downs })
     const restored = await fixture.command('focus', FixtureState)
@@ -147,19 +165,32 @@ it.skipIf(process.platform !== 'win32' || !helperPath || !fixturePath)(
     const cover = await fixture.command('cover', Cover)
     expect(cover.form.foreground).toBe(cover.form.window)
     expect(cover.form.under).toBe(cover.sibling.window)
+    expect(await native.request('mouseMove', { ...motion, x: 0 }, signal))
+      .toEqual({ dispatched: true, hoverRoute: 'system-pointer', systemPointerMoved: false })
     await expect(toggle('left', 'down')).rejects.toMatchObject({ code: 'WINDOW_OBSCURED' })
     expect(await inspect()).toMatchObject({ buttons: 'None', downs: cover.form.downs })
     const uncovered = await fixture.command('uncover', FixtureState)
     expect(uncovered.foreground).toBe(uncovered.window)
 
     expect((await toggle('left', 'down')).dispatched).toBe(true)
-    const pressed = await observed({ buttons: 'Left', downs: { left: uncovered.downs.left + 1 } })
-    const outside = await fixture.command('pointer-outside', FixtureState)
-    expect(outside.cursor).not.toEqual(pressed.cursor)
-    expect(outside.foreground).toBe(outside.window)
-    expect(outside.under).not.toBe(outside.window)
-    expect((await toggle('left', 'up')).dispatched).toBe(true)
-    await observed({ buttons: 'None', cursor: outside.cursor, ups: { left: pressed.ups.left + 1 }, clicks: pressed.clicks })
+    let pressed: z.infer<typeof FixtureState>
+    let dragged: z.infer<typeof FixtureState>
+    try {
+      pressed = await observed({ buttons: 'Left', downs: { left: uncovered.downs.left + 1 } })
+      const outside = await fixture.command('pointer-outside', FixtureState)
+      expect(outside.cursor).not.toEqual(pressed.cursor)
+      expect(outside.foreground).toBe(outside.window)
+      expect(outside.under).not.toBe(outside.window)
+      expect(await native.request('activate', { appHandle: app.appHandle, windowId }, signal)).toMatchObject({ windowId })
+      expect(await native.request('mouseMove', motion, signal))
+        .toEqual({ dispatched: true, hoverRoute: 'system-pointer', systemPointerMoved: true })
+      await expect.poll(async () => (await inspect()).cursor.x).toBeGreaterThan(outside.cursor.x)
+      dragged = await inspect()
+      expect(dragged.buttons).toBe('Left')
+    } finally {
+      expect((await toggle('left', 'up')).dispatched).toBe(true)
+    }
+    await observed({ buttons: 'None', cursor: dragged.cursor, ups: { left: pressed.ups.left + 1 }, clicks: pressed.clicks })
 
     const key = (key: string, direction: 'down' | 'up') => native.request('sendKeyEvent', { ...systemTarget, key, direction }, signal)
     const holds = () => native.request('getHeldInputs', {}, signal)
@@ -227,10 +258,10 @@ it.skipIf(process.platform !== 'win32' || !helperPath || !fixturePath)(
     await ctx.plugin(LocalSubprocessRuntime)
     const runtime = new WindowsNativeRuntime(ctx, 25, 'pipe')
     onTestFinished(() => runtime.dispose())
-    const connect = (history: number | 'off' = 30_000, inputGap = Config({}).inputGap, activityReadKey?: string) => {
+    const connect = (history: number | 'off' = 30_000, inputGap = Config({}).inputGap,
+      options: { activityReadKey?: string; simulateUserInput?: boolean } = {}) => {
       const client = new NativeClient(ctx, { ...Config({}), helperPath: helperPath!, cwd: process.cwd() },
-        (_owner, config) => runtime.connect({ ...config, inputGap, recentActivityWindowMs: history,
-          ...activityReadKey && { activityReadKey } }))
+        (_owner, config) => runtime.connect({ ...config, inputGap, recentActivityWindowMs: history, ...options }))
       onTestFinished(() => client.dispose())
       return client
     }
@@ -271,6 +302,18 @@ it.skipIf(process.platform !== 'win32' || !helperPath || !fixturePath)(
     expect(await peer.request('mouseMove', { ...button, useSystemInput: false }, signal))
       .toEqual({ dispatched: true, hoverRoute: 'window-message', systemPointerMoved: false })
     expect((await fixture.command('pointer-outside', FixtureState)).cursor).not.toEqual(cursor)
+    const heldButton = { ...peerTarget, mouseButton: 'left' }
+    await peer.request('toggleMouse', { ...heldButton, direction: 'down' }, signal)
+    try {
+      await expect(peer.request('mouseMove', { ...peerTarget, moveBy: true, x: -5, y: 2, useSystemInput: true }, signal))
+        .rejects.toMatchObject({ code: 'INPUT_BUSY', message: 'For moveBy, match useSystemInput to the held mouse button. No movement was sent.' })
+      expect(await peer.request('mouseMove', { ...peerTarget, moveBy: true, x: -5, y: 2 }, signal))
+        .toEqual({ dispatched: true, hoverRoute: 'window-message', systemPointerMoved: false })
+      await expect.poll(async () => (await fixture.command('inspect', FixtureState)).buttons).toBe('Left')
+    } finally {
+      await peer.request('toggleMouse', { ...heldButton, direction: 'up' }, signal)
+    }
+    await expect.poll(async () => (await fixture.command('inspect', FixtureState)).buttons).toBe('None')
     expect(await peer.request('mouseMove', button, signal))
       .toEqual({ dispatched: true, hoverRoute: 'system-pointer', systemPointerMoved: true })
     const center = (await fixture.command('inspect', FixtureState)).cursor
@@ -345,7 +388,7 @@ it.skipIf(process.platform !== 'win32' || !helperPath || !fixturePath)(
     expect(await client.request('show', target, signal)).toMatchObject({ dispatched: true })
 
     const readKey = randomUUID()
-    const actionOnly = connect(30_000, Config({}).inputGap, readKey)
+    const actionOnly = connect(30_000, Config({}).inputGap, { activityReadKey: readKey })
     const selectAlias = async () => App.parse(await actionOnly.request('getApp', { selector: fixturePath! }, signal)).appHandle
     const firstHandle = await selectAlias()
     const alias = await selectAlias()
@@ -360,4 +403,12 @@ it.skipIf(process.platform !== 'win32' || !helperPath || !fixturePath)(
       { appHandle: alias, windowId: target.windowId, source: 'external-input' },
     ])
     expect(await actionOnly.request('takeWindowActivity', {}, signal)).toEqual([])
+
+    const simulator = connect('off', Config({}).inputGap, { simulateUserInput: true })
+    const simulatedApp = App.parse(await simulator.request('getApp', { selector: fixturePath! }, signal))
+    await actionOnly.request('show', { appHandle: alias, windowId: target.windowId }, signal)
+    await simulator.request('pressKey', { ...target, appHandle: simulatedApp.appHandle, key: 'F12' }, signal)
+    expect(await actionOnly.request('takeWindowActivity', {}, signal)).toEqual([
+      { appHandle: alias, windowId: target.windowId, source: 'external-input' },
+    ])
   }, 90_000)

@@ -52,7 +52,7 @@ Extend the provided base class and implement three operations: one that decides 
 
 ### Recognizing condensed history
 
-Messages a backend wrote as summaries carry a stable marker, so any consumer can recognize condensed history after persistence or cloning without knowing which backend produced it. The marker is exported from the package root and from a Cordis-free subpath that client and wire programs can import.
+Messages a backend wrote as summaries carry a stable marker, so any consumer can recognize condensed history after persistence or cloning without knowing which backend produced it. Client programs import `CompactionCheckpointSource` and its `MessageSourceMap` entry from the type-only `./types` subpath; the Cordis-free `./checkpoint` subpath and the package root export the constructor and predicate for wire and host consumers.
 
 -----
 
@@ -92,7 +92,7 @@ The Service Definition exports `toolPairingBalancedBefore(session, seq)` and `to
 
 ### The surface contract
 
-A successful backend run records `compaction/start`, a log-only `compaction/summary`, the replacement `user/message` checkpoint, and `compaction/end`. The checkpoint replaces only the selected range. The [agent loop](../../core/agent-loop/README.md#understand-the-implementation) rebuilds current system instructions before the next model attempt.
+A successful backend run records `compaction/start`, a log-only `compaction/summary`, the replacement `user/message` checkpoint, and `compaction/end`. The checkpoint replaces only the selected range. When the summary request could not carry all of that range, `compaction/summary` names the nodes it left out in `omittedSeqs` and the character budgets its tool results were cut to in `toolResultLimits`; `shadowedSeqs` stays the complete replaced range. The [agent loop](../../core/agent-loop/README.md#understand-the-implementation) rebuilds current system instructions before the next model attempt.
 
 The replacement sits inside the lock bracket, so a crash between `compaction/start` and `compaction/end` leaves a detectable orphaned lock rather than a `compaction/end` that falsely claims success. `deriveMessages()` renders the summary as a user-role message at the selected range’s position; the shadowed events stay in the raw log, so replay is deterministic. The per-event payloads are enumerated in the [compaction subsystem reference](../../../docs/subsystems/compaction.md).
 
@@ -101,7 +101,7 @@ The replacement sits inside the lock bracket, so a crash between `compaction/sta
 | File | Role |
 |---|---|
 | [`src/index.ts`](src/index.ts) | Plugin entry: abstract `CompactionEngine`, `CompactionTrigger`, `ManualCompactionError`, `ctx.compaction` merge |
-| [`src/types.ts`](src/types.ts) | `CompactionResult` and the declaration-merged `compaction/*` session events |
+| [`src/types.ts`](src/types.ts) | `CompactionCheckpointSource`, `CompactionResult`, and the declaration-merged `MessageSourceMap` / `compaction/*` session events (`./types` leaf) |
 | [`src/tool-pairing.ts`](src/tool-pairing.ts) | Per-session cut-balance cache behind the two boundary helpers |
 | [`src/checkpoint.ts`](src/checkpoint.ts) | Cordis-free checkpoint source constructor and predicate (`./checkpoint` leaf) |
 | [`src/brand.ts`](src/brand.ts) | `CompactionId` branded identity |
@@ -143,7 +143,7 @@ A successful backend replaces the selected conversation range with one user-role
 
 #### Token effect
 
-Zero direct tokens from this Service Definition. A backend trades many retained history tokens for one summary and leaves the recent tail unchanged.
+Zero direct tokens from this Service Definition. A backend trades many retained history tokens for one checkpoint and leaves messages outside the replaced range unchanged.
 
 #### KV Cache effect
 

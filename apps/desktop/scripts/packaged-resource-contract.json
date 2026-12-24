@@ -22,6 +22,8 @@
     "windows": {
       "config": "apps/desktop/electron-builder.yml",
       "prependResources": [
+        { "from": "build/windows-update.ps1", "to": "windows-update.ps1" },
+        { "from": "build/windows-registration.ps1", "to": "windows-registration.ps1" },
         { "from": "assets/spellcheck-dictionaries", "to": "spellcheck-dictionaries", "filter": ["**/*"] }
       ],
       "resources": [

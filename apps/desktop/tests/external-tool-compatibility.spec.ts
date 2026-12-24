@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import desktopPackageJson from '../package.json'
-import manifestJson from '../external-tools/manifests/0.3.0-rc.4/external-tools-compatibility.v2.json'
+import manifestJson from '../external-tools/manifests/0.4.0-alpha.1/external-tools-compatibility.v2.json'
 import previousRc4ManifestJson from '../external-tools/manifests/0.2.2-rc.4/external-tools-compatibility.v2.json'
 import previousRc3ManifestJson from '../external-tools/manifests/0.2.2-rc.3/external-tools-compatibility.v2.json'
 import previousRc2ManifestJson from '../external-tools/manifests/0.2.2-rc.2/external-tools-compatibility.v2.json'
@@ -66,10 +66,10 @@ function response(bytes: Uint8Array): Response {
 describe('external tool compatibility', () => {
   it('separates the new Desktop identity from published alpha and previous release coordinates', () => {
     expect(manifestJson.desktopVersion).toBe(desktopPackageJson.version)
-    expect(manifestJson.revision).toBe(36)
+    expect(manifestJson.revision).toBe(37)
     expect(manifestJson.reviewedSourceVersion).toBe(manifestJson.desktopVersion)
-    expect(manifestJson.issuedAt).toBe('2026-12-21T00:00:00.000Z')
-    expect(manifestJson.expiresAt).toBe('2027-06-21T00:00:00.000Z')
+    expect(manifestJson.issuedAt).toBe('2026-12-24T00:00:00.000Z')
+    expect(manifestJson.expiresAt).toBe('2027-06-24T00:00:00.000Z')
     expect(EMBEDDED_EXTERNAL_TOOL_COMPATIBILITY).toEqual(manifestJson)
     expect(previousRc4ManifestJson.desktopVersion).toBe('0.2.2-rc.4')
     expect(previousRc4ManifestJson.revision).toBe(29)

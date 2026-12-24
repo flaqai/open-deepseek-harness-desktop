@@ -10,7 +10,7 @@ import type { ProfileRecoveryDiagnostic } from './profile-recovery-diagnostic.ts
 import type { PluginSnapshotSummary } from './plugin-snapshot-manager.ts'
 
 const PACKAGE_NAME = /^(?:@[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*|[a-z0-9][a-z0-9._-]*)$/iu
-const CORE_BUNDLES = new Set(Object.values(PROFILE_TEMPLATES).flatMap(template => template.bundles))
+const CORE_BUNDLES = new Set<string>(Object.values(PROFILE_TEMPLATES).flatMap(template => template.bundles))
 
 function protectedPlugin(name: string): boolean {
   return CORE_BUNDLES.has(name) || PROTECTED_PLUGINS.has(name)

@@ -45,7 +45,7 @@
       "path": "../ui-slots"
     },
     {
-      "path": "../modules"
+      "path": "../modules/tsconfig.client.json"
     },
     {
       "path": "../store"

@@ -6,7 +6,7 @@ import type { ReasoningEffortId } from '@deepseek-ai/dsh-llm/types'
 import { type SessionId } from '@deepseek-ai/dsh-session'
 import type { Session as SessionInterface } from '@deepseek-ai/dsh-session'
 import { MemorySessionDataService, createUnpublishedSession } from '@deepseek-ai/dsh-agent-loop-testkit'
-import { resolveChildAgentOptions, resolveChildDepth } from '../src/child-agent.ts'
+import { appendDelegatedPolicyOverrides, resolveChildAgentOptions, resolveChildDepth } from '../src/child-agent.ts'
 
 async function parentAgent(ctx: Context): Promise<Agent> {
   const id = brandString<SessionId>('parent')
@@ -46,6 +46,16 @@ describe('child Agent options', () => {
       maxTokens: 512,
       subagentDepth: 1,
     })
+  })
+
+  it('uses the requested output limit and the resolved depth after a parent model switch', async () => {
+    const parent = await parentAgent(await memoryContext())
+    parent.model.select({ provider: 'current-provider', model: 'current-model' })
+    const child = resolveChildAgentOptions(parent, { maxTokens: 256, subagentDepth: 99 }, 2)
+    expect(child).toStrictEqual({
+      provider: 'current-provider', model: 'current-model', maxTokens: 256, subagentDepth: 2,
+    })
+    expect(parent.options.maxTokens).toBe(512)
   })
 
   it('clears parent effort through an explicit undefined override', async () => {
@@ -122,6 +132,23 @@ describe('child Agent options', () => {
     expect(resolveChildAgentOptions(parent, undefined, 1)).toEqual({
       provider: 'parent-provider', model: 'parent-model', maxTokens: 512, subagentDepth: 1,
     })
+  })
+})
+
+describe('delegated policy', () => {
+  it('refuses execution hosts a child cannot inherit before it appends a policy event', async () => {
+    const ctx = await memoryContext()
+    const session = await createUnpublishedSession(ctx, { id: brandString<SessionId>('child') })
+    const recorded = session.snapshotEvents().length
+    expect(() => {
+      appendDelegatedPolicyOverrides(ctx, session, {
+        permissionPreset: 'auto',
+        sandboxMode: 'workspace-write',
+        approvalPolicy: 'never',
+        execHosts: { hosts: [{ kind: 'local' }, { kind: 'exec-host', id: 'build', cwd: '/srv/app' }], host: null },
+      })
+    }).toThrow(expect.objectContaining({ name: 'SubagentError', code: 'EXEC_HOSTS_UNAVAILABLE' }))
+    expect(session.snapshotEvents()).toHaveLength(recorded)
   })
 })
 

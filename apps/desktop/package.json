@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-desktop",
   "description": "Cross-platform Electron host for the DeepSeek Harness Web GUI",
-  "version": "0.3.0-rc.4",
+  "version": "0.4.0-alpha.1",
   "private": true,
   "homepage": "https://github.com/flaqai/open-deepseek-harness-desktop",
   "author": {
@@ -14,6 +14,7 @@
     "@deepseek-ai/cordis": "workspace:~",
     "@deepseek-ai/dsh-atomic-write": "workspace:*",
     "@deepseek-ai/dsh-client-shortcuts": "workspace:*",
+    "@deepseek-ai/dsh-credentials-local": "workspace:*",
     "@deepseek-ai/dsh-error": "workspace:*",
     "@deepseek-ai/dsh-http-proxy": "workspace:*",
     "@deepseek-ai/dsh-official-bundles": "workspace:*",
@@ -31,7 +32,8 @@
     "build": "tsc-compat -p tsconfig.json && pnpm --config.verifyDepsBeforeRun=false exec tsdown --config tsdown.preload.config.ts && node scripts/copy-assets.mjs && node scripts/build-welcome.mjs",
     "dev": "node scripts/dev-watch.mjs",
     "dev:once": "pnpm run build && node scripts/start-electron.mjs",
-    "package:win:x64": "node ../../tools/windows-install-repair/generate-launchers.mjs --check && pnpm --dir ../.. run prepare:desktop:bundled-plugins && pnpm --dir ../.. run build:community-desktop && pnpm exec tsx scripts/prepare-workspace-runtime.ts win-x64 && node scripts/prepare-windows-runtime.mjs && node node_modules/electron-builder/out/cli/cli.js --win nsis zip --x64 --publish never",
+    "package:win:arm64": "node ../../tools/windows-install-repair/generate-launchers.mjs --check && pnpm --dir ../.. run verify:desktop:external-tools && pnpm --dir ../.. run verify:desktop:bundled-plugin-snapshot && pnpm --dir ../.. run build:community-desktop && pnpm exec tsx scripts/prepare-workspace-runtime.ts win-arm64 && pnpm --dir ../../packages/computer-use/cua-windows run build:native:arm64 && node scripts/prepare-windows-runtime.mjs arm64 && node node_modules/electron-builder/out/cli/cli.js --config electron-builder.windows-arm64.yml --win nsis zip --arm64 --publish never",
+    "package:win:x64": "node ../../tools/windows-install-repair/generate-launchers.mjs --check && pnpm --dir ../.. run prepare:desktop:bundled-plugins && pnpm --dir ../.. run build:community-desktop && pnpm exec tsx scripts/prepare-workspace-runtime.ts win-x64 && node scripts/prepare-windows-runtime.mjs x64 && node node_modules/electron-builder/out/cli/cli.js --win nsis zip --x64 --publish never",
     "package:macos:arm64": "pnpm --dir ../.. run prepare:desktop:bundled-plugins && pnpm --dir ../.. run build:community-desktop && pnpm exec tsx scripts/prepare-workspace-runtime.ts mac-arm64 && node scripts/prepare-unix-runtime.mjs --target darwin-arm64 && CSC_IDENTITY_AUTO_DISCOVERY=false node node_modules/electron-builder/out/cli/cli.js --config electron-builder.macos.yml --mac dmg zip --arm64 --publish never",
     "package:macos:x64": "pnpm --dir ../.. run prepare:desktop:bundled-plugins && pnpm --dir ../.. run build:community-desktop && pnpm exec tsx scripts/prepare-workspace-runtime.ts mac-x64 && node scripts/prepare-unix-runtime.mjs --target darwin-x64 && CSC_IDENTITY_AUTO_DISCOVERY=false node node_modules/electron-builder/out/cli/cli.js --config electron-builder.macos.yml --mac dmg zip --x64 --publish never",
     "package:linux:x64": "pnpm --dir ../.. run prepare:desktop:bundled-plugins && pnpm --dir ../.. run build:community-desktop && pnpm exec tsx scripts/prepare-workspace-runtime.ts linux-x64 && node scripts/prepare-unix-runtime.mjs --target linux-x64 && node node_modules/electron-builder/out/cli/cli.js --config electron-builder.linux.yml --linux deb rpm --x64 --publish never",

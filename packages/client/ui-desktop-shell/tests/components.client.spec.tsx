@@ -61,7 +61,7 @@ function setup(releaseStatus: DesktopReleaseStatus = {
   phase: 'uninstalled', commandPath: '/desktop/cli/bin/dsh', dataHome: '/desktop/dsh-home',
 }, downloadStatus: DesktopReleaseDownloadStatus = { phase: 'idle' }, desktopWebStatus: DesktopWebStatus = {
   phase: 'ready',
-}, platform: 'darwin' | 'win32' | 'linux' = 'darwin', packaged = true) {
+}, platform: 'darwin' | 'win32' | 'linux' = 'darwin', packaged = true, windowsArm64MigrationAvailable = false) {
   const updatePreferences = vi.fn((patch: Record<string, unknown>) => Promise.resolve({
     summonShortcut: typeof patch.summonShortcut === 'string' ? patch.summonShortcut : '',
     closeBehavior: patch.closeBehavior === 'quit' ? 'quit' as const : 'tray' as const,
@@ -75,6 +75,9 @@ function setup(releaseStatus: DesktopReleaseStatus = {
     phase: 'ready' as const, version: '0.1.0-rc.8', fileName: 'DeepSeek-Harness-macos-arm64.dmg',
   }))
   const cancelDownload = vi.fn(() => Promise.resolve({ phase: 'cancelled' as const, version: '0.1.0-rc.8' }))
+  const downloadWindowsArm64 = vi.fn(async (): Promise<DesktopReleaseDownloadStatus> => ({
+    phase: 'ready', version: '0.1.0-rc.8', fileName: 'DeepSeek-Harness-windows-arm64.exe',
+  }))
   const installWindowsUpdate = vi.fn(async () => 'blocked' as const)
   const openInstaller = vi.fn(() => Promise.resolve({ error: '' }))
   const openDesktopWeb = vi.fn(() => Promise.resolve({ opened: true as const, hidden: true }))
@@ -88,7 +91,8 @@ function setup(releaseStatus: DesktopReleaseStatus = {
     shell: {
       getCapabilities: () => Promise.resolve({
         runtimeKind: 'local',
-        platform, packaged, silentUpdateAvailable: platform === 'win32' && packaged, desktopVersion: '0.1.7-rc.2', harnessVersion: '0.2.0-rc.2', launchAtLoginAvailable: true, sourceUpdateAvailable: false,
+        platform, packaged, windowsArm64MigrationAvailable, silentUpdateAvailable: platform === 'win32' && packaged,
+        desktopVersion: '0.1.7-rc.2', harnessVersion: '0.2.0-rc.2', launchAtLoginAvailable: true, sourceUpdateAvailable: false,
         commandLineAvailable: true, developmentRecoveryAvailable: !packaged,
       }),
       getDataHome: () => Promise.resolve({
@@ -119,7 +123,7 @@ function setup(releaseStatus: DesktopReleaseStatus = {
       getDownloadStatus: () => Promise.resolve(downloadStatus),
       startDownload,
       cancelDownload,
-      openInstaller, installWindowsUpdate,
+      openInstaller, installWindowsUpdate, downloadWindowsArm64,
       onDownloadStatus: (listener) => { downloadListener = listener; return () => { downloadListener = undefined } },
     },
     desktopWeb: {
@@ -131,7 +135,8 @@ function setup(releaseStatus: DesktopReleaseStatus = {
   const controller = new DesktopShellController(bridge)
   controller.start()
   return {
-    controller, updatePreferences, openDownload, startDownload, cancelDownload, openInstaller, installWindowsUpdate, installCommandLine,
+    controller, updatePreferences, openDownload, startDownload, cancelDownload, openInstaller, installWindowsUpdate, downloadWindowsArm64,
+    installCommandLine,
     openDataHomeChooser, openDesktopWeb, enterRecoveryMode,
     emitDownload: (value: DesktopReleaseDownloadStatus) => { downloadListener?.(value) },
   }
@@ -558,10 +563,37 @@ describe('desktop shell components', () => {
     b.controller.dispose()
   })
 
+  it('offers manual ARM64 migration even after x64 was downloaded and never silently installs the migration', async () => {
+    const ready = { phase: 'ready' as const, version: '0.1.0-rc.8', fileName: 'installer.exe' }
+    const b = setup(undefined, undefined, ready, undefined, 'win32', true, true)
+    render(<DesktopAboutSection {...aboutProps(b.controller)} />)
+    const action = { name: 'Switch to native Windows ARM64' }
+    fireEvent.click(await screen.findByRole('button', action))
+    expect(screen.getByRole('alert').textContent).toContain('keep using x64')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(b.downloadWindowsArm64).not.toHaveBeenCalled()
+    b.downloadWindowsArm64.mockResolvedValueOnce({ phase: 'error', message: 'unavailable' })
+    fireEvent.click(screen.getByRole('button', action))
+    fireEvent.click(screen.getByRole('button', { name: 'Download native installer' }))
+    await screen.findByText(/Could not download the Windows ARM64 installer/)
+    fireEvent.click(screen.getByRole('button', action))
+    fireEvent.click(screen.getByRole('button', { name: 'Download native installer' }))
+    await waitFor(() => { expect(b.controller.getSnapshot().releaseDownload).toMatchObject({ fileName: 'DeepSeek-Harness-windows-arm64.exe' }) })
+    expect(b.downloadWindowsArm64).toHaveBeenLastCalledWith('0.1.0-rc.8', 'dsh-v0.1.0-rc.8', 'github')
+    expect(screen.queryByRole('button', action)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Install silently and restart' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Open installer' })).toBeTruthy()
+    await b.controller.installWindowsUpdate()
+    expect(b.installWindowsUpdate).not.toHaveBeenCalled()
+    expect(b.openInstaller).not.toHaveBeenCalled()
+    b.controller.dispose()
+  })
+
   it('requires explicit confirmation for just this Windows update and keeps manual installation available when busy', async () => {
     const b = setup(undefined, undefined, { phase: 'ready', version: '0.1.0-rc.8', fileName: 'installer.exe' }, undefined, 'win32')
     render(<DesktopAboutSection {...aboutProps(b.controller)} />)
     const action = () => screen.findByRole('button', { name: 'Install silently and restart' })
+    expect(screen.queryByRole('button', { name: 'Switch to native Windows ARM64' })).toBeNull()
     fireEvent.click(await action())
     expect(screen.getByRole('alert').textContent).toContain('0.1.0-rc.8')
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))

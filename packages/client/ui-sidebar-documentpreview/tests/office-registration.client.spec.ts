@@ -76,8 +76,8 @@ async function harness(config: Partial<OfficeLimits> = {}, missing?: 'remote' | 
   ctx.provide('locale', locale as never)
   if (missing !== 'remote') {
     ctx.provide('remote', { workspaceFiles: { stat, readBytes }, officeKit: { render, generation: rendererGeneration } } as never)
-    if (missing !== 'files') ctx.provide('remote.workspaceFiles', { stat, readBytes } as never)
-    if (missing !== 'render') ctx.provide('remote.officeKit', { render, generation: rendererGeneration } as never)
+    if (missing !== 'files') ctx.provide('remote:workspaceFiles', { stat, readBytes } as never)
+    if (missing !== 'render') ctx.provide('remote:officeKit', { render, generation: rendererGeneration } as never)
   }
   const fiber = ctx.plugin({ apply: (scope: Context) => {
     apply(scope, { ...OFFICE_DEFAULTS, ...config })
@@ -113,7 +113,7 @@ it.each(['remote', 'render', 'files'] as const)('keeps Word and PowerPoint regis
   expect(h.register).toHaveBeenCalledWith(expect.objectContaining({
     name: 'sidebar.right.tab.document', key: '@deepseek-ai/dsh-client-ui-sidebar-documentpreview/office', locale: 'sidebarOffice',
   }), OfficeBody)
-  expect(h.removeNotice).toHaveBeenCalledTimes(3)
+  expect(h.removeNotice).toHaveBeenCalledTimes(4)
 })
 
 it('requests a Host PDF with source identity and borrows the same binary cache result', async () => {

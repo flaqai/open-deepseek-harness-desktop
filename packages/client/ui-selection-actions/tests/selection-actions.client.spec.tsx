@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { bindSnapshotSelector, makeTranslate, responsiveHooks, themeHooks } from '@deepseek-ai/dsh-client-test-runtime'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
+import type { EnvironmentId, WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { WorkspaceId } from '@deepseek-ai/dsh-workspace'
 import { SelectionActions, type SelectionActionsProps } from '../src/client/SelectionActions.tsx'
@@ -29,7 +29,7 @@ const sessionState: SessionListState = {
 }
 const workspaceState: WorkspaceSnapshot = {
   items: [{
-    workspaceId, path: '/workspace-1', title: 'Workspace 1', sessionIds: [sessionId],
+    workspaceId, defaultEnvironmentId: 'env-1' as EnvironmentId, path: '/workspace-1', title: 'Workspace 1', sessionIds: [sessionId],
     createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
   }],
   archivedSessionIds: [], pinnedSessionIds: [], state: 'idle', phase: 'ready', error: null,

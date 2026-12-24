@@ -24,7 +24,7 @@ async function runManagedCliSmoke(): Promise<void> {
   if (packageSmokeRoot === undefined || process.platform !== 'win32') {
     throw new Error('desktop: managed CLI smoke requires a Windows package smoke root')
   }
-  const runtimeRoot = join(process.resourcesPath, 'runtime', 'win32-x64')
+  const runtimeRoot = join(process.resourcesPath, 'runtime', `win32-${process.arch}`)
   const nodeCommand = join(runtimeRoot, 'node.exe')
   const harnessBin = join(process.resourcesPath, 'harness', 'lib', 'bin.js')
   const [{ runHarnessInvocation }, { resolveHarnessInvocation }, { loadProcessObserver }] = await Promise.all([

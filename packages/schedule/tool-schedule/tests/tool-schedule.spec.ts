@@ -23,6 +23,7 @@ import type { ScheduleCatalogEntry, ScheduleRecord } from '@deepseek-ai/dsh-sche
 import * as ToolSchedule from '../src/index.ts'
 import { agentFor, boundTask, harness, mountToolSchedule, PromptRuntime, seedTasks } from './harness.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
+import { registerTestAgent } from '@deepseek-ai/dsh-agent-loop-testkit'
 
 const TOOL_NAMES = ['schedule_create', 'schedule_edit', 'schedule_list', 'schedule_view']
 const AUTHORIZATION = 'Only create or modify scheduled tasks at the user\'s explicit request; '
@@ -234,7 +235,7 @@ describe('Schedule model tools', () => {
   it('refuses every call from a registered delegated child whose scope mounts the tools', async () => {
     const test = await harness(); tests.push(test)
     const child = await agentFor(test.ctx, 'delegated-child', { delegationDepth: 1 })
-    await test.ctx.agents.register(child)
+    await registerTestAgent(test.ctx, child)
     await mountToolSchedule(test.ctx, child)
     for (const [name, args] of CALLS) {
       const result = await executeToolFixture(test.ctx, {
@@ -249,7 +250,7 @@ describe('Schedule model tools', () => {
   it('fails with the coded depth error when the caller carries an invalid runtime delegation depth', async () => {
     const test = await harness(); tests.push(test)
     const caller = { ...await agentFor(test.ctx, 'invalid-depth'), options: { subagentDepth: -1 } }
-    await test.ctx.agents.register(caller)
+    await registerTestAgent(test.ctx, caller)
     await mountToolSchedule(test.ctx, caller)
     for (const [name, args] of CALLS) {
       const result = await executeToolFixture(test.ctx, {
@@ -369,6 +370,19 @@ describe('Schedule model tools', () => {
     })
     expect(replaced.value).not.toHaveProperty('target.sessionId', task.target.sessionId)
     expect(test.createSession).not.toHaveBeenCalled()
+  })
+
+  it('names the Workspace of the calling Session instead of its directory', async () => {
+    const test = await setupWithPreset()
+    const resolveBySession = vi.fn((sessionId: SessionId) => sessionId === test.agent.session.id ? { id: 'project' } : undefined)
+    test.ctx.provide('workspaceRegistry', { resolveBySession, get: (id: string) => id === 'project' ? { id } : undefined, archivedSessionIds: [] })
+    const task = await createTask(test, { target: 'new' })
+    expect(task.target).toEqual({ kind: 'new', create: { workspaceId: 'project', agentPreset: 'research' } })
+    // A caller that belongs to no Workspace keeps its starting directory.
+    const outsider = await agentFor(test.ctx, 'outsider', { cwd: '/other' })
+    await mountToolSchedule(test.ctx, outsider)
+    const replaced = await execute(test, 'schedule_edit', { id: task.id, action: 'update', target: 'new' }, outsider)
+    expect(replaced.value).toMatchObject({ target: { kind: 'new', create: { cwd: '/other', agentPreset: 'research' } } })
   })
 
   it('targets a new Session per delivery for new, omitting creation values the caller lacks', async () => {

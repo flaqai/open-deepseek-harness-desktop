@@ -52,6 +52,11 @@ import {
   type ProfileDiagnostic,
 } from './profile-diagnostics.ts'
 
+function installationOwnedBundles(profile: string): ReadonlySet<string> {
+  return new Set<string>(Object.hasOwn(PROFILE_TEMPLATES, profile)
+    ? PROFILE_TEMPLATES[profile as keyof typeof PROFILE_TEMPLATES].bundles : DEFAULT_PROFILE_BUNDLES)
+}
+
 /** Version of durable quarantine records written under the Harness home. */
 export const PROFILE_QUARANTINE_SCHEMA = 1 as const
 
@@ -127,6 +132,7 @@ export interface UnresolvableProfileBundleEntry {
   readonly moduleName: string
   readonly patchPath: string
   readonly missingModule?: string
+  readonly missingExport?: string
   readonly importerPackage?: string
   readonly failureKind?: 'loader-module' | 'loader-dependency'
 }
@@ -431,7 +437,7 @@ export function inspectProfileHostCompatibility(
 
   const profileDir = resolveProfileDir(options.profile, home)
   const manifest = readProfileManifest(options.binName, profileDir)
-  const installationOwned = new Set(PROFILE_TEMPLATES[options.profile]?.bundles ?? DEFAULT_PROFILE_BUNDLES)
+  const installationOwned = installationOwnedBundles(options.profile)
   const approvals = readHostCompatibilityOverrides(home)
   const issues: ProfileHostCompatibilityIssue[] = []
   for (const packageName of manifest.dsh?.profile?.bundles ?? []) {
@@ -471,7 +477,7 @@ export function inspectProfileLegacySessionApi(
   if (!existsSync(join(dir, 'package.json'))) return []
   const manifest = readProfileManifest(options.binName, dir)
   const issues: ProfileDiagnostic[] = []
-  const installationOwned = new Set(PROFILE_TEMPLATES[options.profile]?.bundles ?? DEFAULT_PROFILE_BUNDLES)
+  const installationOwned = installationOwnedBundles(options.profile)
   let totalBytes = 0
   for (const packageName of new Set(manifest.dsh?.profile?.bundles ?? [])) {
     if (totalBytes >= 8 * 1024 * 1024) break
@@ -538,7 +544,7 @@ export function inspectProfileImmutableAgentInputMutation(
   if (!existsSync(join(dir, 'package.json'))) return []
   const manifest = readProfileManifest(options.binName, dir)
   const issues: ProfileDiagnostic[] = []
-  const installationOwned = new Set(PROFILE_TEMPLATES[options.profile]?.bundles ?? DEFAULT_PROFILE_BUNDLES)
+  const installationOwned = installationOwnedBundles(options.profile)
   let totalBytes = 0
   for (const packageName of new Set(manifest.dsh?.profile?.bundles ?? [])) {
     if (totalBytes >= 8 * 1024 * 1024) break
@@ -709,7 +715,7 @@ export function inspectProfileDependencies(options: ProfileDependencyOptions): P
 
 /** An offered optional layer must be both declared and physically present in this installation. */
 function isInstallationOwnedOptionalBundle(options: ProfileDependencyOptions, packageName: string): boolean {
-  if (!OPTIONAL_BUNDLES.includes(packageName)) return false
+  if (!OPTIONAL_BUNDLES.some(item => item === packageName)) return false
   const installation = readPackageManifest(options.installAnchor)
   return installation.dependencies?.[packageName] !== undefined
     && directPackageDir(options.installAnchor, packageName) !== undefined
@@ -728,7 +734,7 @@ export function inspectOrphanedProfileBundles(options: ProfileDependencyOptions)
   const manifest = readProfileManifest(options.binName, profileDir)
   const dependencies = manifest.dependencies ?? {}
   const bundles = manifest.dsh?.profile?.bundles ?? []
-  const installationOwned = new Set(PROFILE_TEMPLATES[options.profile]?.bundles ?? DEFAULT_PROFILE_BUNDLES)
+  const installationOwned = installationOwnedBundles(options.profile)
   const issues: OrphanedProfileBundle[] = []
   for (const [bundleIndex, packageName] of bundles.entries()) {
     if (installationOwned.has(packageName)
@@ -807,7 +813,7 @@ export function inspectProfileLoaderEntryCollisions(
   const manifest = readProfileManifest(options.binName, profile.dir)
   const dependencies = manifest.dependencies ?? {}
   const bundles = new Set(manifest.dsh?.profile?.bundles ?? [])
-  const installationOwned = new Set(PROFILE_TEMPLATES[options.profile]?.bundles ?? DEFAULT_PROFILE_BUNDLES)
+  const installationOwned = installationOwnedBundles(options.profile)
   const shippedById = new Map<string, {
     packageName: string
     moduleName: string
@@ -871,7 +877,9 @@ function loaderModuleDiagnostic(issue: UnresolvableProfileBundleEntry): ProfileD
     },
     actions: ['repair', 'isolate', 'export'],
     evidence: [dependencyFailure
-      ? `Loader module ${issue.moduleName} imports unavailable dependency ${issue.missingModule ?? '<unknown>'}`
+      ? issue.missingExport === undefined
+        ? `Loader module ${issue.moduleName} imports unavailable dependency ${issue.missingModule ?? '<unknown>'}`
+        : `Loader module ${issue.moduleName} imports removed export ${issue.missingExport} from ${issue.missingModule ?? '<unknown>'}`
       : `Loader module ${issue.moduleName} from bundle patch ${issue.patchPath} cannot be resolved`],
   }
 }
@@ -883,11 +891,43 @@ function packageNameFromSpecifier(specifier: string): string | undefined {
 
 initEsmLexer()
 
+// Validate only static links to known retired SDK exports. Do not infer a
+// broken dependency from arbitrary text, local aliases, or a dynamic import.
+function removedSdkExport(
+  specifier: string,
+  clause: string,
+  profileDir: string,
+  installationPackages: ReadonlyMap<string, string>,
+  resolvedPath?: string,
+): string | undefined {
+  const retired = specifier === '@deepseek-ai/dsh-agent' ? 'agentCarrier'
+    : specifier === '@deepseek-ai/dsh-subagent' ? 'parentAgentOptionsForDelegation' : undefined
+  if (!retired || !clause.includes(retired) || !installationPackages.has(specifier)) return undefined
+  const names = /^(?:import|export)\s*\{([^{}]+)\}\s*from\s*$/u.exec(clause)?.[1]
+  if (!names?.split(',').some(name => name.trim().split(/\s+as\s+/u)[0] === retired)) return undefined
+  try {
+    const url = resolveProfileLoaderModule(profileDir, specifier, installationPackages)
+    if (url === undefined) return undefined
+    const path = fileURLToPath(url)
+    // The release contract is known only for this installation. A nested
+    // older dependency or a newer provider may legitimately export the name.
+    const dir = installationPackages.get(specifier)
+    if (dir === undefined || realpathSync(dirname(dirname(path))) !== realpathSync(dir)
+      && realpathSync(dirname(path)) !== realpathSync(dir)) return undefined
+    if (resolvedPath !== undefined && realpathSync(resolvedPath) !== realpathSync(path)) return undefined
+    const manifest = readPackageManifest(join(dir, 'package.json'))
+    if (manifest.name === specifier && manifest.version === '0.4.0-alpha.1') return retired
+  } catch {
+    // Leave missing or nonstandard package exports to normal loader diagnostics.
+  }
+  return undefined
+}
+
 function unavailableStaticLoaderDependency(
   profileDir: string,
   installationPackages: ReadonlyMap<string, string>,
   entryUrl: string,
-): string | undefined {
+): { missingModule: string; missingExport?: string } | undefined {
   let entryPath: string
   try {
     entryPath = fileURLToPath(entryUrl)
@@ -912,13 +952,15 @@ function unavailableStaticLoaderDependency(
     const specifier = imported.d === -1 ? imported.n : undefined
     if (specifier === undefined || specifier.startsWith('.') || specifier.startsWith('/')
       || specifier.startsWith('file:') || specifier.startsWith('node:') || isBuiltin(specifier)) continue
+    let resolvedPath: string | undefined
     try {
-      request.resolve(specifier)
-      continue
+      resolvedPath = request.resolve(specifier)
     } catch {
-      if (resolveProfileLoaderModule(profileDir, specifier, installationPackages) !== undefined) continue
-      return specifier
+      if (resolveProfileLoaderModule(profileDir, specifier, installationPackages) === undefined) return { missingModule: specifier }
     }
+    const missing = removedSdkExport(specifier, source.slice(imported.ss, imported.s - 1),
+      profileDir, installationPackages, resolvedPath)
+    if (missing !== undefined) return { missingModule: specifier, missingExport: missing }
   }
   return undefined
 }
@@ -936,7 +978,7 @@ function profileBundleEntryOwnership(
   const manifest = readProfileManifest(options.binName, profile.dir)
   const dependencies = manifest.dependencies ?? {}
   const bundles = new Set(manifest.dsh?.profile?.bundles ?? [])
-  const installationOwned = new Set(PROFILE_TEMPLATES[options.profile]?.bundles ?? DEFAULT_PROFILE_BUNDLES)
+  const installationOwned = installationOwnedBundles(options.profile)
   const userTargetedIds = new Set(profile.patches.flatMap(patch => (
     typeof patch.id === 'string' ? [patch.id] : []
   )))
@@ -1025,13 +1067,13 @@ export function inspectUnresolvableProfileBundleEntries(
       issues.push({ ...entry, failureKind: 'loader-module' })
       continue
     }
-    const missingModule = unavailableStaticLoaderDependency(owned.profile.dir, installationPackages, resolved)
-    if (missingModule !== undefined) {
+    const missing = unavailableStaticLoaderDependency(owned.profile.dir, installationPackages, resolved)
+    if (missing !== undefined) {
       const importerPackage = packageNameFromSpecifier(entry.moduleName)
       issues.push({
         ...entry,
         failureKind: 'loader-dependency',
-        missingModule,
+        ...missing,
         ...(importerPackage === undefined ? {} : { importerPackage }),
       })
     }

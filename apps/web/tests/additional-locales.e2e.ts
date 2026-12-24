@@ -7,6 +7,10 @@ import { expect, it, onTestFailed, onTestFinished } from 'vitest'
 import { acknowledgeReloadConnectionLoss, captureStableAria, compareOrRefreshGolden, launchWebScaffold, watchConsole, webSnapshotMode, type WebScaffold } from './scaffold.ts'
 import { saveFailureShot } from './support.ts'
 
+const { version: autoReviewVersion } = JSON.parse(await readFile(
+  new URL('../../../packages/experimental/auto-review/package.json', import.meta.url), 'utf8',
+)) as { version: string }
+
 const languages = [
   ['es', 'es-MX', 'Menú de cuenta', 'Configuración', 'Complementos', 'Idioma', 'Español'],
   ['fr', 'fr-CA', 'Menu du compte', 'Paramètres', 'Plugins', 'Langue', 'Français'],
@@ -32,10 +36,17 @@ it.each(languages)('selects %s from the browser, localizes metadata and persists
   await page.getByRole('button', { name: plugins, exact: true }).click()
   const panel = page.locator('[data-plugin-panel]')
   const metadata = JSON.parse(await readFile(new URL(`../../../packages/experimental/auto-review/locale/${id}.json`, import.meta.url), 'utf8')) as { meta: { title: string; description: string } }
-  await panel.getByText(metadata.meta.title, { exact: true }).waitFor()
-  await panel.getByText(metadata.meta.description, { exact: true }).waitFor()
+  await panel.getByRole('button', { name: metadata.meta.title, exact: true }).click()
+  const detail = panel.locator('[data-plugin-detail="@deepseek-ai/dsh-experimental-auto-review"]')
+  await detail.getByText(metadata.meta.description, { exact: true }).first().waitFor()
   await compareOrRefreshGolden(fileURLToPath(new URL(`./expected/additional-locales/${id}.expected.md`, import.meta.url)),
-    await captureStableAria(page, `[data-plugin-panel] li:has-text(${JSON.stringify(metadata.meta.title)})`, scaffold.workspaceCwd), webSnapshotMode())
+    await captureStableAria(
+      page,
+      '[data-plugin-detail="@deepseek-ai/dsh-experimental-auto-review"]',
+      scaffold.workspaceCwd,
+      { replacements: [[autoReviewVersion, '{{version}}']] },
+    ),
+    webSnapshotMode())
   await page.getByRole('button', { name: accountMenu, exact: true }).click()
   await page.getByRole('menuitem', { name: settings, exact: true }).click()
   const dialog = page.getByRole('dialog', { name: settings, exact: true })
@@ -66,7 +77,7 @@ const forgePreviews = [
   ['fr', 'fr-CA', 'Plugins', 'Une conversation liée à une pull request GitHub, avec vérifications, revues, différences de code et un arbre de travail isolé'],
   ['ja', 'ja-JP', 'プラグイン', 'GitHub のプルリクエストに関連付けられた会話、チェックとレビューの状況、コードの差分、独立したワークツリー'],
   ['pt', 'pt-BR', 'Plug-ins', 'Uma conversa vinculada a um pull request do GitHub, com verificações, revisões, diferenças de código e uma árvore de trabalho isolada'],
-  ['ru', 'ru-RU', 'Плагины', 'Беседа, связанная с pull request GitHub: проверки, рецензии, различия в коде и отдельное рабочее дерево'],
+  ['ru', 'ru-RU', 'Плагины', 'Диалог, связанный с пул-реквестом на GitHub: проверки, ревью, различия в коде и отдельное рабочее дерево'],
 ] as const
 
 it.each(forgePreviews)('reads the Forge preview in %s before activation', async (id, tag, plugins, alt) => {
@@ -85,11 +96,12 @@ it.each(forgePreviews)('reads the Forge preview in %s before activation', async 
   await expect.poll(() => page.locator('html').getAttribute('lang')).toBe(id)
   await page.getByRole('button', { name: plugins, exact: true }).click()
   const card = page.locator('[data-plugin-package="@deepseek-ai/dsh-experimental-forge-bundle"]')
-  expect(await card.getByRole('switch').getAttribute('aria-checked')).toBe('false')
+  expect(await card.getByRole('switch').count()).toBe(0)
   await card.getByRole('button').click()
-  const image = page.locator('[data-detail-document]').getByRole('img', { name: alt, exact: true })
+  const detail = page.locator('[data-plugin-detail="@deepseek-ai/dsh-experimental-forge-bundle"]')
+  const image = detail.locator('[data-plugin-preview]').getByRole('img', { name: alt, exact: true })
   await image.waitFor()
   await image.evaluate(async (node: HTMLImageElement) => { await node.decode() })
-  expect(await image.evaluate((node: HTMLImageElement) => [node.naturalWidth, node.naturalHeight])).toEqual([640, 300])
+  expect(await image.evaluate((node: HTMLImageElement) => [node.naturalWidth, node.naturalHeight])).toEqual([640, 360])
   expect(tripwire.pageErrors).toEqual([])
 })

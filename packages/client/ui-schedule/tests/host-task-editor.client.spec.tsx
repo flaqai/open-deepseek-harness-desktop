@@ -5,7 +5,7 @@ import { allowAllAccess, bindSnapshotSelector, contextMenuHook, makeTranslate, r
 import type { ScheduleId, ScheduleCatalogEntry, ScheduleRecord } from '@deepseek-ai/dsh-schedule/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { WorkspaceId, WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
+import type { EnvironmentId, WorkspaceId, WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import { RRule } from '@deepseek-ai/dsh-util-time'
 import { TaskManagerPage, type TaskManagerPageProps } from '../src/client/TaskManagerPage.tsx'
 import type { HostTaskActions } from '../src/client/TaskDetail.tsx'
@@ -40,7 +40,7 @@ const workspaces: WorkspaceSnapshot = {
 }
 function workspace(path: string, title: string): WorkspaceSnapshot['items'][number] {
   return {
-    workspaceId: `workspace:${title}` as WorkspaceId, path, title, sessionIds: [], createdAt: task.createdAt ?? '', updatedAt: task.updatedAt ?? '',
+    workspaceId: `workspace:${title}` as WorkspaceId, defaultEnvironmentId: `env:${title}` as EnvironmentId, path, title, sessionIds: [], createdAt: task.createdAt ?? '', updatedAt: task.updatedAt ?? '',
   }
 }
 const registered: WorkspaceSnapshot = {
@@ -197,7 +197,13 @@ describe('Host task editor on the existing manager', () => {
   it.each([en, zh, ja, es, fr, de, ru, pt])('localizes empty field hints and lets an untouched form be discarded', (dictionary) => {
     const h = mount([], { t: makeTranslate(dictionary) })
     fireEvent.click(screen.getByRole('button', { name: dictionary['empty.action'] }))
-    const detail = screen.getByRole('complementary', { name: dictionary['host.manualCreate'] })
+    const detail = screen.getByRole('complementary', { name: dictionary['host.createTitle'] })
+    const title = within(detail).getByRole('heading', { level: 2 })
+    expect(title.textContent).toBe(dictionary['host.createTitle'])
+    // The title takes the detail views' place in the panel's top bar, beside the close control.
+    const bar = detail.querySelector(`.${css.detailTabsBar}.${css.createBar}`)
+    expect(bar?.contains(title)).toBe(true)
+    expect(bar?.contains(within(detail).getByRole('button', { name: dictionary['host.closeCreate'] }))).toBe(true)
     expect(within(detail).queryByRole('tabpanel')).toBeNull()
     for (const key of ['name', 'instruction'] as const) {
       const field = within(detail).getByRole<HTMLInputElement | HTMLTextAreaElement>('textbox', { name: dictionary[`detail.${key}`] })
@@ -208,7 +214,7 @@ describe('Host task editor on the existing manager', () => {
       expect(field.validationMessage).toBe('')
       expect(field.value).toBe('')
     }
-    const cancel = within(detail).getByRole('button', { name: dictionary['rule.cancel'] })
+    const cancel = within(detail).getByRole('button', { name: dictionary['host.cancelCreate'] })
     expect(cancel.hasAttribute('disabled')).toBe(false)
     fireEvent.click(cancel)
     expect(screen.queryByRole('complementary')).toBeNull()
@@ -280,7 +286,7 @@ describe('Host task editor on the existing manager', () => {
     const h = mount()
     const editor = openManual()
     fireEvent.change(within(editor).getByRole('textbox', { name: en['detail.name'] }), { target: { value: 'Discarded' } })
-    fireEvent.click(within(editor).getByRole('button', { name: en['rule.cancel'] }))
+    fireEvent.click(within(editor).getByRole('button', { name: en['host.cancelCreate'] }))
     expect(screen.queryByRole('complementary')).toBeNull()
     expect(within(openManual()).getByRole<HTMLInputElement>('textbox', { name: en['detail.name'] }).value).toBe('')
     expect(h.props.onCreateTask).not.toHaveBeenCalled()
@@ -397,8 +403,10 @@ describe('Host task editor on the existing manager', () => {
     mount([], { t: makeTranslate(dictionary), useWorkspaces: select => select(registered) })
     fireEvent.click(screen.getByRole('button', { name: dictionary['empty.action'] }))
     const modal = screen.getByRole('complementary')
-    expect(within(modal).getByRole('button', { name: new RegExp('^' + dictionary['host.target'] + ' ') }).textContent).toContain(dictionary['host.targetNewOnce'])
-    const project = within(modal).getByRole('button', { name: new RegExp('^' + dictionary['host.project'] + ' ') })
+    const location = within(modal).getByRole('region', { name: dictionary['host.location'] })
+    expect(within(location).getByRole('heading', { name: dictionary['host.location'] })).toBeDefined()
+    expect(within(location).getByRole('button', { name: new RegExp('^' + dictionary['host.target'] + ' ') }).textContent).toContain(dictionary['host.targetNewOnce'])
+    const project = within(location).getByRole('button', { name: new RegExp('^' + dictionary['host.project'] + ' ') })
     expect(project.textContent).toContain(dictionary['host.defaultProject'])
     fireEvent.click(project)
     // Each workspace states its directory, so the Default workspace title names a folder.
@@ -545,16 +553,16 @@ describe('Host task editor on the existing manager', () => {
   })
 
   it.each([
-    { name: 'the default workspace', items: registered.items, cwd: '/work/default-workspace' },
-    { name: 'the first listed workspace without a default one', cwd: '/work/docs',
+    { name: 'the default workspace', items: registered.items, workspaceId: 'workspace:default-workspace' },
+    { name: 'the first listed workspace without a default one', workspaceId: 'workspace:docs',
       items: [workspace('/work/docs', 'docs'), workspace('/work/notes', 'notes')] },
-  ])('creates a manual task in $name', async ({ items, cwd }) => {
+  ])('creates a manual task in $name', async ({ items, workspaceId }) => {
     const h = mount([], { useWorkspaces: select => select({ ...workspaces, items }) })
     const modal = openManual()
     fireEvent.change(within(modal).getByRole('textbox', { name: en['detail.name'] }), { target: { value: 'Morning news' } })
     fireEvent.change(within(modal).getByRole('textbox', { name: en['detail.instruction'] }), { target: { value: 'Read news' } })
     await act(async () => { fireEvent.click(within(modal).getByRole('button', { name: en['host.create'] })) })
-    expect(vi.mocked(h.props.onCreateTask).mock.calls[0]![0].target).toEqual({ kind: 'new_once', create: { cwd } })
+    expect(vi.mocked(h.props.onCreateTask).mock.calls[0]![0].target).toEqual({ kind: 'new_once', create: { workspaceId } })
   })
 
   it('labels a manual draft ungrouped until the workspace list arrives, then starts in the default workspace', () => {
@@ -582,13 +590,16 @@ describe('Host task editor on the existing manager', () => {
     expect(within(detail).getByRole('button', { name: new RegExp('^' + en['host.project'] + ' ') }).textContent).toContain(en['host.defaultProject'])
     await act(async () => { fireEvent.click(within(detail).getByRole('button', { name: en['rule.save'] })) })
     expect(h.props.hostActions.edit).toHaveBeenCalledExactlyOnceWith({ id: task.id, action: 'update', expectedUpdatedAt: task.updatedAt,
-      patch: { target: { kind: 'new_once', create: { cwd: '/work/default-workspace' } } } })
+      patch: { target: { kind: 'new_once', create: { workspaceId: 'workspace:default-workspace' } } } })
   })
 
   it.each([
     { create: {}, label: en['host.ungrouped'] },
-    { create: { cwd: '/elsewhere' }, label: '/elsewhere' },
-  ])('shows a stored directory as $label and moves it only to a registered workspace', async ({ create, label }) => {
+    // A directory that no Workspace stands for shows no path.
+    { create: { cwd: '/elsewhere' }, label: en['host.ungrouped'] },
+    { create: { workspaceId: 'workspace:gone' as WorkspaceId }, label: en['host.projectMissing'] },
+    { create: { workspaceId: 'workspace:default-workspace' as WorkspaceId }, label: en['host.defaultProject'] },
+  ])('shows the stored destination $create as $label and moves it only to a registered workspace', async ({ create, label }) => {
     const stored = { ...task, target: { kind: 'new_once' as const, sessionId: targetSession, create } }
     const h = mount([stored], { useWorkspaces: select => select(registered) })
     const detail = openEdit()
@@ -600,7 +611,47 @@ describe('Host task editor on the existing manager', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: /^docs/ }))
     await act(async () => { fireEvent.click(within(detail).getByRole('button', { name: en['rule.save'] })) })
     expect(h.props.hostActions.edit).toHaveBeenCalledExactlyOnceWith({ id: task.id, action: 'update', expectedUpdatedAt: task.updatedAt,
-      patch: { target: { kind: 'new_once', create: { cwd: '/work/docs' } } } })
+      patch: { target: { kind: 'new_once', create: { workspaceId: 'workspace:docs' } } } })
+  })
+
+  it('names no state for a stored workspace until the workspace list arrives, then shows its name', () => {
+    const stored = { ...task, target: { kind: 'new_once' as const, sessionId: targetSession, create: { workspaceId: 'workspace:docs' as WorkspaceId } } }
+    let current: WorkspaceSnapshot = { ...workspaces, phase: 'pending' }
+    const h = mount([stored], { useWorkspaces: select => select(current) })
+    const detail = openEdit()
+    const project = (): HTMLElement => within(detail).getByRole('button', { name: new RegExp('^' + en['host.project']) })
+    // An id that matches nothing in a list that has not arrived is not a deleted workspace.
+    expect(project().textContent).not.toContain(en['host.projectMissing'])
+    expect(project().textContent).not.toContain(en['host.ungrouped'])
+    current = registered
+    h.view.rerender(<TaskManagerPage {...h.props} />)
+    expect(project().textContent).toContain('docs')
+  })
+
+  it('keeps the directory and preset of a destination that names no workspace when only its strategy changes', async () => {
+    const create = { cwd: '/elsewhere', agentPreset: 'reviewer' }
+    const stored = { ...task, target: { kind: 'new_once' as const, sessionId: targetSession, create } }
+    const h = mount([stored], { useWorkspaces: select => select(registered) })
+    const detail = openEdit()
+    fireEvent.click(within(detail).getByRole('button', { name: new RegExp('^' + en['host.target'] + ' ') }))
+    fireEvent.click(screen.getByRole('menuitem', { name: new RegExp(`^${en['host.targetNew']}`) }))
+    await act(async () => { fireEvent.click(within(detail).getByRole('button', { name: en['rule.save'] })) })
+    expect(h.props.hostActions.edit).toHaveBeenCalledExactlyOnceWith({ id: task.id, action: 'update', expectedUpdatedAt: task.updatedAt,
+      patch: { target: { kind: 'new', create } } })
+  })
+
+  it('tells two workspaces with one title apart by their directories and saves the chosen id', async () => {
+    const twins = [workspace('/first/site', 'site'), { ...workspace('/second/site', 'site'), workspaceId: 'workspace:site-2' as WorkspaceId }]
+    const stored = { ...task, target: { kind: 'new_once' as const, sessionId: targetSession, create: { workspaceId: twins[0]!.workspaceId } } }
+    const h = mount([stored], { useWorkspaces: select => select({ ...workspaces, items: twins }) })
+    const detail = openEdit()
+    fireEvent.click(within(detail).getByRole('button', { name: new RegExp('^' + en['host.project'] + ' ') }))
+    const items = screen.getAllByRole('menuitem')
+    expect(items.map(item => item.textContent)).toEqual(twins.map(twin => `site${twin.path}`))
+    fireEvent.click(items[1]!)
+    await act(async () => { fireEvent.click(within(detail).getByRole('button', { name: en['rule.save'] })) })
+    expect(h.props.hostActions.edit).toHaveBeenCalledExactlyOnceWith({ id: task.id, action: 'update', expectedUpdatedAt: task.updatedAt,
+      patch: { target: { kind: 'new_once', create: { workspaceId: 'workspace:site-2' } } } })
   })
 
   it('shows the configured interval when selecting a new conversation for every run', async () => {
@@ -755,13 +806,13 @@ describe('Host task editor on the existing manager', () => {
   it.each(['title', 'prompt', 'timing', 'target'] as const)('retains a locally changed %s group and adopts untouched remote groups', (group) => {
     const latest: ScheduleCatalogEntry = { ...task, title: 'Remote title', prompt: 'Remote prompt',
       kind: 'cron', expression: '0 10 * * *', timeZone: 'Asia/Shanghai',
-      target: { kind: 'new', create: { cwd: '/remote' } } }
+      target: { kind: 'new', create: { workspaceId: 'workspace:remote' as WorkspaceId } } }
     const original = taskDraft(task)
     const local = { ...original,
       ...(group === 'title' ? { title: 'Local title' } : {}),
       ...(group === 'prompt' ? { prompt: 'Local prompt' } : {}),
       ...(group === 'timing' ? { frequency: 'daily' as const, dailyTime: '11:00' } : {}),
-      ...(group === 'target' ? { target: 'new' as const, cwd: '/local' } : {}),
+      ...(group === 'target' ? { target: 'new' as const, workspaceId: 'workspace:local' as WorkspaceId } : {}),
     }
     const changes = taskDraftPatch(local, task)
     expect(taskDraftPatch(reapplyTaskDraft(local, latest, changes), latest)).toEqual(changes)
@@ -1002,7 +1053,7 @@ describe('Host task editor on the existing manager', () => {
     fireEvent.keyDown(within(modal).getByRole('textbox', { name: en['detail.name'] }), { key: 'Escape' })
     expect(screen.getByRole('complementary')).toBe(modal)
     await act(async () => { pending.resolve({ created: task }); await pending.promise })
-    expect(screen.queryByRole('dialog', { name: en['host.manualCreate'] })).toBeNull()
+    expect(screen.queryByRole('complementary', { name: en['host.createTitle'] })).toBeNull()
     expect(within(screen.getByRole('complementary')).getByRole('heading', { name: task.title })).toBeDefined()
   })
 })
@@ -1277,15 +1328,15 @@ describe('rule editing', () => {
     { timing: { kind: 'after', afterSeconds: 60 }, repeat: 'rule.once', control: 'timing.date', value: '2099/01/05' },
     { timing: { kind: 'at' }, repeat: 'rule.once', control: 'timing.date', value: '2099/01/05' },
     { timing: { kind: 'after', afterSeconds: 60, scheduledAt: '2099-01-05T09:00:00.125Z' },
-      repeat: 'rule.once', control: 'timing.time', value: '09:00:00' },
+      repeat: 'rule.once', control: 'timing.time', value: '09:00' },
     { timing: { kind: 'at', scheduledAt: '2099-01-05T09:00:00.125Z' },
-      repeat: 'rule.once', control: 'timing.time', value: '09:00:00' },
+      repeat: 'rule.once', control: 'timing.time', value: '09:00' },
     { timing: { kind: 'every', everySeconds: 300 }, repeat: 'rule.everyMinutes', control: 'host.interval', value: '5' },
     { timing: { kind: 'every', everySeconds: 7200 }, repeat: 'rule.everyHours', control: 'host.interval', value: '2' },
     { timing: { kind: 'every', everySeconds: 300, scheduledAt: '2099-01-05T09:00:00.125Z' },
       repeat: 'rule.everyMinutes', control: 'host.interval', value: '5' },
     { timing: { kind: 'daily', time: '09:35:00.000', timeZone: 'Asia/Tokyo' },
-      repeat: 'rule.daily', control: 'timing.time', value: '09:35:00' },
+      repeat: 'rule.daily', control: 'timing.time', value: '09:35' },
     { timing: { kind: 'weekly', time: '09:35:45.000', timeZone: 'Asia/Tokyo', weekdays: [1, 5] },
       repeat: 'rule.weekly', control: 'timing.time', value: '09:35:45' },
   ] satisfies { timing: Partial<ScheduleRecord>; repeat: keyof typeof en; control: keyof typeof en; value: string }[])(
@@ -1361,7 +1412,7 @@ describe('rule editing', () => {
     mount([{ ...common, kind: 'at', scheduledAt: '2099-01-06T09:35:45.000Z' }])
     const detail = openEdit()
     chooseRepeat(detail, en['rule.daily'])
-    expect(within(detail).getByRole('button', { name: en['timing.time'] }).textContent).toBe('09:35:00')
+    expect(within(detail).getByRole('button', { name: en['timing.time'] }).textContent).toBe('09:35')
     chooseRepeat(detail, en['host.frequency.monthly'])
     expect(within(detail).getByRole<HTMLInputElement>('spinbutton', { name: en['host.monthDay'] }).value).toBe('6')
     chooseRepeat(detail, en['rule.weekly'])

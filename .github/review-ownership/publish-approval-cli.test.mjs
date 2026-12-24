@@ -112,14 +112,16 @@ async function startStub(t, initialState = {}) {
       number: 7,
       state: 'open',
       draft: false,
-      base: { ref: 'master' },
+      title: 'Update the guide',
+      base: { ref: remote ? 'master' : 'stack-parent' },
       head: { sha: headSha },
       user: { login: 'turtle2099', node_id: 'author-node' },
       ...initialState.pull,
     },
     reviews: [],
     comments: [],
-    teamMembers: { 'product-approvers': [{ ...PRODUCT_HUMAN }] },
+    events: [],
+    teamMembers: { 'product-approvers': [{ ...PRODUCT_HUMAN }], 'tech-approvers': [{ ...HUMAN }] },
     permissions: {},
     identity: { ...MACHINE },
     createdBy: { ...APPROVAL_BOT },
@@ -127,7 +129,7 @@ async function startStub(t, initialState = {}) {
     denyDismissal: false,
     ...initialState,
   }
-  if (!state.pull.base) state.pull.base = { ref: 'master' }
+  if (!state.pull.base) state.pull.base = { ref: 'stack-parent' }
   const requests = []
   let nextId = 1000
   const readBody = async req => {
@@ -156,6 +158,7 @@ async function startStub(t, initialState = {}) {
       if (method === 'GET' && path === '/pulls/7') return send(200, state.pull)
       if (method === 'GET' && path === '/pulls/7/reviews') return send(200, pageOf(url, state.reviews))
       if (method === 'GET' && path === '/issues/7/comments') return send(200, pageOf(url, state.comments))
+      if (method === 'GET' && path === '/issues/7/events') return send(200, pageOf(url, state.events))
       const permission = /^\/collaborators\/([^/]+)\/permission$/u.exec(path)
       if (method === 'GET' && permission) {
         return send(200, { permission: state.permissions[decodeURIComponent(permission[1]).toLowerCase()] ?? 'write' })
@@ -253,7 +256,7 @@ async function startStub(t, initialState = {}) {
 
 function eventFor(stub, route) {
   const pull = { ...stub.state.pull }
-  const repository = { full_name: REPO }
+  const repository = { full_name: REPO, default_branch: 'master' }
   if (route === 'pull_request_target') {
     return { repository, action: 'synchronize', pull_request: pull }
   }
@@ -325,7 +328,7 @@ test('publishes the pending comment with the approval App token on every event r
     assert.equal(created.body.split('\n', 1)[0], MARKER, route)
     assert.match(created.body, /0\.2\/2 points/u, route)
     assert.match(created.body, /1\.8 more approval points are required/u, route)
-    assert.match(created.body, /### Review coverage\n\nAll review areas are covered\./u, route)
+    assert.match(created.body, /## \(Optional\) Review coverage\n\nAll review areas are covered\./u, route)
     assert.deepEqual(stub.requestsFor('review'), [], route)
     assert.ok(!stub.requests.some(request => request.path === '/user'), route)
     assert.ok(stub.requestsFor('read').every(request => request.method === 'GET'
@@ -356,7 +359,7 @@ test('keeps the machine PAT for review writes and the approval App token for the
   stub.state.reviews.push({ ...humanReview('CHANGES_REQUESTED'), id: 11, user: { id: 12, login: 'blocker' } })
   await runCli(stub, eventPath)
   assert.equal(stub.state.comments.length, 1)
-  assert.match(stub.state.comments[0].body, /Blocking change requests:\n- @blocker/u)
+  assert.match(stub.state.comments[0].body, /^## Blocking change requests\n\n- @blocker$/mu)
   assert.deepEqual(stub.requestsFor('comment').map(request => `${request.method} ${request.path}`), [
     'PATCH /issues/comments/1000',
   ])
@@ -439,7 +442,7 @@ test('keeps the status comment after approval while review coverage is incomplet
   })
   assert.equal(stub.state.reviews.find(entry => entry.user.id === MACHINE.id)?.state, 'APPROVED')
   assert.equal(stub.state.comments.length, 1)
-  assert.match(stub.state.comments[0].body, /### Review coverage\n\nReview needed: reviewer/u)
+  assert.match(stub.state.comments[0].body, /## \(Optional\) Review coverage\n\nReview needed: reviewer/u)
   assert.match(stub.state.comments[0].body, /The weighted approval policy is satisfied\./u)
   assert.ok(!stub.requestsFor('comment').some(request => request.method === 'DELETE'))
 })
@@ -451,7 +454,7 @@ test('ignores a review result computed for another head', async t => {
   await writeFile(eventPath, JSON.stringify(eventFor(stub, 'workflow_dispatch')))
   await runCli(stub, eventPath, { REVIEW_RESULT_HEAD_SHA: '2'.repeat(40) })
   assert.equal(stub.state.comments.length, 1)
-  assert.match(stub.state.comments[0].body, /### Review coverage\n\nUnavailable: this evaluation did not produce a review result\./u)
+  assert.match(stub.state.comments[0].body, /## \(Optional\) Review coverage\n\nUnavailable: this evaluation did not produce a review result\./u)
   assert.doesNotMatch(stub.state.comments[0].body, /All review areas are covered/u)
 })
 
@@ -621,6 +624,7 @@ test('dismisses a stale approval before failing without the comment token', asyn
       number: 7,
       state: 'open',
       draft: true,
+      title: 'Update the guide',
       head: { sha: SHA },
       user: { login: 'turtle2099', node_id: 'author-node' },
     },
@@ -697,6 +701,7 @@ test('reads merged author history with the read token when author credit is not 
       number: 7,
       state: 'open',
       draft: false,
+      title: 'Update the guide',
       head: { sha: SHA },
       user: { login: 'fresh-author', node_id: 'fresh-author-node' },
     },
@@ -776,6 +781,59 @@ test('rejects a review scope that is unset, another pull request, or malformed b
   }
 })
 
+for (const { name, path, reviewer, missing } of [
+  {
+    name: 'no-tech-changes',
+    path: 'docs/guide.md',
+    reviewer: { id: 6, login: 'imccyu' },
+    missing: /## Tech approval required/u,
+  },
+  {
+    name: 'no-product-changes',
+    path: 'packages/client/modules/src/index.ts',
+    reviewer: HUMAN,
+    missing: /## Product approval required/u,
+  },
+]) {
+  test(`retracts approval after removing [${name}] from the live title despite the stale event and matching label`, async t => {
+    const directory = await eventDirectory(t)
+    const gitRemote = await createGitRemote({
+      filesBefore: { [path]: 'before\n' },
+      filesAfter: { [path]: 'after\n' },
+    })
+    t.after(() => rm(gitRemote.root, { recursive: true, force: true }))
+    const stub = await startStub(t, {
+      gitRemote,
+      reviews: [{ ...humanReview(), user: reviewer, commit_id: gitRemote.headSha }],
+    })
+    const title = stub.state.pull.title
+    stub.state.pull.title = `[${name}] ${title}`
+    stub.state.pull.labels = [{ name }]
+    const eventPath = join(directory, 'edited.json')
+    await writeFile(eventPath, JSON.stringify({
+      ...eventFor(stub, 'pull_request_target'),
+      action: 'edited',
+      changes: { title: { from: title } },
+    }))
+    const env = {
+      DSH_PRODUCT_APPROVAL_TEAM: 'product-approvers',
+      TEAM_READ_TOKEN,
+    }
+    await runCli(stub, eventPath, env)
+    const approval = stub.state.reviews.find(entry => entry.user.id === MACHINE.id)
+    assert.equal(approval?.state, 'APPROVED')
+    assert.equal(approval.commit_id, gitRemote.headSha)
+    assert.ok(stub.requestsFor('read').some(entry => entry.path === '/issues/7/events'))
+
+    stub.state.pull.title = title
+    await runCli(stub, eventPath, env)
+    assert.equal(approval.state, 'DISMISSED')
+    assert.equal(stub.state.comments.length, 1)
+    assert.match(stub.state.comments[0].body, missing)
+    assert.ok(stub.state.comments[0].body.includes(path))
+  })
+}
+
 test('dynamically fetches Product Approver team members and exempts comment-only .ts edits while blocking non-comment .ts edits', async t => {
   const directory = await eventDirectory(t)
   const commentRemote = await createGitRemote({
@@ -798,6 +856,7 @@ test('dynamically fetches Product Approver team members and exempts comment-only
   assert.match(String(commentApproval?.body), /Product approval: not required\./u)
   assert.deepEqual(commentStub.requestsFor('team').map(entry => `${entry.method} ${entry.path}`), [
     'GET /orgs/example/teams/product-approvers/members',
+    'GET /orgs/example/teams/tech-approvers/members',
   ])
 
   const codeRemote = await createGitRemote({
@@ -817,7 +876,7 @@ test('dynamically fetches Product Approver team members and exempts comment-only
   })
   assert.equal(codeStub.state.reviews.find(entry => entry.user.id === MACHINE.id), undefined)
   assert.equal(codeStub.state.comments.length, 1)
-  assert.match(codeStub.state.comments[0].body, /Product approval is required from a member of the `product-approvers` team \(1 non-comment product file changed\):/u)
+  assert.match(codeStub.state.comments[0].body, /## Product approval required\n\nProduct approval is required from a member of the `product-approvers` team \(1 non-comment product file changed\):/u)
   assert.match(codeStub.state.comments[0].body, /- `packages\/client\/modules\/src\/index\.ts`/u)
 
   codeStub.state.reviews.push({

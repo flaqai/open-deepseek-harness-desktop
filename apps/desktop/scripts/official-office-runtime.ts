@@ -10,7 +10,7 @@ import { selectOfficeEngine } from '../../../scripts/libreoffice-packages.mjs'
 import { curlProxyArguments } from './release-download-route.ts'
 
 export interface OfficialOfficeTarget {
-  readonly release: 'win32-x64' | 'darwin-arm64' | 'darwin-x64' | 'linux-x64'
+  readonly release: 'win32-x64' | 'win32-arm64' | 'darwin-arm64' | 'darwin-x64' | 'linux-x64'
   readonly platform: NodeJS.Platform
   readonly arch: string
 }

@@ -1,6 +1,10 @@
 /** Background-update copy for all desktop interface languages. */
 export const BACKGROUND_UPDATE_TRANSLATIONS = {
   'zh': {
+    'release.arm64.action': '切换至 Windows ARM64 原生版',
+    'release.arm64.warning': '你仍可继续使用 x64 版。切换将下载 {version} 的原生安装程序，需要手动打开安装。',
+    'release.arm64.confirm': '下载原生版',
+    'release.arm64.failed': '无法下载 Windows ARM64 原生安装程序。请检查更新来源并重试，或继续使用 x64 版。',
     'release.silent.action': '静默安装并重启',
     'release.silent.warning': '仅本次更新至 {version}。下载并校验完成后，应用会自动退出、安装并重启。请先保存工作。Windows 可能要求管理员确认。',
     'release.silent.confirm': '确认更新',
@@ -16,6 +20,10 @@ export const BACKGROUND_UPDATE_TRANSLATIONS = {
     'release.background.ready': '更新已就绪',
   },
   'en': {
+    'release.arm64.action': 'Switch to native Windows ARM64',
+    'release.arm64.warning': 'You can keep using x64. Switching downloads the native installer for {version}. Open it manually to install.',
+    'release.arm64.confirm': 'Download native installer',
+    'release.arm64.failed': 'Could not download the Windows ARM64 installer. Check the update source and retry, or keep using x64.',
     'release.silent.action': 'Install silently and restart',
     'release.silent.warning': 'For version {version} only. Save your work. After download and verification, the app will quit, install the update and restart. Windows may ask for administrator approval.',
     'release.silent.confirm': 'Confirm update',
@@ -31,6 +39,10 @@ export const BACKGROUND_UPDATE_TRANSLATIONS = {
     'release.background.ready': 'Update ready',
   },
   'ja': {
+    'release.arm64.action': 'Windows ARM64 ネイティブ版に切り替える',
+    'release.arm64.warning': 'x64 版を引き続き利用できます。切り替えると {version} のネイティブ版をダウンロードします。手動で開いてインストールしてください。',
+    'release.arm64.confirm': 'ネイティブ版をダウンロード',
+    'release.arm64.failed': 'Windows ARM64 版のダウンロードに失敗しました。更新元を確認して再試行するか、x64 版を引き続きご利用ください。',
     'release.silent.action': 'サイレントインストールして再起動',
     'release.silent.warning': '今回の {version} のみが対象です。作業を保存してください。ダウンロードと検証後、アプリを終了してインストールし、再起動します。Windows が管理者の承認を求める場合があります。',
     'release.silent.confirm': '更新を確定',
@@ -46,6 +58,10 @@ export const BACKGROUND_UPDATE_TRANSLATIONS = {
     'release.background.ready': '更新の準備完了',
   },
   'ko': {
+    'release.arm64.action': 'Windows ARM64 네이티브 버전으로 전환',
+    'release.arm64.warning': 'x64 버전을 계속 사용할 수 있습니다. 전환하면 {version} 네이티브 설치 파일이 다운로드됩니다. 파일을 직접 열어 설치하세요.',
+    'release.arm64.confirm': '네이티브 설치 파일 다운로드',
+    'release.arm64.failed': 'Windows ARM64 설치 파일을 다운로드하지 못했습니다. 업데이트 출처를 확인하고 다시 시도하거나 x64 버전을 계속 사용하세요.',
     'release.silent.action': '자동 설치 후 다시 시작',
     'release.silent.warning': '이번 {version} 업데이트에만 적용됩니다. 작업을 저장하세요. 다운로드와 검증 후 앱이 종료되고 설치가 끝나면 다시 시작합니다. Windows에서 관리자 승인을 요청할 수 있습니다.',
     'release.silent.confirm': '업데이트 확인',
@@ -61,6 +77,10 @@ export const BACKGROUND_UPDATE_TRANSLATIONS = {
     'release.background.ready': '업데이트 준비 완료',
   },
   'es': {
+    'release.arm64.action': 'Cambiar a Windows ARM64 nativo',
+    'release.arm64.warning': 'Puedes seguir usando x64. El cambio descarga el instalador nativo de {version}. Ábrelo manualmente para instalar.',
+    'release.arm64.confirm': 'Descargar instalador nativo',
+    'release.arm64.failed': 'No se pudo descargar el instalador de Windows ARM64. Comprueba la fuente y reintenta o sigue usando x64.',
     'release.silent.action': 'Instalar en silencio y reiniciar',
     'release.silent.warning': 'Solo para la versión {version}. Guarda tu trabajo. Tras la descarga y la verificación, la aplicación se cerrará, instalará la actualización y se reiniciará. Windows puede pedir permisos de administrador.',
     'release.silent.confirm': 'Confirmar actualización',
@@ -76,6 +96,10 @@ export const BACKGROUND_UPDATE_TRANSLATIONS = {
     'release.background.ready': 'Actualización lista',
   },
   'fr': {
+    'release.arm64.action': 'Passer à la version native Windows ARM64',
+    'release.arm64.warning': 'Vous pouvez conserver x64. Le changement télécharge le programme natif de {version}. Ouvrez-le manuellement pour procéder à l’installation.',
+    'release.arm64.confirm': 'Télécharger la version native',
+    'release.arm64.failed': 'Échec du téléchargement Windows ARM64. Vérifiez la source et réessayez ou conservez x64.',
     'release.silent.action': 'Installer en silence et redémarrer',
     'release.silent.warning': 'Pour la version {version} uniquement. Enregistrez votre travail. Après le téléchargement et la vérification, l’application se fermera, installera la mise à jour et redémarrera. Windows peut demander une autorisation administrateur.',
     'release.silent.confirm': 'Confirmer la mise à jour',
@@ -91,6 +115,10 @@ export const BACKGROUND_UPDATE_TRANSLATIONS = {
     'release.background.ready': 'Mise à jour prête',
   },
   'de': {
+    'release.arm64.action': 'Auf natives Windows ARM64 wechseln',
+    'release.arm64.warning': 'Sie können x64 weiter nutzen. Der Wechsel lädt das native Installationsprogramm für {version} herunter. Öffnen Sie es manuell zur Installation.',
+    'release.arm64.confirm': 'Natives Installationsprogramm laden',
+    'release.arm64.failed': 'Download für Windows ARM64 fehlgeschlagen. Prüfen Sie die Quelle und versuchen Sie es erneut oder nutzen Sie weiter x64.',
     'release.silent.action': 'Still installieren und neu starten',
     'release.silent.warning': 'Nur für Version {version}. Speichern Sie Ihre Arbeit. Nach Download und Prüfung wird die App beendet, aktualisiert und neu gestartet. Windows fragt eventuell nach Administratorrechten.',
     'release.silent.confirm': 'Update bestätigen',
@@ -106,6 +134,10 @@ export const BACKGROUND_UPDATE_TRANSLATIONS = {
     'release.background.ready': 'Update bereit',
   },
   'pt-BR': {
+    'release.arm64.action': 'Mudar para Windows ARM64 nativo',
+    'release.arm64.warning': 'Você pode continuar usando x64. A mudança baixa o instalador nativo de {version}. Abra-o manualmente para instalar.',
+    'release.arm64.confirm': 'Baixar instalador nativo',
+    'release.arm64.failed': 'Falha ao baixar o instalador do Windows ARM64. Verifique a origem e tente novamente ou continue usando x64.',
     'release.silent.action': 'Instalar em silêncio e reiniciar',
     'release.silent.warning': 'Somente para a versão {version}. Salve seu trabalho. Após baixar e verificar o pacote, o aplicativo será fechado, atualizado e reiniciado. O Windows pode pedir autorização de administrador.',
     'release.silent.confirm': 'Confirmar atualização',
@@ -121,6 +153,10 @@ export const BACKGROUND_UPDATE_TRANSLATIONS = {
     'release.background.ready': 'Atualização pronta',
   },
   'ru': {
+    'release.arm64.action': 'Перейти на нативную версию Windows ARM64',
+    'release.arm64.warning': 'Можно продолжать использовать x64. Для перехода будет загружен установщик нативной версии {version}. Откройте его вручную для установки.',
+    'release.arm64.confirm': 'Скачать установщик',
+    'release.arm64.failed': 'Не удалось скачать установщик Windows ARM64. Проверьте источник и повторите попытку или продолжите использовать x64.',
     'release.silent.action': 'Установить в тихом режиме и перезапустить',
     'release.silent.warning': 'Только для версии {version}. Сохраните работу. После загрузки и проверки приложение закроется, установит обновление и перезапустится. Windows может запросить разрешение администратора.',
     'release.silent.confirm': 'Подтвердить обновление',

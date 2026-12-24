@@ -8,6 +8,7 @@ import { syncBuiltinESMExports } from 'node:module'
 import { test } from 'node:test'
 
 const targets = [
+  { release: 'win32-arm64', platform: 'win32', arch: 'arm64', engine: 'win32-arm64' },
   { release: 'darwin-arm64', platform: 'darwin', arch: 'arm64', engine: 'darwin-arm64' },
   { release: 'linux-x64', platform: 'linux', arch: 'x64', engine: 'linux-x64-glibc' },
 ]

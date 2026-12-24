@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-computer-use-native-bundle",
   "description": "Carries the native CUA provider; selecting this bundle enables its tools and may require system permissions.",
-  "version": "0.3.0-rc.4",
+  "version": "0.4.0-alpha.1",
   "icon": "./icon.svg",
   "publishConfig": {
     "access": "public"

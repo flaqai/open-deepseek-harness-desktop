@@ -133,17 +133,16 @@ describe('toPiContext', () => {
     })
   })
 
-  it('converts a tool message with text and images on the image path', async () => {
+  it('limits a tool image and preserves text order when no route policy is supplied', async () => {
     const attachment = {
       attachmentId: brandString<AttachmentId>(`sha256:${'c'.repeat(64)}`),
       mediaType: 'image/png' as const,
       bytes: 3,
-      width: 1,
-      height: 1,
+      width: 430,
+      height: 8192,
     }
-    const readImageRequest = vi.fn((value: ImageAttachmentRef, _target: ImageRequestTarget) => (
-      Promise.resolve(requestVersion(value))
-    ))
+    const readImageRequest = (value: ImageAttachmentRef, target: ImageRequestTarget) =>
+      Promise.resolve({ ...requestVersion(value), width: target.width, height: target.height })
     const context = await toPiContext({
       provider: 'openai',
       model: 'gpt-4.1',
@@ -166,7 +165,7 @@ describe('toPiContext', () => {
       content: [
         { type: 'text', text: 'before' },
         { type: 'text', text: 'middle' },
-        { type: 'text', text: expect.stringContaining(`Image ${attachment.attachmentId}`) as string },
+        { type: 'text', text: expect.stringContaining(`Image ${attachment.attachmentId}; request preview 105x2000px`) as string },
         { type: 'image', data: 'AQID', mimeType: 'image/png' },
         { type: 'text', text: 'after' },
       ],
@@ -964,6 +963,8 @@ describe('mapStopReason / mapUsage', () => {
     ['OpenRouter returned an empty response (native_finish_reason: MALFORMED_RESPONSE)', 'stop.MALFORMED_RESPONSE', EMPTY_RESPONSE_CODE],
     ['Provider stopped with: MALFORMED_FUNCTION_CALL', 'MALFORMED_FUNCTION_CALL', 'PI_AI_ERROR'],
     ['Throttling error: Too many tokens, please wait before trying again.', undefined, 'RATE_LIMIT'],
+    // Claude 5.6 and later could not match a strict tool schema or output format.
+    ['Claude\'s output did not match a strict schema (schema_enforcement_failed); the request can be sent again', 'schema_enforcement_failed', 'SERVER'],
     // A Responses `response.failed` event, a Responses `error` event, and a Chat Completions SSE error.
     ['upstream_error: upstream SSE stream failed', undefined, 'TRANSPORT'],
     ['Error Code upstream_error: upstream SSE stream failed', undefined, 'TRANSPORT'],

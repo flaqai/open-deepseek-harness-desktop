@@ -447,6 +447,7 @@ export class OptionalRuntimeManager {
     this.#assertManifest(manifest)
     const target = this.#target() as WorkspaceRuntimeTarget
     const artifact = manifest.artifacts[target]
+    if (!artifact) throw new Error(`desktop: no workspace runtime for ${target}`)
     const payloadRoot = this.payloadRoot(artifact)
     if (record.python === undefined) {
       if (!await exists(join(payloadRoot, 'runtime.json'))) throw new Error('desktop: workspace runtime must be downloaded before activation')
@@ -543,7 +544,9 @@ export class OptionalRuntimeManager {
       const target = this.#target()
       if (target === undefined) return undefined
       try {
-        return await this.#verifyBundledOffice(manifest.artifacts[target].office)
+        const artifact = manifest.artifacts[target]
+        if (!artifact) return undefined
+        return await this.#verifyBundledOffice(artifact.office)
       } catch (error) {
         console.warn('desktop: optional bundled Office engine is unavailable during startup', error)
         return undefined
@@ -640,6 +643,7 @@ export class OptionalRuntimeManager {
     this.#assertManifest(manifest)
     const target = this.#target() as WorkspaceRuntimeTarget
     const artifact = manifest.artifacts[target]
+    if (!artifact) throw new Error(`desktop: no workspace runtime for ${target}`)
     const record = (await this.#readState()).homes[normalizedHome(this.#options.getHome())]
     if (record?.python === undefined) {
       await this.#ensureArtifact(job, artifact, target, 'Python workspace runtime', signal,

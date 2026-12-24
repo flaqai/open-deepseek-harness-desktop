@@ -13,9 +13,10 @@ import { officialOfficeArtifact } from './official-office-runtime.ts'
 import { curlProxyArguments } from './release-download-route.ts'
 
 type LockTarget = keyof typeof lock.targets
-type ReleaseTarget = 'win32-x64' | 'darwin-arm64' | 'darwin-x64' | 'linux-x64'
+type ReleaseTarget = 'win32-x64' | 'win32-arm64' | 'darwin-arm64' | 'darwin-x64' | 'linux-x64'
 
 const TARGETS = {
+  'win-arm64': { release: 'win32-arm64', platform: 'win32', arch: 'arm64' },
   'win-x64': { release: 'win32-x64', platform: 'win32', arch: 'x64' },
   'mac-arm64': { release: 'darwin-arm64', platform: 'darwin', arch: 'arm64' },
   'mac-x64': { release: 'darwin-x64', platform: 'darwin', arch: 'x64' },

@@ -87,6 +87,7 @@ export const DESKTOP_IPC = {
   releasesCheck: 'dsh:desktop:releases:check',
   releasesDownloadCancel: 'dsh:desktop:releases:download:cancel',
   releasesDownloadGet: 'dsh:desktop:releases:download:get',
+  releasesDownloadWindowsArm64: 'dsh:desktop:releases:download:windows-arm64',
   releasesInstallWindows: 'dsh:desktop:releases:install-windows',
   releasesDownloadOpen: 'dsh:desktop:releases:download:open',
   releasesDownloadStart: 'dsh:desktop:releases:download:start',

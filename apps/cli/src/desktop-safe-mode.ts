@@ -111,11 +111,18 @@ export function prepareDesktopSafeProfile(root: string, home: string, anchor: st
  * @returns Fixed overlays applied after settings and again on reconfiguration.
  */
 export function safeModeOverlays(isolated: boolean): PatchOptions[] {
-  const disabled = ['schedule', 'ui-schedule', 'remote-connection', 'ui-cua', 'cua-runtime']
+  const disabled = [
+    'schedule', 'ui-schedule', 'remote-connection', 'ui-cua', 'cua-runtime',
+    'desktop-product-telemetry', 'product-analytics', 'session-log-deepseek', 'session-telemetry-otel',
+  ]
   if (isolated) disabled.push('preset-chat', 'preset-standard', 'preset-minimal', 'preset-ptc', 'preset-cordis',
     'terminal-controller', 'ui-sidebar-terminal')
   return [
     ...disabled.map(id => ({ id, disabled: true })),
+    // Repair prompts must not be routed to the account's default auxiliary provider.
+    ...['session-title', 'timeline-report', 'translation', 'auto-review'].map(slot => ({
+      id: `auxiliary-model-${slot}`, config: { model: 'primary' },
+    })),
     ...(isolated ? [{ id: 'agent-preset-registry', config: { default: PRESET } }] : []),
     { insert: [{
       id: 'preset-desktop-repair', name: '@deepseek-ai/dsh-agent-preset',

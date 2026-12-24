@@ -20,7 +20,7 @@ import { FiberState, type Context } from '@deepseek-ai/cordis'
 import type { PatchOptions } from '@deepseek-ai/cordis-plugin-include'
 import type { EntryOptions } from '@deepseek-ai/cordis-plugin-loader'
 import {
-  boot,
+  boot, getDshRuntimeVersion,
   acquireProfilePluginMutationLock,
   createProfilePluginSnapshot,
   finalizeProfilePluginSnapshot,
@@ -152,7 +152,7 @@ export function initializeProfileFromDefault(
 ): void {
   const dir = resolveProfileDir(name, home)
   const template = Object.hasOwn(PROFILE_TEMPLATES, fromDefaultProfile)
-    ? PROFILE_TEMPLATES[fromDefaultProfile]
+    ? PROFILE_TEMPLATES[fromDefaultProfile as keyof typeof PROFILE_TEMPLATES]
     : undefined
   if (template === undefined) {
     const expected = Object.keys(PROFILE_TEMPLATES).sort().map(value => JSON.stringify(value)).join(', ')
@@ -651,7 +651,8 @@ function configuredExternalBundles(profile: string): string[] {
   try {
     const profileDir = resolveProfileDir(profile)
     const configured = readProfileManifest(NAME, profileDir).dsh?.profile?.bundles ?? []
-    const installationOwned = new Set(PROFILE_TEMPLATES[profile]?.bundles ?? DEFAULT_PROFILE_BUNDLES)
+    const installationOwned = new Set<string>(Object.hasOwn(PROFILE_TEMPLATES, profile)
+      ? PROFILE_TEMPLATES[profile as keyof typeof PROFILE_TEMPLATES].bundles : DEFAULT_PROFILE_BUNDLES)
     return configured.filter(bundle => !installationOwned.has(bundle))
   } catch {
     return []
@@ -768,7 +769,7 @@ async function runProfileAttempt(options: RunProfileOptions): Promise<{ ctx: Con
 
   const rootConfig = join(composed.profile.dir, PROFILE_ROOT_FILENAME)
   const profileContext: ProfileContext = {
-    name: options.profile,
+    name: options.profile, runtimeVersion: getDshRuntimeVersion(),
     ...(options.packageManager === undefined ? {} : { packageManager: options.packageManager }),
     dir: composed.profile.dir,
     patchPath: composed.profile.patchPath,
@@ -777,7 +778,7 @@ async function runProfileAttempt(options: RunProfileOptions): Promise<{ ctx: Con
     cwd: process.cwd(),
     home: runtimeRoot ?? resolveDshHome(),
     overlayPaths: composed.overlayPaths,
-    telemetryDisabledEnv: process.env.DSH_TELEMETRY_DISABLED,
+    telemetryDisabledEnv: process.env.DSH_TELEMETRY_DISABLED, telemetryModeEnv: process.env.DSH_TELEMETRY_MODE,
     projectPatches: patches => safe
       ? [...patches, ...structuredClone(composed.overlays)]
       : withDesktopCodexProxy([...patches, ...composed.startupQuarantine], process.env),
@@ -786,7 +787,7 @@ async function runProfileAttempt(options: RunProfileOptions): Promise<{ ctx: Con
   try {
     const initialPatches = diagnosticMode
       ? structuredClone(allPatches(composed))
-      : readProfilePatches(NAME, profileContext, composed.profile)
+      : readProfilePatches(NAME, profileContext, composed.profile, console.warn)
     ctx = await boot(NAME, rootConfig, initialPatches, async (hostCtx) => {
       app.current = hostCtx
       hostCtx.provide('profileContext', profileContext)

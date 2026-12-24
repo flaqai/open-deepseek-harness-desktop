@@ -44,7 +44,9 @@ Desktop offers `ja`, `ko`, `es`, `fr`, `de`, `pt-BR`, and `ru`. Feature-owned di
 
 Release discovery and download progress share one projection in About, the settings header and the sidebar action beside Settings. Available updates, background transfers and verified installers remain reachable while metadata is being checked or a check fails. These actions open About; they never open an installer automatically. Closing Settings leaves the main-process transfer running, and reopening reads its latest progress. About offers the device-local, initially disabled automatic background download preference plus explicit download, cancellation and installer-opening actions. Source builds retain their development update simulator. A compact bottom-right progress indicator remains visible outside Settings during download and verification; clicking it or the ready indicator opens About without launching an installer.
 
-In the Windows x64 installer edition, About offers a separate **Install silently and restart** action. Confirmation applies only to the displayed release and source. Cancelling the download cancels this request. The desktop host checks task status before shutdown. The ZIP edition retains manual updates.
+Switching architectures is disabled until native upgrade and rollback qualification is complete. Once enabled, About can offer a native ARM64 installer for an x64 build running on Windows on ARM when an update is available. Confirming downloads it for manual installation. Keeping x64 requires no action.
+
+In the Windows x64 and ARM64 installer editions, About offers a separate **Install silently and restart** action. Confirmation applies only to the displayed release and source. Cancelling the download cancels this request. The desktop host checks task status before shutdown. The ZIP edition retains manual updates.
 
 About reads desktop and embedded Harness versions from the host; development uses build metadata rather than Electron's version. In NAS mode the core label explicitly identifies the embedded version, not the remote server.
 

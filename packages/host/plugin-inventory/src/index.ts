@@ -274,20 +274,20 @@ const REPAIR_REPORT_PREFIX = 'dsh: profile dependency health '
 
 const EXPERIMENTAL_CAPABILITY_RECIPES = {
   'browser-use-playwright-visible': {
-    packageSpec: '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp@0.3.0-rc.4',
-    dependencies: ['@deepseek-ai/dsh-browser-use@0.3.0-rc.4'],
+    packageSpec: '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp@0.4.0-alpha.1',
+    dependencies: ['@deepseek-ai/dsh-browser-use@0.4.0-alpha.1'],
   },
   'browser-use-devtools-visible': {
-    packageSpec: '@deepseek-ai/dsh-experimental-browser-use-chrome-devtools-mcp@0.3.0-rc.4',
-    dependencies: ['@deepseek-ai/dsh-browser-use@0.3.0-rc.4'],
+    packageSpec: '@deepseek-ai/dsh-experimental-browser-use-chrome-devtools-mcp@0.4.0-alpha.1',
+    dependencies: ['@deepseek-ai/dsh-browser-use@0.4.0-alpha.1'],
   },
   'computer-use-native': {
-    packageSpec: '@deepseek-ai/dsh-experimental-computer-use-cua-driver-native@0.3.0-rc.4',
-    dependencies: ['@deepseek-ai/dsh-computer-use@0.3.0-rc.4'],
+    packageSpec: '@deepseek-ai/dsh-experimental-computer-use-cua-driver-native@0.4.0-alpha.1',
+    dependencies: ['@deepseek-ai/dsh-computer-use@0.4.0-alpha.1'],
   },
   'computer-use-mcp': {
-    packageSpec: '@deepseek-ai/dsh-experimental-computer-use-cua-driver-mcp@0.3.0-rc.4',
-    dependencies: ['@deepseek-ai/dsh-computer-use@0.3.0-rc.4'],
+    packageSpec: '@deepseek-ai/dsh-experimental-computer-use-cua-driver-mcp@0.4.0-alpha.1',
+    dependencies: ['@deepseek-ai/dsh-computer-use@0.4.0-alpha.1'],
   },
 } as const satisfies Record<ExperimentalCapabilityRecipe, {
   readonly packageSpec: string

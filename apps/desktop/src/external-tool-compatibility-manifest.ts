@@ -43,16 +43,16 @@ export interface ExternalToolInstallResolution {
 /** Last-known-good pins shipped in the application and used only after signed lookup fails. */
 export const EMBEDDED_EXTERNAL_TOOL_COMPATIBILITY: ExternalToolCompatibilityManifest = {
   schema: 'dsh/desktop-external-tool-compatibility/v2',
-  revision: 36,
-  desktopVersion: '0.3.0-rc.4',
-  reviewedSourceVersion: '0.3.0-rc.4',
-  issuedAt: '2026-12-21T00:00:00.000Z',
-  expiresAt: '2027-06-21T00:00:00.000Z',
+  revision: 37,
+  desktopVersion: '0.4.0-alpha.1',
+  reviewedSourceVersion: '0.4.0-alpha.1',
+  issuedAt: '2026-12-24T00:00:00.000Z',
+  expiresAt: '2027-06-24T00:00:00.000Z',
   tools: {
     codex: {
       packageName: '@deepseek-ai/dsh-subagent-codex',
-      version: '0.3.0-rc.4',
-      integrity: 'sha512-pRY8IuVNhvzdg8Tav1AkR/pjULUfp5KxkHyJZeHdXUTFQxP/Hp52Tpx/1Lhu/5MhEw+66i7fLzM1nZ6HwpTmMg==',
+      version: '0.4.0-alpha.1',
+      integrity: 'sha512-ekk9eBlkMrLrvTzQcaCzHE8tpv1jMfyxKBaYNADKxB4otjMG6zDTNPGv5ScAz3dWcDrR9doBNxZATtiKsEaedA==',
       runtimePackage: {
         packageName: '@openai/codex',
         version: '0.153.4',
@@ -62,8 +62,8 @@ export const EMBEDDED_EXTERNAL_TOOL_COMPATIBILITY: ExternalToolCompatibilityMani
     },
     'claude-code': {
       packageName: '@deepseek-ai/dsh-subagent-claude-code',
-      version: '0.3.0-rc.4',
-      integrity: 'sha512-IDIG6K6j6jhmlxa9Q2g2VKJfJ5tT1cbXXPeFeo8N10lNywcCoQabeCe60qwxO8N5F2ldDOPjOx98eiKfrnSJ9Q==',
+      version: '0.4.0-alpha.1',
+      integrity: 'sha512-9eB4SkzLUQ2rIgiVU/SaLqvyRLDjgbBUmMclRGW02TshxRLyujszhd9DNaK/6yXL4N0w5rMcOzyNM8OC4g9xpA==',
       runtimePackage: {
         packageName: '@anthropic-ai/claude-agent-sdk',
         version: '0.3.263',

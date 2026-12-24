@@ -127,9 +127,9 @@ async function bench(
     }
   }
   new RemoteService(ctx)
-  ctx.provide('remote.fileReferences', { list: files })
-  ctx.provide('remote.sessionReferenceResolver', { candidates: sessions })
-  ctx.provide('remote.workspaceFiles', { stat })
+  ctx.provide('remote:fileReferences', { list: files })
+  ctx.provide('remote:sessionReferenceResolver', { candidates: sessions })
+  ctx.provide('remote:workspaceFiles', { stat })
   ctx.provide('locale', new LocaleRuntime(ctx))
   const sessionStore = new TestSessions(async (action) => { await action() }, ctx)
   onTestFinished(async () => {
@@ -159,8 +159,8 @@ function injectedPresence(ctx: Context, key: 'file' | 'folder'): (id: SessionId)
 describe('apply', () => {
   it('declares its services and releases the @ reference registration on disposal', async () => {
     expect(inject).toEqual([
-      'inputTriggers', 'locale', 'sessions', 'remote', 'remote.fileReferences',
-      'remote.sessionReferenceResolver', 'remote.workspaceFiles', 'sidebarRight', 'slots', 'uiConversation',
+      'inputTriggers', 'locale', 'sessions', 'remote', 'remote:fileReferences',
+      'remote:sessionReferenceResolver', 'remote:workspaceFiles', 'sidebarRight', 'slots', 'uiConversation',
     ])
     const { fiber } = await bench()
     let registered: InputTriggerSource | undefined
@@ -181,9 +181,9 @@ describe('apply', () => {
       }
     }
     new RemoteService(ctx)
-    ctx.provide('remote.fileReferences', { list: () => Promise.resolve({ ok: true, value: [] }) })
-    ctx.provide('remote.sessionReferenceResolver', { candidates: () => Promise.resolve({ ok: true, value: [] }) })
-    ctx.provide('remote.workspaceFiles', { stat: vi.fn() })
+    ctx.provide('remote:fileReferences', { list: () => Promise.resolve({ ok: true, value: [] }) })
+    ctx.provide('remote:sessionReferenceResolver', { candidates: () => Promise.resolve({ ok: true, value: [] }) })
+    ctx.provide('remote:workspaceFiles', { stat: vi.fn() })
     ctx.provide('locale', new LocaleRuntime(ctx))
     const sessions = new TestSessions(async (action) => { await action() }, ctx)
     onTestFinished(() => sessions.disposeScopes())
@@ -761,6 +761,39 @@ describe('pick and codec', () => {
     expect(stat).not.toHaveBeenCalled()
   })
 
+  it('writes settled picks against the selected execution host cwd while keeping drill text relative', async () => {
+    const stat = vi.fn<PathStat>(() => new Promise(() => {}))
+    const { ctx, source, sessions } = await bench(undefined, undefined, {}, {}, stat)
+    await sessions.updateSummary(session.sessionId, { cwd: '/local' })
+    await sessions.setProjection(session.sessionId, 'workingDirectory', '/local')
+    await sessions.setProjection(session.sessionId, 'workingDirectoryHost', { id: 'build', cwd: '/srv/remote' })
+    const [directory, file] = await source.candidates(session, request(''))
+    expect(pick(source, directory!)).toEqual({
+      insert: {
+        source: 'reference',
+        ref: '@/srv/remote/src/',
+        label: 'src/',
+        appearance: 'folder',
+        clipboardText: '@/srv/remote/src/',
+      },
+    })
+    expect(pick(source, file!)).toEqual({
+      insert: {
+        source: 'reference',
+        ref: '@"/srv/remote/docs/a b.md"',
+        label: 'a b.md',
+        appearance: 'file',
+        clipboardText: '@"/srv/remote/docs/a b.md"',
+      },
+    })
+    expect(drill(source, directory!)).toEqual({ text: '@src/', continue: true })
+    expect(injectedPresence(ctx, 'folder')(session.sessionId).keyedHooks
+      .pathPresence('/srv/remote/src/').getSnapshot()).toBe('present')
+    expect(injectedPresence(ctx, 'file')(session.sessionId).keyedHooks
+      .pathPresence('/srv/remote/docs/a b.md').getSnapshot()).toBe('present')
+    expect(stat).not.toHaveBeenCalled()
+  })
+
   it('keeps the listed spelling when the absolute path cannot be written as a mention', async () => {
     const { source, sessions } = await bench()
     await sessions.updateSummary(session.sessionId, { cwd: '/work"space' })
@@ -797,6 +830,9 @@ describe('reference preview', () => {
     await sessions.updateSummary(session.sessionId, { cwd: '/workspace' })
     await sessions.setProjection(session.sessionId, 'workingDirectory', '/workspace/elsewhere')
     expect(file.resolveFilePath('docs/a b.md')).toBe('/workspace/elsewhere/docs/a b.md')
+    await sessions.add({ id: 'other', summary: { cwd: '/other' } })
+    expect(factory(sid('other')).resolveFilePath('notes.md')).toBe('/other/notes.md')
+    expect(sessions.binding(sid('other'))).toBeUndefined()
     expect(factory(sid('other')).resolveFilePath('/absolute.md')).toBe('/absolute.md')
     expect(openResource.mock.calls).toEqual([
       ['dsh-resource://file/session/target/docs/a%20b.md'],

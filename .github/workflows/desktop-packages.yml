@@ -14,6 +14,7 @@ on:
           - all
           - macos
           - windows-x64
+          - windows-arm64
           - linux-x64
       refresh_plugins:
         description: Resolve latest stable bundled plugins (disable for a packaging-only rebuild)
@@ -103,7 +104,7 @@ jobs:
         run: |
           snapshot_sha="$(gh api "repos/${{ github.repository }}/actions/runs/${{ inputs.bundled_plugin_run_id }}" --jq .head_sha)"
           if [ "$snapshot_sha" != "${{ github.sha }}" ] && ! {
-            [ "${{ inputs.target }}" = windows-x64 ] &&
+            { [ "${{ inputs.target }}" = windows-x64 ] || [ "${{ inputs.target }}" = windows-arm64 ]; } &&
             [ -n "${{ inputs.windows_candidate_run_id }}" ] &&
             [ "${{ inputs.bundled_plugin_run_id }}" = "${{ inputs.windows_candidate_run_id }}" ];
           }; then
@@ -140,12 +141,16 @@ jobs:
           compression-level: '0'
 
   windows-preflight:
-    name: Windows x64 fast preflight
-    if: ${{ inputs.target == 'all' || inputs.target == 'windows-x64' }}
-    runs-on: windows-2025
+    name: Windows ${{ matrix.arch }} fast preflight
+    if: ${{ inputs.target == 'all' || (inputs.target == 'windows-x64' || inputs.target == 'windows-arm64') }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'windows-11-arm' || 'windows-2025' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON(inputs.target == 'all' && '["x64","arm64"]' || inputs.target == 'windows-arm64' && '["arm64"]' || '["x64"]') }}
     steps:
       - name: Reject candidate reuse outside Windows-only qualification
-        if: ${{ inputs.windows_candidate_run_id != '' && inputs.target != 'windows-x64' }}
+        if: ${{ inputs.windows_candidate_run_id != '' && inputs.target != 'windows-x64' && inputs.target != 'windows-arm64' }}
         run: exit 1
 
       - uses: actions/checkout@v6
@@ -157,12 +162,13 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: ${{ env.PRIMARY_NODE_VERSION }}
+          architecture: ${{ matrix.arch }}
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
 
       - name: Verify Windows packaging and candidate contracts
-        run: node apps/desktop/scripts/desktop-smoke.mjs contracts windows-x64
+        run: node apps/desktop/scripts/desktop-smoke.mjs contracts windows-${{ matrix.arch }}
 
       - name: Verify Windows runner protocol
         run: pnpm exec vitest run packages/subprocess/subprocess-local/tests/spawn-runner.spec.ts packages/subprocess/subprocess-local/tests/windows-job.spec.ts
@@ -255,12 +261,16 @@ jobs:
           compression-level: '0'
 
   windows:
-    name: Build Windows x64 candidate
-    if: ${{ inputs.windows_candidate_run_id == '' && (inputs.target == 'all' || inputs.target == 'windows-x64') }}
+    name: Build Windows ${{ matrix.arch }} candidate
+    if: ${{ inputs.windows_candidate_run_id == '' && (inputs.target == 'all' || (inputs.target == 'windows-x64' || inputs.target == 'windows-arm64')) }}
     needs: [bundled-plugins, windows-preflight]
     env:
       DSH_BUNDLED_PLUGINS_REFRESH: '0'
-    runs-on: windows-2025
+    runs-on: ${{ matrix.arch == 'arm64' && 'windows-11-arm' || 'windows-2025' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON(inputs.target == 'all' && '["x64","arm64"]' || inputs.target == 'windows-arm64' && '["arm64"]' || '["x64"]') }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -271,6 +281,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: ${{ env.PRIMARY_NODE_VERSION }}
+          architecture: ${{ matrix.arch }}
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
@@ -291,20 +302,29 @@ jobs:
         run: pnpm run build:community-desktop
 
       - name: Prepare bundled Python runtime and Office metadata
-        run: pnpm exec tsx apps/desktop/scripts/prepare-workspace-runtime.ts win-x64
+        run: pnpm exec tsx apps/desktop/scripts/prepare-workspace-runtime.ts win-${{ matrix.arch }}
+
+      - uses: actions/setup-dotnet@v5
+        if: matrix.arch == 'arm64'
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build native ARM64 CUA helper
+        if: matrix.arch == 'arm64'
+        run: pnpm --dir packages/computer-use/cua-windows run build:native:arm64
 
       - name: Deploy Windows runtime
-        run: node apps/desktop/scripts/prepare-windows-runtime.mjs
+        run: node apps/desktop/scripts/prepare-windows-runtime.mjs ${{ matrix.arch }}
 
       - name: Verify embedded Windows repair launchers
         run: node tools/windows-install-repair/generate-launchers.mjs --check
 
       - name: Build Windows installer and extract-and-run ZIP
         working-directory: apps/desktop
-        run: node node_modules/electron-builder/out/cli/cli.js --win nsis zip --x64 --publish never
+        run: node node_modules/electron-builder/out/cli/cli.js --config ${{ matrix.arch == 'arm64' && 'electron-builder.windows-arm64.yml' || 'electron-builder.yml' }} --win nsis zip --${{ matrix.arch }} --publish never
 
       - name: Probe unpacked app.asar and Electron entries
-        run: node apps/desktop/scripts/desktop-smoke.mjs unpacked windows-x64
+        run: node apps/desktop/scripts/desktop-smoke.mjs unpacked windows-${{ matrix.arch }}
 
       - name: Qualify extracted Windows ZIP
         run: node apps/desktop/scripts/smoke-windows-zip.mjs
@@ -312,7 +332,7 @@ jobs:
       - name: Record Windows candidate identity
         run: >-
           node apps/desktop/scripts/windows-package-candidate.mjs create .
-          .artifacts/desktop-windows/DeepSeek-Harness-windows-x64.exe
+          .artifacts/desktop-windows/DeepSeek-Harness-windows-${{ matrix.arch }}.exe
           apps/desktop/bundled-plugins
           .artifacts/desktop-windows/windows-package-candidate.json
 
@@ -320,26 +340,28 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
-          name: qualification-windows-x64-candidate
+          name: qualification-windows-${{ matrix.arch }}-candidate
           path: |
-            .artifacts/desktop-windows/DeepSeek-Harness-windows-x64.exe
-            .artifacts/desktop-windows/DeepSeek-Harness-windows-x64.zip
+            .artifacts/desktop-windows/DeepSeek-Harness-windows-${{ matrix.arch }}.exe
+            .artifacts/desktop-windows/DeepSeek-Harness-windows-${{ matrix.arch }}.zip
             .artifacts/desktop-windows/windows-package-candidate.json
           if-no-files-found: warn
           retention-days: 3
 
   windows-smoke:
-    name: Smoke Windows x64 candidate (${{ matrix.scenario }})
+    name: Smoke Windows ${{ matrix.arch }} candidate (${{ matrix.scenario }})
     needs: [bundled-plugins, windows-preflight, windows]
     if: >-
-      ${{ always() && needs.bundled-plugins.result == 'success' && needs.windows-preflight.result == 'success' && (inputs.target == 'all' || inputs.target == 'windows-x64') && (
+      ${{ always() && needs.bundled-plugins.result == 'success' && needs.windows-preflight.result == 'success' && (inputs.target == 'all' || (inputs.target == 'windows-x64' || inputs.target == 'windows-arm64')) && (
         (inputs.windows_candidate_run_id == '' && needs.windows.result == 'success') ||
         inputs.windows_candidate_run_id != ''
       ) }}
-    runs-on: windows-2025
+    runs-on: ${{ matrix.arch == 'arm64' && 'windows-11-arm' || 'windows-2025' }}
     strategy:
       fail-fast: false
       matrix:
+        arch: ${{ fromJSON(inputs.target == 'all' && '["x64","arm64"]' || inputs.target == 'windows-arm64' && '["arm64"]' || '["x64"]') }}
+        scenario: [fresh, alpha2-currentuser-same, alpha2-currentuser-changed, alpha2-allusers-same, alpha2-allusers-changed, alpha2-currentuser-interactive, alpha2-allusers-interactive]
         include:
           - scenario: fresh
             privilege: standard
@@ -385,6 +407,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: ${{ env.PRIMARY_NODE_VERSION }}
+          architecture: ${{ matrix.arch }}
 
       - uses: actions/download-artifact@v4
         with:
@@ -393,7 +416,7 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: qualification-windows-x64-candidate
+          name: qualification-windows-${{ matrix.arch }}-candidate
           path: .artifacts/desktop-windows
           run-id: ${{ inputs.windows_candidate_run_id || github.run_id }}
           github-token: ${{ github.token }}
@@ -419,7 +442,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.scenario == 'fresh' && 'qualification-windows-x64-evidence' || format('qualification-windows-x64-evidence-{0}', matrix.scenario) }}
+          name: qualification-windows-${{ matrix.arch }}-evidence${{ matrix.scenario != 'fresh' && format('-{0}', matrix.scenario) || '' }}
           path: .artifacts/windows-smoke-evidence
           if-no-files-found: warn
           retention-days: 3
@@ -428,17 +451,17 @@ jobs:
         if: ${{ matrix.scenario == 'fresh' }}
         run: >-
           node apps/desktop/scripts/report-package-sizes.mjs
-          .artifacts/desktop-windows/DeepSeek-Harness-windows-x64.exe
-          .artifacts/desktop-windows/DeepSeek-Harness-windows-x64.zip
+          .artifacts/desktop-windows/DeepSeek-Harness-windows-${{ matrix.arch }}.exe
+          .artifacts/desktop-windows/DeepSeek-Harness-windows-${{ matrix.arch }}.zip
 
       - name: Publish qualified Windows artifact
         if: ${{ matrix.scenario == 'fresh' }}
         uses: actions/upload-artifact@v4
         with:
-          name: desktop-windows-x64
+          name: desktop-windows-${{ matrix.arch }}
           path: |
-            .artifacts/desktop-windows/DeepSeek-Harness-windows-x64.exe
-            .artifacts/desktop-windows/DeepSeek-Harness-windows-x64.zip
+            .artifacts/desktop-windows/DeepSeek-Harness-windows-${{ matrix.arch }}.exe
+            .artifacts/desktop-windows/DeepSeek-Harness-windows-${{ matrix.arch }}.zip
           if-no-files-found: error
           retention-days: 14
           compression-level: '0'
@@ -519,7 +542,7 @@ jobs:
       ${{ always() && (
         (inputs.target == 'all' && needs.macos.result == 'success' && needs.windows-smoke.result == 'success' && needs.linux.result == 'success') ||
         (inputs.target == 'macos' && needs.macos.result == 'success') ||
-        (inputs.target == 'windows-x64' && needs.windows-smoke.result == 'success') ||
+        ((inputs.target == 'windows-x64' || inputs.target == 'windows-arm64') && needs.windows-smoke.result == 'success') ||
         (inputs.target == 'linux-x64' && needs.linux.result == 'success')
       ) }}
     runs-on: ubuntu-24.04

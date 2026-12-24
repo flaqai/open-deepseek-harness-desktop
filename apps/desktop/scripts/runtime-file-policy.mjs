@@ -70,7 +70,7 @@ export function desktopRuntimeFileExclusion(path, target, officePackage) {
   if (name === 'fs-ext' && /^build\/(?:binding\.sln|config\.gypi|fs_ext\.vcxproj(?:\.filters)?)$/u.test(entry)) {
     return 'fs-ext build configuration'
   }
-  if (name === '@koromix/koffi-win32-x64' && entry === 'win32_x64/koffi.lib') return 'Koffi import library'
+  if (['x64', 'arm64'].some(arch => name === `@koromix/koffi-win32-${arch}` && entry === `win32_${arch}/koffi.lib`)) return 'Koffi import library'
   if (/\.(?:[cm]?[jt]s|css)\.map$/u.test(file)) return 'source map'
   if (/\.d\.[cm]?ts$/u.test(file)) return 'TypeScript declaration'
   if (/\.tsbuildinfo$/u.test(file)) return 'TypeScript build cache'

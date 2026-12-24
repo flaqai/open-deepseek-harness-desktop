@@ -133,7 +133,7 @@ Append, seed/restore, and event adoption/snapshot reject any `header.system` and
 
 ### Build a fork seed
 
-`buildForkSeed(events, boundary)` places an inherited marker after the copied events, adds missing error tool results only for the open step, and closes that step and turn with a `forked` reason. Closed steps and turns remain unchanged, including historical missing results. The function does not check `boundary`: the caller passes the sequence number of an existing event in a log that is contiguous from zero. The returned array holds the source event objects themselves, followed by the new marker and closers. `SessionData.fork(childId, { at, meta? })` builds the child through `buildForkCreation` and the mounted `sessionData` provider.
+`buildForkSeed(events, boundary)` places an inherited marker after the copied events, adds missing error tool results only for the open step, and closes that step and turn with a `forked` reason. Closed steps and turns remain unchanged, including historical missing results. The function does not check `boundary`: the caller passes the sequence number of an existing event in a log that is contiguous from zero. The returned array holds the source event objects themselves, followed by the new marker and closers. `SessionData.fork(childId, { at, meta?, signal? })` builds the child through `buildForkCreation` and the mounted `sessionData` provider, which forwards `signal` to storage.
 
 <a id="close-an-interrupted-turn"></a>
 
@@ -151,7 +151,7 @@ The error code is `TOOL_NOT_STARTED` when the log holds no `tool/call` for the r
 
 ### Known event types
 
-`KNOWN_SESSION_EVENT_TYPES` is the set of every `SessionEventMap` member declared in this repository. A reader refuses a log that contains an event type outside this set unless the event carries `ignorable: true`. `MESSAGE_PROJECTION_EVENT_TYPES` is the subset whose events change existing message content and therefore need a registered message projection. Both sets are generated into [`src/known-event-types.ts`](src/known-event-types.ts): `pnpm run gen-persistence-catalog` writes the file, and `pnpm run verify-persistence-catalog` rejects a stale one.
+`KNOWN_SESSION_EVENT_TYPES` is the set of every `SessionEventMap` member declared in this repository. A reader refuses a log that contains an event type outside this set unless the event carries `ignorable: true`. `MESSAGE_PROJECTION_EVENT_TYPES` is the subset whose events change existing message content and therefore need a registered message projection. Both sets are generated into [`src/known-event-types.ts`](src/known-event-types.ts): `pnpm run gen-persistence-catalog` writes the file, and `pnpm run verify-persistence-catalog` rejects a stale one. The reader recognizes the four released `tool-workflow/*` run and member events as log-only records.
 
 -----
 
@@ -183,6 +183,7 @@ Each model attempt that reaches settlement commits one event: `assistant/message
 |---|---|
 | [`src/index.ts`](src/index.ts) | Root entry: re-exports, the declarations of `Context.sessions`, the `session/*` events, and the Typert lookup, `adoptSessionEvent`, `snapshotSessionEvent` |
 | [`src/types.ts`](src/types.ts) | `SessionEventMap`, `SessionEvent`, `UserMessage`, `SessionHeader`, `TurnEndReasonMap`; the `/types` entry |
+| [`src/retired-events.ts`](src/retired-events.ts) | Event types for reading logs written by removed plugins |
 | [`src/session.ts`](src/session.ts), [`src/store.ts`](src/store.ts) | `interface Session` and `interface SessionStore` |
 | [`src/surface.ts`](src/surface.ts) | Type guards, `deriveEventMessage`, event-data and surface-metadata validators, surface types |
 | [`src/validation.ts`](src/validation.ts) | Header, event-envelope, sequence, and inherited-cut validation shared by Session construction and `validateSessionLog`; header construction |

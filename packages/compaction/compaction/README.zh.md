@@ -52,7 +52,7 @@ kind: "package-reference"
 
 ### 识别压缩后的历史
 
-后端写入的摘要消息带有稳定标记，因此任何消费方都能在持久化或克隆后识别压缩历史，而无需知道是哪个后端生成的。该标记从包根导出，也从一个无 Cordis 依赖的子路径导出，客户端与 wire 程序均可导入。
+后端写入的摘要消息带有稳定标记，因此任何消费方都能在持久化或克隆后识别压缩历史，而无需知道是哪个后端生成的。Client 程序从仅类型入口 `./types` 子路径导入 `CompactionCheckpointSource` 及其 `MessageSourceMap` 条目；无 Cordis 依赖的 `./checkpoint` 子路径与包根为 wire 和 host 消费方导出构造函数与判定函数。
 
 -----
 
@@ -92,7 +92,7 @@ kind: "package-reference"
 
 ### 表层约定
 
-成功的后端操作依次记录 `compaction/start`、仅写入日志的 `compaction/summary`、替换用的 `user/message` 检查点以及 `compaction/end`。检查点仅替换选中范围。[agent loop](../../core/agent-loop/README.zh.md#understand-the-implementation) 在下一次模型尝试前重建当前系统指令。
+成功的后端操作依次记录 `compaction/start`、仅写入日志的 `compaction/summary`、替换用的 `user/message` 检查点以及 `compaction/end`。检查点仅替换选中范围。摘要请求带不下整个范围时，`compaction/summary` 用 `omittedSeqs` 记录请求去掉的节点，用 `toolResultLimits` 记录工具结果被截短时所用的字符预算；`shadowedSeqs` 仍是完整的被替换范围。[agent loop](../../core/agent-loop/README.zh.md#understand-the-implementation) 在下一次模型尝试前重建当前系统指令。
 
 替换位于锁的起止范围**内**，因此 `compaction/start` 与 `compaction/end` 之间崩溃会留下可检测的遗留锁，而不是虚假声称成功的 `compaction/end`。`deriveMessages()` 在选区位置将摘要渲染为 user 角色消息；已遮蔽事件仍保留在原始日志中，因此回放具有确定性。每个事件的具体 payload 见[压缩子系统参考](../../../docs/subsystems/compaction.zh.md)。
 
@@ -101,7 +101,7 @@ kind: "package-reference"
 | 文件 | 职责 |
 |---|---|
 | [`src/index.ts`](src/index.ts) | 插件入口：抽象 `CompactionEngine`、`CompactionTrigger`、`ManualCompactionError`、`ctx.compaction` 合并 |
-| [`src/types.ts`](src/types.ts) | `CompactionResult` 与声明合并的 `compaction/*` 会话事件 |
+| [`src/types.ts`](src/types.ts) | `CompactionCheckpointSource`、`CompactionResult` 与声明合并的 `MessageSourceMap` / `compaction/*` 会话事件（`./types` 叶子） |
 | [`src/tool-pairing.ts`](src/tool-pairing.ts) | 两个边界 helper 背后的每会话切分点平衡缓存 |
 | [`src/checkpoint.ts`](src/checkpoint.ts) | 无 Cordis 依赖的检查点来源构造函数与谓词（`./checkpoint` 叶子） |
 | [`src/brand.ts`](src/brand.ts) | `CompactionId` 品牌化标识 |
@@ -143,7 +143,7 @@ kind: "package-reference"
 
 #### Token 影响
 
-该 Service Definition 不会直接产生 token。后端用一份摘要换取多个原本保留的历史 token，并保持近期尾部不变。
+该 Service Definition 不会直接产生 token。后端用一个检查点换取多个原本保留的历史 token，并保持被替换范围之外的消息不变。
 
 #### KV Cache 影响
 

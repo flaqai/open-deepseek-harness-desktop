@@ -9,6 +9,7 @@ const read = path => readFile(join(root, path), 'utf8')
 test('desktop installers embed Python and retain the target Office engine in the Harness closure', async () => {
   const builderConfigs = await Promise.all([
     'apps/desktop/electron-builder.yml',
+    'apps/desktop/electron-builder.windows-arm64.yml',
     'apps/desktop/electron-builder.macos.yml',
     'apps/desktop/electron-builder.linux.yml',
   ].map(read))
@@ -62,13 +63,13 @@ test('desktop installers embed Python and retain the target Office engine in the
 test('Python is built into each desktop target while Office metadata identifies its official npm source', async () => {
   const lock = JSON.parse(await read('apps/desktop/scripts/primary-runtime-lock.json'))
   assert.equal(lock.pythonVersion.startsWith('3.12.'), true)
-  assert.deepEqual(Object.keys(lock.targets).sort(), ['linux-x64', 'mac-arm64', 'mac-x64', 'win-x64'])
+  assert.deepEqual(Object.keys(lock.targets).sort(), ['linux-x64', 'mac-arm64', 'mac-x64', 'win-arm64', 'win-x64'])
   for (const name of [
     'numpy', 'pandas', 'Pillow', 'lxml', 'python-docx', 'python-pptx', 'openpyxl', 'XlsxWriter',
   ]) assert.equal(typeof lock.pythonPackages[name], 'string', `${name} must be locked`)
 
   const workflow = await read('.github/workflows/desktop-packages.yml')
-  assert.match(workflow, /prepare-workspace-runtime\.ts win-x64/u)
+  assert.match(workflow, /prepare-workspace-runtime\.ts win-\$\{\{ matrix\.arch \}\}/u)
   assert.doesNotMatch(workflow, /DeepSeek-Harness-office-runtime/u)
   assert.match(await read('apps/desktop/scripts/official-office-runtime.ts'), /registry\.npmjs\.org/u)
   await assert.rejects(read('.github/workflows/workspace-runtime-release.yml'), /ENOENT/u)

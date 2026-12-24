@@ -14,6 +14,7 @@ export interface DesktopShellSnapshot {
   capabilities: DesktopCapabilities | null
   preferences: DesktopPreferences | null
   release: DesktopReleaseStatus
+  arm64Migration?: 'pending' | 'failed' | undefined
   silentUpdate?: 'pending' | 'blocked' | 'failed' | undefined
   simulatedReleaseAvailable: boolean
   releaseDownload: DesktopReleaseDownloadStatus
@@ -238,7 +239,7 @@ export class DesktopShellController {
     if (['resolving', 'switching', 'downloading', 'verifying', 'ready'].includes(this.#snapshot.releaseDownload.phase)) {
       return Promise.resolve()
     }
-    this.#publish({ error: null })
+    this.#publish({ error: null, arm64Migration: undefined })
     const downloadRevision = this.#downloadRevision
     this.#downloadRequest = this.bridge.releases.startDownload().then((releaseDownload) => {
       if (downloadRevision === this.#downloadRevision) this.#publish({ releaseDownload })
@@ -248,6 +249,29 @@ export class DesktopShellController {
       }
     }).finally(() => { this.#downloadRequest = undefined })
     return this.#downloadRequest
+  }
+
+  /** Request a native installer for this confirmed release, without authorizing installation.
+   * @param selected - The release displayed in the confirmation prompt.
+   */
+  async downloadWindowsArm64(selected: DesktopReleaseStatus): Promise<void> {
+    const { release, capabilities, releaseDownload, silentUpdate, arm64Migration } = this.#snapshot
+    if (release !== selected || release.phase !== 'available' || !capabilities?.windowsArm64MigrationAvailable
+      || capabilities.platform !== 'win32' || !capabilities.packaged || silentUpdate === 'pending' || arm64Migration === 'pending'
+      || !this.bridge.releases.downloadWindowsArm64 || this.#downloadRequest !== undefined
+      || ['resolving', 'switching', 'downloading', 'verifying'].includes(releaseDownload.phase)
+      || (releaseDownload.phase === 'ready' && releaseDownload.fileName === 'DeepSeek-Harness-windows-arm64.exe')) return
+    this.#publish({ error: null, arm64Migration: 'pending', silentUpdate: undefined })
+    const revision = this.#downloadRevision
+    try {
+      const status = await this.bridge.releases.downloadWindowsArm64(release.latestVersion, release.tagName, release.source ?? 'github')
+      this.#publish({
+        arm64Migration: status.phase === 'error' ? 'failed' : undefined,
+        ...(revision === this.#downloadRevision && status.phase !== 'error' ? { releaseDownload: status } : {}),
+      })
+    } catch {
+      this.#publish({ arm64Migration: 'failed' })
+    }
   }
 
   /** Explicitly move an update retry to the other configured source. */
@@ -281,6 +305,9 @@ export class DesktopShellController {
   async installWindowsUpdate(): Promise<void> {
     const { release, capabilities, silentUpdate } = this.#snapshot
     if (release.phase !== 'available' || silentUpdate === 'pending' || !capabilities?.silentUpdateAvailable
+      || this.#snapshot.arm64Migration === 'pending'
+      || (capabilities.windowsArm64MigrationAvailable && this.#snapshot.releaseDownload.phase === 'ready'
+        && this.#snapshot.releaseDownload.fileName === 'DeepSeek-Harness-windows-arm64.exe')
       || !this.bridge.releases.installWindowsUpdate) return
     this.#publish({ silentUpdate: 'pending', error: null })
     try {

@@ -42,7 +42,7 @@ describe('jobActivities', () => {
       job({ id: 'j0' as JobView['id'], kind: 'bash', status: 'running' }),
       job({ id: 'j1' as JobView['id'], kind: 'pwsh', status: 'running', progress: 'compiling' }),
       job({ id: 'j1b' as JobView['id'], kind: 'pty-send', status: 'stopping' }),
-      job({ id: 'j1c' as JobView['id'], kind: 'workflow', status: 'running', label: 'deploy-release' }),
+      job({ id: 'j1c' as JobView['id'], kind: 'deploy', status: 'running', label: 'deploy-release' }),
       job({ id: 'j2a' as JobView['id'], status: 'completed', exitCode: 0, finishedAt: 1_700_000_003_000, output: { total: 4, earliest: 0 } }),
       job({ id: 'j2b' as JobView['id'], status: 'completed', exitCode: 2, finishedAt: 1_700_000_003_000, output: { total: 4, earliest: 0 } }),
       job({ id: 'j2c' as JobView['id'], status: 'completed', exitCode: 3, detail: 'exit code: 3', finishedAt: 1_700_000_003_000 }),
@@ -77,7 +77,7 @@ describe('jobActivities', () => {
       status: 'running',
       weight: undefined,
       action: { kind: 'expand' },
-      details: { title: 'workflow 任务', statusText: zh['status.running'], usage: undefined },
+      details: { title: 'deploy 任务', statusText: zh['status.running'], usage: undefined },
     })
     expect(rows[4]).toMatchObject({
       id: 'j2a',
@@ -123,6 +123,24 @@ describe('jobActivities', () => {
       weight: 0,
       action: undefined,
       details: { title: zh['hover.title.bash'], statusText: zh['status.failed'], usage: { durationMs: 0 } },
+    })
+  })
+
+  it('uses job description as row text and hover title when present, falling back to label and kind title', () => {
+    const stopHandler = vi.fn(() => async () => true)
+    const rows = jobActivities([
+      job({ id: 'described' as JobView['id'], label: 'pnpm run build', description: 'Build workspace packages' }),
+      job({ id: 'plain' as JobView['id'], label: 'pnpm run test' }),
+    ], { mayKill: false, stopHandler, t })
+    expect(rows[0]).toMatchObject({
+      id: 'described',
+      text: 'Build workspace packages',
+      details: { title: 'Build workspace packages' },
+    })
+    expect(rows[1]).toMatchObject({
+      id: 'plain',
+      text: 'pnpm run test',
+      details: { title: zh['hover.title.bash'] },
     })
   })
 })

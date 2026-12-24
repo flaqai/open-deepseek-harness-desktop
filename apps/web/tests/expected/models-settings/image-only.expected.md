@@ -50,7 +50,6 @@
           - button "推理等级说明": "?"
           - switch "推理等级 1" [checked]
           - combobox "档位 1":
-            - option "off"
             - option "minimal"
             - option "low" [selected]
             - option "medium"
@@ -61,7 +60,6 @@
             - text: low
           - button "删除档位 low"
           - combobox "档位 2":
-            - option "off"
             - option "minimal"
             - option "medium"
             - option "high" [selected]
@@ -71,6 +69,16 @@
             - /placeholder: high
             - text: deep
           - button "删除档位 high"
+          - combobox "档位 3":
+            - option "off" [selected]
+            - option "minimal"
+            - option "medium"
+            - option "xhigh"
+            - option "max"
+          - textbox "off API 参数值":
+            - /placeholder: 可选
+            - text: none
+          - button "删除档位 off"
           - button "添加档位"
         - button "添加模型"
       - region "高级设置":
@@ -78,3 +86,9 @@
       - button "取消"
       - button "保存"
   - button "添加模型提供商"
+  - region "辅助模型":
+    - heading "辅助模型" [level=3]
+    - paragraph: 辅助模型用于生成会话标题、自动审查等任务。你可以在对应插件的设置里为某项任务单独选模型。
+    - text: 默认辅助模型
+    - button "默认辅助模型": 自动
+    - button "默认辅助模型 · 推理等级" [disabled]: 默认

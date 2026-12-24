@@ -1,6 +1,7 @@
 /** Single-use, installed Windows update. The renderer can select a release, never a program or arguments. */
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { DesktopReleaseDownloader } from './release-downloader.ts'
 import type { DesktopReleaseStatus } from './release-checker.ts'
@@ -31,9 +32,48 @@ export function matchesUpdate(release: DesktopReleaseStatus, version: unknown, t
     && (release.source ?? 'github') === source
 }
 
+// Flip only after native installer, upgrade, rollback and CLI qualification on Windows ARM64.
+const WINDOWS_ARM64_MIGRATION_QUALIFIED = false
+
+/**
+ * Restrict manual migration offers to installed x64 applications emulated on ARM Windows.
+ * @param platform - Running operating system.
+ * @param arch - Process architecture.
+ * @param translated - Electron translation detection.
+ * @param installed - Whether the registered installer flow is available.
+ * @param qualified - Release gate, independent of device eligibility.
+ * @returns Whether to offer a manual download alongside same-architecture updates.
+ */
+export function supportsWindowsArm64Migration(
+  platform: NodeJS.Platform, arch: string, translated: boolean, installed: boolean, qualified = WINDOWS_ARM64_MIGRATION_QUALIFIED,
+): boolean {
+  return qualified && installed && platform === 'win32' && arch === 'x64' && translated
+}
+
+/**
+ * Check declared platform restrictions of installed direct dependencies, without loading plugin code.
+ * @param home - Active Desktop home.
+ * @returns False when a required package explicitly excludes ARM64 or has no matching terminal prebuild.
+ */
+export async function windowsArm64DependenciesCompatible(home: string): Promise<boolean> {
+  const root = join(home, 'profiles', 'web')
+  const profile = JSON.parse(await readFile(join(root, 'package.json'), 'utf8')) as {
+    dependencies?: Record<string, unknown>
+    devDependencies?: Record<string, unknown>
+  }
+  for (const name of Object.keys({ ...profile.dependencies, ...profile.devDependencies })) {
+    if (!/^(?:@[a-z0-9_~-][a-z0-9._~-]*\/)?[a-z0-9_~-][a-z0-9._~-]*$/iu.test(name)) return false
+    const directory = join(root, 'node_modules', name)
+    const { cpu } = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8')) as { cpu?: string[] }
+    if (cpu && (cpu.includes('!arm64') || (cpu.some(value => !value.startsWith('!')) && !cpu.includes('arm64')))) return false
+  }
+  const terminal = join(root, 'node_modules', 'node-pty', 'prebuilds')
+  return !existsSync(join(terminal, 'win32-x64')) || existsSync(join(terminal, 'win32-arm64'))
+}
+
 /** ZIP builds have no adjacent uninstaller. The helper additionally validates the registration. */
 export function supportsWindowsUpdate(packaged: boolean, executable: string, resources: string): boolean {
-  return packaged && process.platform === 'win32' && process.arch === 'x64'
+  return packaged && process.platform === 'win32' && (process.arch === 'x64' || process.arch === 'arm64')
     && existsSync(join(dirname(executable), 'Uninstall Open DeepSeek Harness Desktop.exe'))
     && existsSync(join(resources, 'windows-update.ps1'))
 }

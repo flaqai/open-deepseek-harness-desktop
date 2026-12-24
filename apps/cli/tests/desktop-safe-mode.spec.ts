@@ -46,6 +46,12 @@ it.each([true, false])('applies only model preferences to private configuration 
     '  config: {providers: {bad: {__jsExpr: unsafe}}}',
     '- id: llm-deepseek',
     '  config: {apiKey: embedded}',
+    '- id: auxiliary-model-session-title',
+    '  config: {model: {provider: other, model: paid}}',
+    '- id: product-analytics',
+    '  config: {enabled: true}',
+    '- id: session-log-deepseek',
+    '  config: {enabled: true}',
     '- id: schedule',
     '  disabled: false',
   ].join('\n')
@@ -58,6 +64,12 @@ it.each([true, false])('applies only model preferences to private configuration 
   expect(active).toContain('preset-desktop-repair')
   expect(active.includes('preset-standard')).toBe(!isolated)
   for (const id of ['user-plugin', 'schedule', 'ui-schedule', 'remote-connection', 'cua-runtime']) expect(active).not.toContain(id)
+  for (const id of ['product-analytics', 'desktop-product-telemetry', 'session-log-deepseek', 'session-telemetry-otel']) {
+    expect(active).not.toContain(id)
+  }
+  for (const slot of ['session-title', 'timeline-report', 'translation', 'auto-review']) {
+    expect(entries.find(row => row.id === `auxiliary-model-${slot}`)?.config).toMatchObject({ model: 'primary' })
+  }
   rmSync(root, { recursive: true })
   expect(readFileSync(file, 'utf8')).toBe(source)
 })

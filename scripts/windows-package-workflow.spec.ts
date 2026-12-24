@@ -28,29 +28,29 @@ const smoke = workflow.jobs['windows-smoke']!
 it('requires explicit manual target selection and native Windows runners', () => {
   expect(Object.keys(workflow.on)).toEqual(['workflow_dispatch'])
   expect(workflow.on.workflow_dispatch!.inputs.target!.required).toBe(true)
-  expect(workflow.on.workflow_dispatch!.inputs.target!.options).toContain('windows-x64')
+  expect(workflow.on.workflow_dispatch!.inputs.target!.options).toEqual(expect.arrayContaining(['windows-x64', 'windows-arm64']))
   expect(workflow.concurrency['cancel-in-progress']).toBe(false)
   expect(workflow.permissions.contents).toBe('read')
   for (const job of [build, smoke]) {
-    expect(job['runs-on']).toMatch(/^windows-/u)
+    expect(job['runs-on']).toContain("matrix.arch == 'arm64' && 'windows-11-arm' || 'windows-2025'")
     expect(job.steps.find(step => step.uses?.startsWith('actions/checkout@'))?.with)
       .toMatchObject({ 'persist-credentials': false })
   }
 })
 
 it('builds from the community runtime and qualifies the installed candidate before final upload', () => {
-  const prepare = build.steps.findIndex(step => step.run === 'node apps/desktop/scripts/prepare-windows-runtime.mjs')
+  const prepare = build.steps.findIndex(step => step.run === 'node apps/desktop/scripts/prepare-windows-runtime.mjs ${{ matrix.arch }}')
   const packageIndex = build.steps.findIndex(step => step.name === 'Build Windows installer and extract-and-run ZIP')
   expect(prepare).toBeGreaterThanOrEqual(0)
   expect(packageIndex).toBeGreaterThan(prepare)
-  expect(build.steps[packageIndex]!.run).toContain('--win nsis zip --x64 --publish never')
+  expect(build.steps[packageIndex]!.run).toContain('--win nsis zip --${{ matrix.arch }} --publish never')
   expect(smoke.needs).toEqual(expect.arrayContaining(['windows', 'windows-preflight']))
   const qualification = smoke.steps.findIndex(step => step.run === 'pwsh -NoLogo -NoProfile -NonInteractive -File apps/desktop/scripts/windows-qualification-host.ps1 -Privilege ${{ matrix.privilege }}')
   const upload = smoke.steps.findIndex(step => step.name === 'Publish qualified Windows artifact')
   expect(qualification).toBeGreaterThanOrEqual(0)
   expect(upload).toBeGreaterThan(qualification)
   expect(smoke.steps[upload]!.if).toBe("${{ matrix.scenario == 'fresh' }}")
-  expect(smoke.steps[upload]!.with?.path).toContain('.artifacts/desktop-windows/DeepSeek-Harness-windows-x64.exe')
+  expect(smoke.steps[upload]!.with?.path).toContain('.artifacts/desktop-windows/DeepSeek-Harness-windows-${{ matrix.arch }}.exe')
   expect(smoke.steps[upload]!.with?.['if-no-files-found']).toBe('error')
 })
 

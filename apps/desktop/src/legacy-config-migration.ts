@@ -67,6 +67,116 @@ function blockBridgePatch(source: string): string {
   return source.slice(0, start) + block.split('\n').join(`${newline}  `) + source.slice(end)
 }
 
+// Only rewrite the shipped delegation wrapper. A user's custom group can
+// contain unrelated scopes, so never flatten it on the strength of its id.
+function migratePresetPlugins(plugins: unknown): boolean {
+  if (!isSeq(plugins)) return false
+  let changed = false
+  for (const [index, plugin] of plugins.items.entries()) {
+    if (!isMap(plugin)) continue
+    const config = plugin.get('config', true)
+    if (plugin.get('name') === '@deepseek-ai/dsh-agent-tool-presentation' && isMap(config)
+      && config.items.length === 1 && !config.anchor) {
+      const mode = config.get('mode', true)
+      if (isScalar(mode) && !mode.tag && (mode.value === 'native' || mode.value === 'ptc')) {
+        plugin.set('name', `@deepseek-ai/dsh-tool-registry-${mode.value}`)
+        plugin.delete('config')
+        changed = true
+      }
+    }
+    if (plugin.get('id') !== 'delegation' || plugin.get('name') !== 'cordis:group'
+      || plugin.get('group') !== true || plugin.items.length !== 5 || plugin.anchor
+      || !isSeq(config) || config.anchor) continue
+    const isolate = plugin.get('isolate', true)
+    if (!isMap(isolate) || isolate.items.length !== 1 || isolate.get('workflowEngine') !== true) continue
+    const names = ['tool-subagent-control', 'tool-subagent', 'tool-subagent', 'workflow-ptc', 'tool-workflow']
+    if (config.items.length !== names.length || !config.items.every((child, i) => isMap(child)
+      && child.get('name') === `@deepseek-ai/dsh-${names[i]}`
+      && child.get('id') === (i === 2 ? 'tool-subagent-fork' : names[i]))) continue
+    plugins.items.splice(index, 1, ...config.items.slice(0, 3))
+    changed = true
+  }
+  return changed
+}
+
+/** Migrate explicit legacy routes only. Leave absent choices to the new runtime defaults. */
+function migrateModelAndPresetRows(document: Document, reject: (row: string) => void): boolean {
+  const root = document.contents
+  if (!isSeq(root)) return false
+  const rows = root.items.flatMap((row) => {
+    if (!isMap(row)) return []
+    const insert = row.get('insert', true)
+    return isSeq(insert) ? [row, ...insert.items.filter(item => isMap(item))] : [row]
+  })
+  let changed = false
+  const slots = new Map<string, Record<string, unknown>>()
+  function route(task: string, config: Record<string, unknown>): void {
+    const id = `auxiliary-model-${task}`
+    if (rows.some(row => row.get('id') === id)
+      || (slots.has(id) && JSON.stringify(slots.get(id)) !== JSON.stringify(config))) {
+      reject(id)
+      return
+    }
+    slots.set(id, config)
+  }
+  for (const row of rows) {
+    const id = row.get('id', true)
+    const config = row.get('config', true)
+    if (!isScalar(id) || id.tag || typeof id.value !== 'string' || !isMap(config)) continue
+    const key = id.value
+    if (row.get('name') === '@deepseek-ai/dsh-agent-preset' || key.startsWith('preset-')) {
+      if (migratePresetPlugins(config.get('plugins', true))) changed = true
+      continue
+    }
+    const literal = (field: string): string | undefined => {
+      const value = config.get(field, true)
+      return isScalar(value) && !value.tag && !value.anchor && typeof value.value === 'string' && value.value.trim()
+        ? value.value : undefined
+    }
+    if ((key === 'session-title-llm' || key === 'optional-session-title-all-prompts')
+      && (config.has('provider') || config.has('model'))) {
+      const provider = literal('provider')
+      const model = literal('model')
+      if (!provider || !model || config.anchor) { reject(key); continue }
+      route('session-title', { model: { provider, model } })
+      config.delete('provider')
+      config.delete('model')
+      changed = true
+    }
+    if (key === 'timeline-experimental' && config.has('reportReasoningEffort')) {
+      const reasoningEffort = literal('reportReasoningEffort')
+      if (!reasoningEffort || config.anchor) { reject(key); continue }
+      route('timeline-report', { model: 'primary', reasoningEffort })
+      config.delete('reportReasoningEffort')
+      changed = true
+    }
+    if (key !== 'translator' && key !== 'cot-translation') continue
+    const provider = literal('provider')
+    if (provider === 'deepseek-account' || provider === 'deepseek-official') {
+      if (config.anchor) { reject(key); continue }
+      route('translation', { model: { provider, model: 'deepseek-flash' }, reasoningEffort: 'off' })
+      config.set('provider', 'llm')
+      changed = true
+    }
+    if (key !== 'translator') continue
+    for (const suffix of ['TimeoutMs', 'MaxOutputTokens']) {
+      const oldKey = `deepseek${suffix}`
+      const newKey = `llm${suffix}`
+      if (!config.has(oldKey)) continue
+      const value = config.get(oldKey, true)
+      if (config.anchor || config.has(newKey) || !isScalar(value) || value.tag || typeof value.value !== 'number') {
+        reject(key)
+        continue
+      }
+      config.set(newKey, value)
+      config.delete(oldKey)
+      changed = true
+    }
+  }
+  for (const [id, config] of slots) root.add(document.createNode({ id, config }))
+  return changed
+}
+
 /**
  * Check other Profiles before migrating their shared home patch under the Web mutation lease.
  * @param home Active data directory containing Profile mutation leases.
@@ -142,7 +252,10 @@ export async function inspectLegacyConfig(home: string, activeHome: string, tool
       const children = node.items.map(pair => visit(pair.value))
       return changed || children.some(Boolean)
     }
-    const legacyChanged = visit(document.contents)
+    const migrated = migrateModelAndPresetRows(document, (row) => {
+      issues.push({ code: 'desktop.legacy-config-invalid', file, row })
+    })
+    const legacyChanged = visit(document.contents) || migrated
     let after = legacyChanged ? String(document) : before
     if (file === 'profiles/web/cordis.patch.yml') after = blockBridgePatch(after)
     if (after !== before) changes.push({ file, before, after })

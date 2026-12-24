@@ -626,6 +626,42 @@ describe('profile composition inspection', () => {
     expect(() => resolveProfileLoaderModule(profileDir, packageName)).toThrow(SyntaxError)
   })
 
+  it.each([
+    ['@deepseek-ai/dsh-agent', 'agentCarrier'],
+    ['@deepseek-ai/dsh-subagent', 'parentAgentOptionsForDelegation'],
+  ] as const)('disables only proven imports of removed %s exports', (sdk, removed) => {
+    const { anchor } = stageHarness()
+    const manifest = JSON.parse(readFileSync(anchor, 'utf8')) as { dependencies: Record<string, string> }
+    const sdkDir = join(dirname(anchor), 'node_modules', sdk)
+    manifest.dependencies[sdk] = '0.4.0-alpha.1'
+    writeManifest(anchor, manifest)
+    writeManifest(join(sdkDir, 'package.json'), { name: sdk, version: '0.4.0-alpha.1', exports: './index.js' })
+    writeFileSync(join(sdkDir, 'index.js'), 'export const available = true\n')
+    const home = temporaryDirectory('dsh-retired-api-')
+    const profileDir = resolveProfileDir('web', home)
+    initProfile(profileDir, [])
+    const name = 'fixture-old-exports'
+    const dir = join(profileDir, 'node_modules', name)
+    writeManifest(join(dir, 'package.json'), {
+      name, version: '1.0.0', exports: './index.js', dsh: { bundle: { patch: './cordis.patch.yml' } },
+    })
+    writeFileSync(join(dir, 'cordis.patch.yml'), `- insert:\n  - id: old-api\n    name: ${name}\n`)
+    writeProfileManifest(profileDir, { dependencies: { [name]: '1.0.0' }, dsh: { profile: { bundles: [name] } } })
+    const options = { binName: 'test', profile: 'web', installAnchor: anchor, home }
+    // Bind the actual runtime SDK in preference to the test runner's NODE_PATH.
+    mkdirSync(join(dir, 'node_modules', '@deepseek-ai'), { recursive: true })
+    symlinkSync(sdkDir, join(dir, 'node_modules', sdk), 'junction')
+    writeFileSync(join(dir, 'index.js'), `import { available as ${removed} } from '${sdk}'\n`)
+    expect(inspectUnresolvableProfileBundleEntries(options)).toEqual([])
+    writeFileSync(join(dir, 'index.js'), `import { ${removed} as legacy } from '${sdk}'\n`)
+    expect(inspectUnresolvableProfileBundleEntries(options)).toMatchObject([
+      { missingModule: sdk, missingExport: removed, rootPackage: name },
+    ])
+    expect(repairProfileDependencies({ ...options, runPackageManager: () => ({ exitCode: 0 }) })).toMatchObject({
+      status: 'quarantined', issues: [{ code: 'loader.dependency-unavailable', evidence: [expect.stringContaining(removed)] }],
+    })
+  })
+
   it('accepts a static peer supplied by the installation runtime but not the Profile', async () => {
     const { anchor } = stageHarness()
     const runtimeVersion = getDshRuntimeVersion()
@@ -948,7 +984,7 @@ describe('profile composition inspection', () => {
   it('still reports an optional bundle missing from the installation as orphaned', () => {
     const { anchor } = stageHarness()
     const home = temporaryDirectory('dsh-health-home-')
-    const packageName = OPTIONAL_BUNDLES[0]!
+    const packageName = OPTIONAL_BUNDLES[0]
     const profileDir = resolveProfileDir('web', home)
     initProfile(profileDir, ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', packageName])
     const installation = JSON.parse(readFileSync(anchor, 'utf8')) as { dependencies: Record<string, string> }
@@ -1025,7 +1061,7 @@ describe('profile composition inspection', () => {
   it('does not restore an optional bundle quarantined for a real load failure', () => {
     const { anchor } = stageHarness()
     const home = temporaryDirectory('dsh-health-home-')
-    const packageName = OPTIONAL_BUNDLES[0]!
+    const packageName = OPTIONAL_BUNDLES[0]
     const profileDir = resolveProfileDir('web', home)
     initProfile(profileDir, ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app'])
     const installation = JSON.parse(readFileSync(anchor, 'utf8')) as { dependencies: Record<string, string> }

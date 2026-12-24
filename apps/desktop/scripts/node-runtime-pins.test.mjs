@@ -18,6 +18,10 @@ test('pins the official Node 24.22.3 desktop runtime archives', () => {
       name: 'node-v24.22.3-linux-x64.tar.gz',
       sha256: '061ec3e3062115705b56b51fa9cc330ab50d34b6969387d4e4b1a50c6809acc2',
     },
+    'win32-arm64': {
+      name: 'node-v24.22.3-win-arm64.zip',
+      sha256: 'b3cc74a295b39d4f273271e96f58c06dd2b35757ca12abec64c7d0598b434f14',
+    },
     'win32-x64': {
       name: 'node-v24.22.3-win-x64.zip',
       sha256: 'e612af99f626ab415ea225af6bce5c971feb448cb5cae250bb1c3fa50c5f7d9f',
@@ -35,6 +39,7 @@ test('keeps every runtime digest in canonical SHA-256 form', () => {
     'darwin-arm64',
     'darwin-x64',
     'linux-x64',
+    'win32-arm64',
     'win32-x64',
   ])
   for (const archive of Object.values(nodeRuntimeArchivesByTarget)) {
@@ -44,7 +49,7 @@ test('keeps every runtime digest in canonical SHA-256 form', () => {
 })
 
 test('keeps both workspace runtime locks and first-deployment validation on the packaged Node', async () => {
-  const targets = { 'mac-arm64': 'darwin-arm64', 'mac-x64': 'darwin-x64', 'win-x64': 'win32-x64', 'linux-x64': 'linux-x64' }
+  const targets = { 'mac-arm64': 'darwin-arm64', 'mac-x64': 'darwin-x64', 'win-arm64': 'win32-arm64', 'win-x64': 'win32-x64', 'linux-x64': 'linux-x64' }
   for (const path of ['./primary-runtime-lock.json', '../../../scripts/primary-runtime/lock.json']) {
     const lock = JSON.parse(await readFile(new URL(path, import.meta.url), 'utf8'))
     assert.equal(lock.nodeVersion, nodeVersion, path)

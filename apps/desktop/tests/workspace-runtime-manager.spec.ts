@@ -70,6 +70,7 @@ async function fixture(options: {
       'darwin-x64': { ...artifact, target: 'darwin-x64' },
       'linux-x64': { ...artifact, target: 'linux-x64' },
       'win32-x64': { ...artifact, target: 'win32-x64' },
+      'win32-arm64': { ...artifact, target: 'win32-arm64' },
     },
   }
   let home = join(root, 'home-one')
