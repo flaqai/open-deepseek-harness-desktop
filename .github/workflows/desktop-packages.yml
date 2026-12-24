@@ -305,13 +305,11 @@ jobs:
         run: pnpm exec tsx apps/desktop/scripts/prepare-workspace-runtime.ts win-${{ matrix.arch }}
 
       - uses: actions/setup-dotnet@v5
-        if: matrix.arch == 'arm64'
         with:
           dotnet-version: '10.0.x'
 
-      - name: Build native ARM64 CUA helper
-        if: matrix.arch == 'arm64'
-        run: pnpm --dir packages/computer-use/cua-windows run build:native:arm64
+      - name: Build Windows CUA helper for the native target
+        run: pnpm --dir packages/computer-use/cua-windows run build:native:${{ matrix.arch }}
 
       - name: Deploy Windows runtime
         run: node apps/desktop/scripts/prepare-windows-runtime.mjs ${{ matrix.arch }}

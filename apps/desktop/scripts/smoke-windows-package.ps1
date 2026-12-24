@@ -403,8 +403,9 @@ try {
     $handoff.Kill($true)
     throw 'Silent update preflight timed out.'
   }
-  if ($handoff.ExitCode -ne 0 -or $probeOut.GetAwaiter().GetResult().Trim() -cne 'READY' -or $app.HasExited) {
-    throw "Silent update cancellation failed. $($probeError.GetAwaiter().GetResult())"
+  $handshake = $probeOut.GetAwaiter().GetResult().Trim()
+  if ($handoff.ExitCode -ne 0 -or $handshake -cne 'READY' -or $app.HasExited) {
+    throw "Silent update cancellation failed (exit=$($handoff.ExitCode), ready=$($handshake -ceq 'READY'), desktopExited=$($app.HasExited)). $($probeError.GetAwaiter().GetResult())"
   }
   Write-Host 'Installed update helper verified the package and cancelled without stopping Desktop.'
   Start-SmokePhase -Name 'process-guard'

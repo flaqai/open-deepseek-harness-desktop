@@ -65,6 +65,7 @@ try {
   Start-Process -FilePath $Executable -WorkingDirectory $directory
 } catch {
   $failure = $_.Exception.Message
+  [Console]::Error.WriteLine($failure)
   try { Add-Content -LiteralPath (Join-Path $cache 'update.log') -Value "$(Get-Date -Format o) $failure" -Encoding UTF8 } catch {}
   if ($authorized) { Start-Process -FilePath (Join-Path $env:SystemRoot 'explorer.exe') -ArgumentList ('"' + $cache + '"') }
   exit 1

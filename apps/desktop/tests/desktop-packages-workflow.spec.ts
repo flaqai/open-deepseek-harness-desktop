@@ -199,7 +199,7 @@ describe('desktop package workflow bundled plugins', () => {
       expect(job?.strategy?.matrix.arch).toContain('["x64","arm64"]')
       expect(job?.steps?.find(step => step.uses?.startsWith('actions/setup-node@'))?.with?.architecture).toBe('${{ matrix.arch }}')
     }
-    expect(build?.steps?.some(step => step.run?.includes('build:native:arm64'))).toBe(true)
+    expect(build?.steps?.some(step => step.run?.includes('build:native:${{ matrix.arch }}'))).toBe(true)
     expect(build?.needs).toEqual(['bundled-plugins', 'windows-preflight'])
     expect(preflight?.if).toContain("inputs.target == 'windows-x64'")
     expect(preflight?.steps?.some(step => (

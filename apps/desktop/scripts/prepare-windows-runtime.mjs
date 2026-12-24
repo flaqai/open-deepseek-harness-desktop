@@ -473,16 +473,17 @@ await stageNodeRuntime()
 await stagePackageManager()
 verifyPreinstalledBrowserProviders(harnessRoot)
 verifyPreinstalledComputerUse(harnessRoot)
-if (arch === 'arm64') {
+{
   const provider = join(harnessRoot, 'node_modules', '@deepseek-ai', 'dsh-cua-windows')
   if (!existsSync(join(provider, 'package.json'))) throw new Error('Missing Windows CUA provider')
   const bin = join(provider, 'native', 'bin')
-  await rm(join(bin, 'win-x64'), { recursive: true, force: true })
-  const source = join(repositoryRoot, 'packages/computer-use/cua-windows/native/bin/win-arm64')
-  await cp(source, join(bin, 'win-arm64'), { recursive: true })
-  const helper = await readFile(join(bin, 'win-arm64', 'dsh-cua-windows.exe'))
+  const helperTarget = `win-${arch}`
+  const source = join(repositoryRoot, 'packages', 'computer-use', 'cua-windows', 'native', 'bin', helperTarget)
+  const helper = await readFile(join(source, 'dsh-cua-windows.exe'))
   if (!matchingArchitecture(helper, { platform: 'win32', arch })) {
-    throw new Error('Expected Windows ARM64 CUA helper')
+    throw new Error(`Expected Windows ${arch} CUA helper`)
   }
+  await rm(bin, { recursive: true, force: true })
+  await cp(source, join(bin, helperTarget), { recursive: true })
 }
 await verifyRuntime(officeEngine)
