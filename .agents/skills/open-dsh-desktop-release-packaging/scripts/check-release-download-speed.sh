@@ -82,7 +82,7 @@ else
   else
     endpoint="repos/$repository/actions/artifacts?per_page=100"
   fi
-  records=$(gh api "$endpoint" --jq '.artifacts[] | select(.expired == false) | select(.name | test("^desktop-(windows-x64|macos-arm64|macos-x64|linux-x64)$")) | [.name, (.id | tostring), (.size_in_bytes | tostring), (.expired | tostring), (.workflow_run.id | tostring), .created_at] | @tsv')
+  records=$(gh api "$endpoint" --jq '.artifacts[] | select(.expired == false) | select(.name | test("^desktop-(windows-(x64|arm64)|macos-arm64|macos-x64|linux-x64)$")) | [.name, (.id | tostring), (.size_in_bytes | tostring), (.expired | tostring), (.workflow_run.id | tostring), .created_at] | @tsv')
   if [[ -n "$artifact_name" ]]; then
     records=$(printf '%s\n' "$records" | awk -F '\t' -v name="$artifact_name" '$1 == name')
   fi

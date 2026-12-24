@@ -2,12 +2,17 @@
 set -euo pipefail
 
 usage() {
-  echo "usage: $0 [--macos-only|--legacy-seven] <release-directory>" >&2
+  echo "usage: $0 [--macos-only|--legacy-seven|--windows-arm64] <release-directory>" >&2
   exit 2
 }
 
 macos_only=0
 legacy_seven=0
+windows_arm64=0
+if [[ $# -eq 2 && $1 == --windows-arm64 ]]; then
+  windows_arm64=1
+  shift
+fi
 if [[ $# -eq 2 && $1 == --legacy-seven ]]; then
   legacy_seven=1
   shift
@@ -33,6 +38,9 @@ if [[ "$legacy_seven" == 1 ]]; then
 fi
 if [[ "$macos_only" == 1 ]]; then
   installers=(DeepSeek-Harness-macos-arm64.dmg DeepSeek-Harness-macos-arm64.zip DeepSeek-Harness-macos-x64.dmg DeepSeek-Harness-macos-x64.zip)
+fi
+if [[ "$windows_arm64" == 1 ]]; then
+  installers+=(DeepSeek-Harness-windows-arm64.exe DeepSeek-Harness-windows-arm64.zip)
 fi
 expected=("${installers[@]}" SHA256SUMS)
 

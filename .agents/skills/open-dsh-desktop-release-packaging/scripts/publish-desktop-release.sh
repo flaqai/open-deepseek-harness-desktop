@@ -55,6 +55,11 @@ installers=(
   DeepSeek-Harness-windows-x64.exe
   DeepSeek-Harness-windows-x64.zip
 )
+verify_args=()
+if [[ "$version" == 0.4.0-alpha.1 || -f "$release_directory/DeepSeek-Harness-windows-arm64.exe" || -f "$release_directory/DeepSeek-Harness-windows-arm64.zip" ]]; then
+  installers+=(DeepSeek-Harness-windows-arm64.exe DeepSeek-Harness-windows-arm64.zip)
+  verify_args=(--windows-arm64)
+fi
 assets=("${installers[@]}" SHA256SUMS)
 
 asset_path() {
@@ -72,7 +77,7 @@ done
 [[ -n "$title" ]] || { echo "Release title must not be empty" >&2; exit 1; }
 [[ -f "$notes_file" && -s "$notes_file" && ! -L "$notes_file" ]] || { echo "notes file must be a non-empty regular file: $notes_file" >&2; exit 1; }
 
-"$script_directory/verify-release-directory.sh" "$release_directory"
+"$script_directory/verify-release-directory.sh" ${verify_args[@]+"${verify_args[@]}"} "$release_directory"
 remote_sha=$(gh api "repos/$repository/commits/$source_sha" --jq .sha)
 [[ "$remote_sha" == "$source_sha" ]] || { echo "remote commit does not match $source_sha" >&2; exit 1; }
 

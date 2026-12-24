@@ -71,6 +71,32 @@ const wrongMetadataFetch = async (input, init) => {
 await assert.rejects(verifyCnbDesktopRelease({ tag, releaseDirectory: directory, metadataDirectory,
   fetchImpl: wrongMetadataFetch, now: new Date('2026-09-17T02:00:00.000Z') }), /metadata identity mismatch/u)
 
+const armTag = 'odsh-v0.4.0-alpha.1'
+const armAssets = assets.map(asset => ({ ...asset, url: asset.url.replace(tag, armTag) }))
+const armChecksums = [...checksums]
+for (const name of ['DeepSeek-Harness-windows-arm64.exe', 'DeepSeek-Harness-windows-arm64.zip']) {
+  const bytes = Buffer.from(name)
+  const sha256 = createHash('sha256').update(bytes).digest('hex')
+  await writeFile(join(directory, name), bytes)
+  armChecksums.push(`${sha256}  ${name}`)
+  armAssets.push({ name, size: bytes.byteLength, sha256, url: assets[0].url.replace(tag, armTag).replace(assets[0].name, name) })
+}
+await writeFile(join(directory, 'SHA256SUMS'), `${armChecksums.join('\n')}\n`)
+const armFetch = async (input, init) => {
+  if (init?.method === 'HEAD') {
+    const asset = armAssets.find(candidate => candidate.url === String(input))
+    return new Response(null, { headers: { 'content-length': String(asset?.size ?? 0) } })
+  }
+  return Response.json({ ...index, releases: [{ ...index.releases[0], version: '0.4.0-alpha.1', tagName: armTag,
+    releaseUrl: index.releases[0].releaseUrl.replace(tag, armTag), assets: armAssets }] })
+}
+const armOptions = { tag: armTag, releaseDirectory: directory, fetchImpl: armFetch, now: new Date('2026-09-17T02:00:00.000Z') }
+assert.equal((await verifyCnbDesktopRelease(armOptions)).assets.length, 10)
+await rm(join(directory, 'DeepSeek-Harness-windows-arm64.zip'))
+await assert.rejects(verifyCnbDesktopRelease(armOptions), /exact current or historical installer set/u)
+await rm(join(directory, 'DeepSeek-Harness-windows-arm64.exe'))
+await writeFile(join(directory, 'SHA256SUMS'), `${checksums.join('\n')}\n`)
+
 const zipName = 'DeepSeek-Harness-windows-x64.zip'
 await rm(join(directory, zipName))
 await assert.rejects(verifyCnbDesktopRelease({ tag, releaseDirectory: directory, fetchImpl,

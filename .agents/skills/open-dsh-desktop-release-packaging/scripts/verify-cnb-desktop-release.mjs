@@ -46,8 +46,10 @@ export async function verifyCnbDesktopRelease({ tag, releaseDirectory, metadataD
   const expectedVersion = tag.replace(/^odsh-v/u, '')
   const resolvedDirectory = resolve(releaseDirectory)
   const entries = (await readdir(resolvedDirectory)).sort()
-  const installerNames = entries.includes('DeepSeek-Harness-windows-x64.zip')
+  const baseNames = entries.includes('DeepSeek-Harness-windows-x64.zip')
     ? INSTALLER_NAMES : INSTALLER_NAMES.filter(name => !name.endsWith('windows-x64.zip'))
+  const withArm64 = expectedVersion === '0.4.0-alpha.1' || entries.some(name => name.startsWith('DeepSeek-Harness-windows-arm64.'))
+  const installerNames = withArm64 ? [...INSTALLER_NAMES, 'DeepSeek-Harness-windows-arm64.exe', 'DeepSeek-Harness-windows-arm64.zip'] : baseNames
   const expectedEntries = [...installerNames, 'SHA256SUMS'].sort()
   if (JSON.stringify(entries) !== JSON.stringify(expectedEntries)) {
     throw new Error('local release directory must contain the exact current or historical installer set and SHA256SUMS')

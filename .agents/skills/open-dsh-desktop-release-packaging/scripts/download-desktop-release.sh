@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-  echo "usage: $0 [--replace-existing] [--source-sha <commit>] <owner/repo> <windows-run-id> <macos-run-id> <linux-run-id> | [--replace-existing] [--source-sha <commit>] --macos-only <owner/repo> <macos-run-id>" >&2
+  echo "usage: $0 [--replace-existing] [--source-sha <commit>] <owner/repo> <windows-run-id> <macos-run-id> <linux-run-id> [<windows-arm64-run-id>] | [--replace-existing] [--source-sha <commit>] --macos-only <owner/repo> <macos-run-id>" >&2
   exit 2
 }
 
@@ -23,10 +23,15 @@ if [[ $# -eq 3 && $1 == --macos-only ]]; then
   targets=(macos)
   verify_args=(--macos-only)
 else
-  [[ $# -eq 4 ]] || usage
+  [[ $# -eq 4 || $# -eq 5 ]] || usage
   repository=$1
   run_ids=("$2" "$3" "$4")
   targets=(windows-x64 macos linux-x64)
+  if [[ $# -eq 5 ]]; then
+    run_ids+=("$5")
+    targets+=(windows-arm64)
+    verify_args=(--windows-arm64)
+  fi
 fi
 script_directory=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 reuse_checker="$script_directory/check-release-platform-reuse.mjs"
@@ -324,7 +329,7 @@ for index in "${!run_ids[@]}"; do
 
   if [[ -n "$source_sha" ]]; then
     case "$target" in
-      windows-x64) reuse_platform=windows ;;
+      windows-x64|windows-arm64) reuse_platform=windows ;;
       macos) reuse_platform=macos ;;
       linux-x64) reuse_platform=linux ;;
     esac
@@ -341,6 +346,10 @@ for index in "${!run_ids[@]}"; do
     windows-x64)
       artifact_names=(desktop-windows-x64)
       expected=(DeepSeek-Harness-windows-x64.exe DeepSeek-Harness-windows-x64.zip)
+      ;;
+    windows-arm64)
+      artifact_names=(desktop-windows-arm64)
+      expected=(DeepSeek-Harness-windows-arm64.exe DeepSeek-Harness-windows-arm64.zip)
       ;;
     macos)
       artifact_names=(desktop-macos-arm64 desktop-macos-x64)
