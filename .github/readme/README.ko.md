@@ -12,9 +12,9 @@
 
 > [!IMPORTANT]
 >
-> **[v0.3.0-rc.3 출시](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.3.0-rc.3)** · [CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/odsh-v0.3.0-rc.3) · [SHA256SUMS](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.3/SHA256SUMS)
+> **[v0.4.0-alpha.1 출시](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.4.0-alpha.1)** · [CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/odsh-v0.4.0-alpha.1) · [SHA256SUMS](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.4.0-alpha.1/SHA256SUMS)
 >
-> [DeepSeek Harness `dsh-v0.3.0-rc.3`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.3) · DeepSeek 4.1-1017(DeepSeek-V4.1-Flash, 1017 업데이트)을 지원합니다.
+> [DeepSeek Harness `dsh-v0.4.0-alpha.1`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.0-alpha.1) · DeepSeek 4.1-1017(DeepSeek-V4.1-Flash, 1017 업데이트)을 지원합니다.
 
 Open DeepSeek Harness Desktop는 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)를 기반으로 하는 독립적인 커뮤니티 배포판입니다. 설치 프로그램에 Node.js, pnpm, Harness 런타임이 포함되어 모델 설정, 코딩 세션, 실행 기록, 플러그인과 Skill, 외부 코딩 도구 및 IM 봇을 별도 개발 환경 없이 사용할 수 있습니다.
 
@@ -22,10 +22,11 @@ Open DeepSeek Harness Desktop는 [DeepSeek Harness](https://github.com/deepseek-
 >
 > 이 저장소는 DeepSeek의 공식 제품이 아닙니다. 현재 프리뷰 단계이므로 데이터 형식, 플러그인 호환 정책, 설치 방식이 계속 변경될 수 있습니다.
 
-## 0.3.0-rc.3의 새로운 기능
+## 0.4.0-alpha.1의 새로운 기능
 
-- macOS와 Windows에서 공식 Computer Use가 기본으로 켜집니다. 내장 플러그인 설정에서 끌 수 있으며, 활성 상태이고 사용 가능한 기존 드라이버는 계속 사용합니다.
-- 플러그인 목록은 필요할 때 갱신합니다. 이전 데이터를 별도 데이터 디렉터리로 가져올 때 세션 첨부 파일도 복사합니다.
+- 공식 0.4.0-alpha.1을 반영해 하나의 작업 공간에 여러 폴더를 연결할 수 있습니다. 첫 마이그레이션 전에 핵심 데이터를 자동으로 백업하며, 대화와 첨부 파일도 포함할 수 있습니다.
+- 진단 자료를 민감 정보를 제거한 상태로 내보내거나 안전 모드에서 복구 도우미를 사용할 수 있습니다. 데스크톱과 웹의 사용 통계는 기본적으로 꺼져 있습니다.
+- Windows ARM64 네이티브 설치 프로그램과 휴대용 ZIP을 제공합니다. 앱 내 업데이트는 현재 아키텍처를 유지합니다.
 
 ## 현재 주요 기능
 
@@ -193,19 +194,20 @@ Cordis Context, Service, Symbol은 버전 번호뿐 아니라 물리 모듈의 �
 
 ## 다운로드 및 설치
 
-[GitHub Releases](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.3.0-rc.3)에서 운영체제에 맞는 파일을 다운로드하세요.
+[GitHub Releases](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.4.0-alpha.1)에서 운영체제에 맞는 파일을 다운로드하세요.
 
 | 운영체제 | 아키텍처 | 패키지 |
 | --- | --- | --- |
 | macOS | Apple Silicon arm64 | DeepSeek-Harness-macos-arm64.dmg |
 | macOS | Intel x64 | DeepSeek-Harness-macos-x64.dmg |
-| Windows | x64 | DeepSeek-Harness-windows-x64.exe |
+| Windows | x64 | [`DeepSeek-Harness-windows-x64.exe`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.4.0-alpha.1/DeepSeek-Harness-windows-x64.exe) / [`.zip`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.4.0-alpha.1/DeepSeek-Harness-windows-x64.zip) |
+| Windows | arm64 | [`DeepSeek-Harness-windows-arm64.exe`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.4.0-alpha.1/DeepSeek-Harness-windows-arm64.exe) / [`.zip`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.4.0-alpha.1/DeepSeek-Harness-windows-arm64.zip) |
 | Linux | Debian / Ubuntu x64 | DeepSeek-Harness-linux-x64.deb |
 | Linux | Fedora / RHEL x64 | DeepSeek-Harness-linux-x64.rpm |
 
 SHA256SUMS로 다운로드를 검증하세요. macOS 빌드는 ad-hoc 서명이고 공증되지 않았습니다. 차단되면 “시스템 설정 → 개인정보 보호 및 보안 → 그래도 열기”를 사용하세요. Windows에서는 서명되지 않았거나 새로 게시된 앱에 평판 경고가 나타날 수 있습니다.
 
-선택한 Release에 `DeepSeek-Harness-windows-x64.zip`이 있다면 전체를 별도 폴더에 압축 해제한 뒤 `Open DeepSeek Harness Desktop.exe`를 실행하세요. ZIP 버전은 설치가 필요 없으며 설치 레지스트리 항목이나 PATH를 자동 등록하지 않습니다. 설정과 기록은 표준 사용자 데이터 디렉터리에 저장되므로 ZIP 폴더를 옮겨도 함께 이동하지 않습니다. 기존 설치 폴더에 덮어 압축 해제하지 마세요. 공개된 0.2.2-rc.5에는 Windows ZIP도 포함됩니다.
+선택한 Release에 `DeepSeek-Harness-windows-x64.zip` 또는 `DeepSeek-Harness-windows-arm64.zip`이 있다면 전체를 별도 폴더에 압축 해제한 뒤 `Open DeepSeek Harness Desktop.exe`를 실행하세요. ZIP 버전은 설치가 필요 없으며 설치 레지스트리 항목이나 PATH를 자동 등록하지 않습니다. 설정과 기록은 표준 사용자 데이터 디렉터리에 저장되므로 ZIP 폴더를 옮겨도 함께 이동하지 않습니다. 기존 설치 폴더에 덮어 압축 해제하지 마세요. 공개된 0.2.2-rc.5에는 Windows ZIP도 포함됩니다.
 
 이전 프로그램 폴더를 수동으로 삭제하면 남은 설치 기록이 재설치를 막을 수 있습니다. 범용 복구 도구는 [`tools/windows-install-repair/`](../../tools/windows-install-repair/README.md)에 있으며, 도구가 포함된 Windows 빌드는 프로그램 폴더의 `resources/support/windows-install-repair/`에도 제공합니다. 이 앱의 등록 정보를 확인하고 사용자 동의를 받은 후 백업하여 복구하며, 설정·기록·프로그램 파일은 삭제하지 않습니다.
 

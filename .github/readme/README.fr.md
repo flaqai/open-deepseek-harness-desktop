@@ -12,9 +12,9 @@ Langues : [简体中文](../../README.md) · [English](README.en.md) · [日本�
 
 > [!IMPORTANT]
 >
-> **[v0.3.0-rc.3 est disponible](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.3.0-rc.3)** · [CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/odsh-v0.3.0-rc.3) · [SHA256SUMS](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.3/SHA256SUMS)
+> **[v0.4.0-alpha.1 est disponible](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.4.0-alpha.1)** · [CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/odsh-v0.4.0-alpha.1) · [SHA256SUMS](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.4.0-alpha.1/SHA256SUMS)
 >
-> [DeepSeek Harness `dsh-v0.3.0-rc.3`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.3) · Compatible avec DeepSeek 4.1-1017 (DeepSeek-V4.1-Flash, mise à jour 1017).
+> [DeepSeek Harness `dsh-v0.4.0-alpha.1`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.0-alpha.1) · Compatible avec DeepSeek 4.1-1017 (DeepSeek-V4.1-Flash, mise à jour 1017).
 
 Open DeepSeek Harness Desktop est une distribution indépendante et maintenue par la communauté de [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Les installateurs incluent Node.js, pnpm et le runtime Harness : configuration des modèles, sessions de code, traces d’exécution, plugins, Skills, outils de code externes et bots IM fonctionnent sans préparer un environnement de développement.
 
@@ -22,10 +22,11 @@ Open DeepSeek Harness Desktop est une distribution indépendante et maintenue pa
 >
 > Ce dépôt n’est pas un produit officiel de DeepSeek. Il reste en préversion ; formats de données, politiques de compatibilité et installation peuvent encore évoluer.
 
-## Nouveautés de 0.3.0-rc.3
+## Nouveautés de 0.4.0-alpha.1
 
-- Computer Use intégré est activé par défaut sous macOS et Windows. Il peut être désactivé dans les paramètres des plugins intégrés. Les pilotes existants restent utilisés s’ils sont activés et disponibles.
-- La liste des plugins s’actualise à la demande. L’importation des anciennes données dans un dossier distinct copie aussi les pièces jointes des sessions.
+- Intègre la version amont 0.4.0-alpha.1 et les espaces de travail à plusieurs dossiers. Les données essentielles sont sauvegardées avant la première migration. Les conversations et les pièces jointes peuvent aussi être incluses.
+- Le diagnostic peut exporter des données expurgées ou ouvrir l’assistant de réparation en mode sans échec. Les statistiques d’utilisation sont désactivées par défaut sur ordinateur et sur le Web.
+- Windows ARM64 dispose d’un programme d’installation natif et d’un ZIP portable. Les mises à jour intégrées conservent l’architecture actuelle.
 
 ## Principales fonctions actuelles
 
@@ -187,19 +188,20 @@ Modes système, clair, sombre, huit thèmes produit, huit illustrations intégr�
 
 ## Télécharger et installer
 
-Téléchargez le paquet adapté depuis [GitHub Releases](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.3.0-rc.3).
+Téléchargez le paquet adapté depuis [GitHub Releases](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.4.0-alpha.1).
 
 | Système | Architecture | Paquet |
 | --- | --- | --- |
 | macOS | Apple Silicon arm64 | DeepSeek-Harness-macos-arm64.dmg |
 | macOS | Intel x64 | DeepSeek-Harness-macos-x64.dmg |
-| Windows | x64 | DeepSeek-Harness-windows-x64.exe |
+| Windows | x64 | [`DeepSeek-Harness-windows-x64.exe`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.4.0-alpha.1/DeepSeek-Harness-windows-x64.exe) / [`.zip`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.4.0-alpha.1/DeepSeek-Harness-windows-x64.zip) |
+| Windows | arm64 | [`DeepSeek-Harness-windows-arm64.exe`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.4.0-alpha.1/DeepSeek-Harness-windows-arm64.exe) / [`.zip`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.4.0-alpha.1/DeepSeek-Harness-windows-arm64.zip) |
 | Linux | Debian / Ubuntu x64 | DeepSeek-Harness-linux-x64.deb |
 | Linux | Fedora / RHEL x64 | DeepSeek-Harness-linux-x64.rpm |
 
 Vérifiez les fichiers avec SHA256SUMS. Les builds macOS sont signés ad-hoc et non notariés ; si Gatekeeper bloque l’application, utilisez **Réglages Système → Confidentialité et sécurité → Ouvrir quand même**. Windows peut afficher un avertissement de réputation pour une build récente ou non signée.
 
-Si la Release choisie propose `DeepSeek-Harness-windows-x64.zip`, extrayez toute l’archive dans un dossier distinct et lancez `Open DeepSeek Harness Desktop.exe`. Cette version ne nécessite pas d’installation, ne crée pas d’entrées de registre d’installation et n’enregistre pas automatiquement PATH. La configuration et l’historique restent dans le dossier habituel de données utilisateur et ne suivent pas le dossier ZIP. N’extrayez pas le ZIP sur une installation existante. La version publiée `0.2.2-rc.5` fournit également le ZIP Windows.
+Si la Release choisie propose `DeepSeek-Harness-windows-x64.zip` ou `DeepSeek-Harness-windows-arm64.zip`, extrayez toute l’archive dans un dossier distinct et lancez `Open DeepSeek Harness Desktop.exe`. Cette version ne nécessite pas d’installation, ne crée pas d’entrées de registre d’installation et n’enregistre pas automatiquement PATH. La configuration et l’historique restent dans le dossier habituel de données utilisateur et ne suivent pas le dossier ZIP. N’extrayez pas le ZIP sur une installation existante. La version publiée `0.2.2-rc.5` fournit également le ZIP Windows.
 
 La suppression manuelle de l’ancien dossier du programme peut laisser des entrées qui bloquent la réinstallation. L’outil général de réparation se trouve dans [`tools/windows-install-repair/`](../../tools/windows-install-repair/README.md) ; les builds Windows qui l’incluent le fournissent aussi dans `resources/support/windows-install-repair/` à l’intérieur du dossier du programme. Il vérifie les entrées de cette application puis, après votre confirmation, les sauvegarde avant réparation ; il ne supprime ni configuration, ni historique, ni fichiers du programme.
 

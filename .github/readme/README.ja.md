@@ -16,9 +16,9 @@
 
 > [!IMPORTANT]
 >
-> **[v0.3.0-rc.3 を公開しました](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.3.0-rc.3)** · [CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/odsh-v0.3.0-rc.3) · [SHA256SUMS](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.3.0-rc.3/SHA256SUMS)
+> **[v0.4.0-alpha.1 を公開しました](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.4.0-alpha.1)** · [CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/odsh-v0.4.0-alpha.1) · [SHA256SUMS](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.4.0-alpha.1/SHA256SUMS)
 >
-> [DeepSeek Harness `dsh-v0.3.0-rc.3`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.3) · DeepSeek 4.1-1017（DeepSeek-V4.1-Flash、1017 更新）に対応。
+> [DeepSeek Harness `dsh-v0.4.0-alpha.1`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.0-alpha.1) · DeepSeek 4.1-1017（DeepSeek-V4.1-Flash、1017 更新）に対応。
 
 Open DeepSeek Harness Desktop は、[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) を基盤とする、コミュニティ運営の独立したデスクトップ配布版です。Node.js、pnpm、Harness ランタイムをインストーラーに同梱し、モデル設定、コーディングセッション、実行履歴、プラグイン、Skill、外部コーディングツール、IM ボットを一つのアプリで扱えます。
 
@@ -26,10 +26,11 @@ Open DeepSeek Harness Desktop は、[DeepSeek Harness](https://github.com/deepse
 >
 > 本リポジトリは DeepSeek の公式製品ではありません。現在もプレビュー段階であり、データ形式、互換性ポリシー、インストール方法は今後変更される可能性があります。
 
-## 0.3.0-rc.3 の新機能
+## 0.4.0-alpha.1 の新機能
 
-- macOS と Windows では公式の Computer Use が既定で有効です。内蔵プラグインの設定で無効にできます。既存のドライバーが有効で利用可能な場合は引き続き使用します。
-- プラグイン一覧は必要に応じて更新します。旧データを別のデータ領域に取り込む際に、セッションの添付ファイルもコピーします。
+- 上流の 0.4.0-alpha.1 に同期し、ワークスペースで複数のフォルダーを使えるようになりました。初回移行前に重要なデータを自動でバックアップします。会話と添付ファイルも含められます。
+- 診断情報を匿名化して書き出したり、セーフモードで修復アシスタントを起動したりできます。デスクトップ版と Web 版の利用状況の収集は既定で無効です。
+- Windows ARM64 向けにネイティブインストーラーとポータブル ZIP を提供します。アプリ内更新では現在のアーキテクチャを維持します。
 
 ## 現在の主な機能
 
@@ -206,19 +207,20 @@ Cordis の Context、Service、Symbol はバージョン番号だけでなく物
 
 ## ダウンロードとインストール
 
-[GitHub Releases](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.3.0-rc.3) から対象パッケージを入手してください。
+[GitHub Releases](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.4.0-alpha.1) から対象パッケージを入手してください。
 
 | OS | アーキテクチャ | パッケージ |
 | --- | --- | --- |
 | macOS | Apple Silicon arm64 | DeepSeek-Harness-macos-arm64.dmg |
 | macOS | Intel x64 | DeepSeek-Harness-macos-x64.dmg |
-| Windows | x64 | DeepSeek-Harness-windows-x64.exe |
+| Windows | x64 | [`DeepSeek-Harness-windows-x64.exe`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.4.0-alpha.1/DeepSeek-Harness-windows-x64.exe) / [`.zip`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.4.0-alpha.1/DeepSeek-Harness-windows-x64.zip) |
+| Windows | arm64 | [`DeepSeek-Harness-windows-arm64.exe`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.4.0-alpha.1/DeepSeek-Harness-windows-arm64.exe) / [`.zip`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.4.0-alpha.1/DeepSeek-Harness-windows-arm64.zip) |
 | Linux | Debian / Ubuntu x64 | DeepSeek-Harness-linux-x64.deb |
 | Linux | Fedora / RHEL x64 | DeepSeek-Harness-linux-x64.rpm |
 
 SHA256SUMS で完全性を確認してください。macOS 版は ad-hoc 署名で未公証です。Gatekeeper が阻止した場合は「システム設定 → プライバシーとセキュリティ → このまま開く」を使用してください。Windows では未署名・新規公開アプリの評価警告が出る場合があります。
 
-選択した Release に `DeepSeek-Harness-windows-x64.zip` がある場合は、全体を独立したフォルダーに展開して `Open DeepSeek Harness Desktop.exe` を実行できます。ZIP 版はインストール不要で、インストール用のレジストリ登録や PATH の自動登録を行いません。設定と履歴は通常のユーザーデータディレクトリに保存され、ZIP フォルダーを移動しても一緒には移動しません。既存のインストール先に上書き展開しないでください。公開済み 0.2.2-rc.5 には Windows ZIP も含まれています。
+選択した Release に `DeepSeek-Harness-windows-x64.zip` または `DeepSeek-Harness-windows-arm64.zip` がある場合は、全体を独立したフォルダーに展開して `Open DeepSeek Harness Desktop.exe` を実行できます。ZIP 版はインストール不要で、インストール用のレジストリ登録や PATH の自動登録を行いません。設定と履歴は通常のユーザーデータディレクトリに保存され、ZIP フォルダーを移動しても一緒には移動しません。既存のインストール先に上書き展開しないでください。公開済み 0.2.2-rc.5 には Windows ZIP も含まれています。
 
 旧プログラムフォルダーを手動で削除すると、残ったインストール記録によって再インストールできない場合があります。汎用修復ツールは [`tools/windows-install-repair/`](../../tools/windows-install-repair/README.md) にあります。このツールを含む Windows ビルドでは、プログラムフォルダー内の `resources/support/windows-install-repair/` にも配置されます。本アプリの登録情報を検証し、ユーザーの確認後にバックアップしてから修復します。設定、履歴、プログラムファイルは削除しません。
 
