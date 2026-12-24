@@ -42,6 +42,15 @@ test('plugin recovery can import the official bundle registry from the packaged 
   assert.equal(desktop.devDependencies['@deepseek-ai/dsh-official-bundles'], undefined)
 })
 
+test('credential recovery ships all provider peers as production dependencies of Electron', async () => {
+  const desktop = JSON.parse(await readFile(join(root, 'apps/desktop/package.json'), 'utf8'))
+  const credentials = JSON.parse(await readFile(join(root, 'packages/credentials/credentials-local/package.json'), 'utf8'))
+  assert.ok(desktop.dependencies[credentials.name])
+  for (const name of Object.keys(credentials.peerDependencies)) {
+    assert.ok(desktop.dependencies[name], `app.asar is missing credential recovery peer ${name}`)
+  }
+})
+
 test('the contract is colocated with its static source roots', () => {
   assert.equal(dirname(contractPath), join(root, 'apps/desktop/scripts'))
 })
