@@ -83,9 +83,11 @@ afterEach(async () => {
 
 describe('desktop Release downloader', () => {
   it.each([
-    ['darwin', 'arm64', installerName],
-    ['win32', 'x64', 'DeepSeek-Harness-windows-x64.exe'],
-  ] as const)('retains the CNB release through checks and refuses withdrawn installers on %s', async (platform, arch, name) => {
+    ['darwin', 'arm64', false, installerName],
+    ['darwin', 'x64', true, installerName],
+    ['darwin', 'x64', false, 'DeepSeek-Harness-macos-x64.dmg'],
+    ['win32', 'x64', false, 'DeepSeek-Harness-windows-x64.exe'],
+  ] as const)('retains the CNB release through checks and refuses withdrawn installers on %s %s (translated=%s)', async (platform, arch, translated, name) => {
     const directory = await temporaryDirectory()
     const installer = Buffer.from('verified CNB installer')
     const checksum = createHash('sha256').update(installer).digest('hex')
@@ -109,7 +111,7 @@ describe('desktop Release downloader', () => {
     })
     const openPath = vi.fn(() => Promise.resolve(''))
     const manager = new DesktopReleaseDownloader({
-      platform, arch, downloadDirectory: directory,
+      platform, arch, runningUnderARM64Translation: translated, downloadDirectory: directory,
       getRelease: () => selected,
       openPath, systemFetch: fetchMock,
     })
@@ -134,6 +136,9 @@ describe('desktop Release downloader', () => {
 
   it('selects only the installer format the host can open', () => {
     expect(installerAssetName('darwin', 'arm64')).toBe(installerName)
+    expect(installerAssetName('darwin', 'x64', true)).toBe(installerName)
+    expect(installerAssetName('darwin', 'x64', false)).toBe('DeepSeek-Harness-macos-x64.dmg')
+    expect(installerAssetName('win32', 'x64', true)).toBe('DeepSeek-Harness-windows-x64.exe')
     expect(installerAssetName('win32', 'x64')).toBe('DeepSeek-Harness-windows-x64.exe')
     expect(installerAssetName('linux', 'x64')).toBeUndefined()
     expect(installerAssetName('darwin', 'ia32')).toBeUndefined()
@@ -201,7 +206,7 @@ describe('desktop Release downloader', () => {
     await manager.dispose()
   })
 
-  it('downloads the platform installer, verifies SHA-256, and opens only the verified file', async () => {
+  it.each([['arm64', false], ['x64', true]] as const)('downloads and verifies the ARM64 installer from %s (translated=%s)', async (arch, translated) => {
     const directory = await mkdtemp(join(tmpdir(), 'dsh-release-download-'))
     temporaryDirectories.push(directory)
     const installer = Buffer.from('verified desktop installer')
@@ -209,14 +214,17 @@ describe('desktop Release downloader', () => {
     const installerUrl = `${releaseUrl}${installerName}`
     const fetchMock = vi.fn((input: string | Request) => {
       const url = requestUrl(input)
-      if (url === releaseApiUrl) return Promise.resolve(releaseResponse([releaseAsset(installerName, installer, 1, checksum)]))
+      if (url === releaseApiUrl) return Promise.resolve(releaseResponse([
+        releaseAsset('DeepSeek-Harness-macos-x64.dmg', installer, 2, checksum),
+        releaseAsset(installerName, installer, 1, checksum),
+      ]))
       if (url === installerUrl) return Promise.resolve(new Response(installer))
       return Promise.resolve(new Response('not found', { status: 404 }))
     })
     const openPath = vi.fn(() => Promise.resolve(''))
     const manager = new DesktopReleaseDownloader({
       platform: 'darwin',
-      arch: 'arm64',
+      arch, runningUnderARM64Translation: translated,
       downloadDirectory: directory,
       getRelease: releaseStatus,
       openPath,
@@ -233,6 +241,26 @@ describe('desktop Release downloader', () => {
     await expect(readFile(join(directory, '0.1.0-rc.8', installerName))).resolves.toEqual(installer)
     await expect(manager.open()).resolves.toEqual({ error: '' })
     expect(openPath).toHaveBeenCalledWith(join(directory, '0.1.0-rc.8', installerName))
+  })
+
+  it('does not fall back to an Intel installer when Rosetta is active and ARM64 is unavailable', async () => {
+    const installer = Buffer.from('Intel installer')
+    const checksum = createHash('sha256').update(installer).digest('hex')
+    const apiFetch = vi.fn<ReleaseFetch>(() => Promise.resolve(releaseResponse([
+      releaseAsset('DeepSeek-Harness-macos-x64.dmg', installer, 1, checksum),
+    ])))
+    const systemFetch = vi.fn<ReleaseFetch>()
+    const manager = new DesktopReleaseDownloader({
+      platform: 'darwin', arch: 'x64', runningUnderARM64Translation: true,
+      downloadDirectory: await temporaryDirectory(), getRelease: releaseStatus,
+      openPath: vi.fn(() => Promise.resolve('')), apiFetch, systemFetch,
+    })
+
+    await expect(manager.start()).resolves.toMatchObject({
+      phase: 'error', message: `Release ${releaseStatus().latestVersion} does not contain a valid ${installerName}.`,
+    })
+    expect(systemFetch).not.toHaveBeenCalled()
+    await manager.dispose()
   })
 
   it('rejects a checksum mismatch and never opens the partial installer', async () => {

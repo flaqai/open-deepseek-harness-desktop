@@ -80,6 +80,8 @@ interface ReleaseAsset {
 interface DesktopReleaseDownloaderOptions {
   platform: NodeJS.Platform
   arch: string
+  /** Electron reports whether this process runs through an ARM64 translator. */
+  runningUnderARM64Translation?: boolean
   downloadDirectory: string
   getRelease(): DesktopReleaseStatus
   openPath(path: string): Promise<string>
@@ -121,9 +123,10 @@ interface ResumeValidator {
 }
 
 /** Resolve the single installer format that the desktop can open safely. */
-export function installerAssetName(platform: NodeJS.Platform, arch: string): string | undefined {
+export function installerAssetName(platform: NodeJS.Platform, arch: string, runningUnderARM64Translation = false): string | undefined {
   if (platform === 'darwin' && (arch === 'arm64' || arch === 'x64')) {
-    return `DeepSeek-Harness-macos-${arch}.dmg`
+    const targetArch = arch === 'x64' && runningUnderARM64Translation ? 'arm64' : arch
+    return `DeepSeek-Harness-macos-${targetArch}.dmg`
   }
   if (platform === 'win32' && arch === 'x64') return 'DeepSeek-Harness-windows-x64.exe'
   return undefined
@@ -386,7 +389,7 @@ export class DesktopReleaseDownloader {
   readonly #background: BackgroundReleaseDownloads
 
   constructor(readonly options: DesktopReleaseDownloaderOptions) {
-    this.#assetName = installerAssetName(options.platform, options.arch)
+    this.#assetName = installerAssetName(options.platform, options.arch, options.runningUnderARM64Translation)
     this.#status = this.#assetName === undefined ? { phase: 'unsupported' } : { phase: 'idle' }
     this.#apiFetch = options.apiFetch ?? fetch
     this.#systemFetch = options.systemFetch ?? this.#apiFetch

@@ -2006,6 +2006,7 @@ async function startApplication(): Promise<void> {
     releaseChecker = checker
     const downloader = new DesktopReleaseDownloader({
       platform: process.platform, arch: process.arch,
+      runningUnderARM64Translation: process.platform === 'darwin' && app.runningUnderARM64Translation,
       downloadDirectory: join(app.getPath('userData'), 'updates'),
       getRelease: () => checker.status,
       openPath: path => shell.openPath(path), systemFetch: fetcher,
