@@ -305,7 +305,11 @@ export function apply(ctx: ClientContext): void {
     load: () => section.load(),
     ...(ctx.get('remote.pluginManager') === undefined ? {} : {
       importPreset: async ({ id, name, description, content }) => {
-        const result = await ctx.remote.pluginManager.importAgentPreset(id, name, description, content)
+        // This namespace is optional for the preset UI. Resolve it at the time
+        // of the action instead of accessing an undeclared Cordis injection.
+        const manager = ctx.get('remote.pluginManager') as ClientContext['remote']['pluginManager'] | undefined
+        if (manager === undefined) return 'failed'
+        const result = await manager.importAgentPreset(id, name, description, content)
         if (!result.ok) return 'failed'
         if (result.value.application === 'restart-required') return 'restart-required'
         if (result.value.application !== 'applied') return 'failed'

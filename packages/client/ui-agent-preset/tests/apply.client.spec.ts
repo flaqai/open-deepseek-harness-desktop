@@ -395,11 +395,10 @@ describe('ui-agent-preset apply', () => {
   })
 
   it('routes approved imports to the active profile and refreshes the settings roster', async () => {
-    const { ctx, slots, remote } = await bench()
+    const { ctx, slots } = await bench()
     const importAgentPreset = vi.fn(async () => ({ ok: true, value: { application: 'applied' } }))
     const pluginManager = { importAgentPreset }
     ctx.provide('remote.pluginManager', pluginManager as never)
-    Object.assign(remote, { pluginManager })
     ctx.provide('sessions', sessionsDouble(ctx, { byId: {} }) as never)
     declareRoot(slots)
     await ctx.plugin({ inject: [...inject], apply }).await()
