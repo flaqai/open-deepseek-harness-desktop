@@ -122,10 +122,12 @@ describe('desktop loading page', () => {
   it('keeps the diagnostic Profile behind the recovery page instead of opening it as the app', async () => {
     const main = await readFile(new URL('../src/main.ts', import.meta.url), 'utf8')
     const loadingPage = await readFile(new URL('../src/loading-page.ts', import.meta.url), 'utf8')
-    const diagnosticReady = main.slice(
-      main.indexOf('onDiagnosticReady:'),
-      main.indexOf('onState:', main.indexOf('onDiagnosticReady:')),
-    )
+    const startup = main.indexOf('supervisor = new HarnessSupervisor(')
+    const ready = main.indexOf('onDiagnosticReady:', startup)
+    const diagnosticReady = main.slice(ready, main.indexOf('onState:', ready))
+    const explicitRepair = main.slice(main.indexOf("ipcMain.handle('dsh:desktop:recovery:ai-start'"), startup)
+    expect(explicitRepair).toContain('loadAuthenticatedHarness(surface, url)')
+    expect(diagnosticReady).not.toContain('loadAuthenticatedHarness(')
 
     expect(diagnosticReady).toContain("showLoading('failed'")
     expect(diagnosticReady).not.toContain('mainSurface.loadURL')

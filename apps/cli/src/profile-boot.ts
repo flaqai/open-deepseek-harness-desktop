@@ -66,6 +66,7 @@ import { provideCmdline, type AppReady } from '@deepseek-ai/dsh-cmdline'
 import { createProcessShutdown, type ProcessShutdown } from './process-shutdown.ts'
 import { INSTALL_ANCHOR } from './install-anchor.ts'
 import { runProfilePackageManager } from './profile-package-manager.ts'
+import type { DesktopSafeLaunch } from './desktop-safe-mode.ts'
 import { withDesktopCodexProxy } from './desktop-codex-proxy.ts'
 
 const NAME = 'dsh'
@@ -380,25 +381,47 @@ async function composeProfile(
   diagnosticMode: boolean,
   fromDefaultProfile?: string,
   resolvedProfile?: ResolvedProfileRuntime,
+  safe?: DesktopSafeLaunch,
+  runtimeRoot?: string,
 ): Promise<ComposedProfile> {
-  const profile = diagnosticMode
-    ? prepareDiagnosticProfile(name)
-    : resolvedProfile?.profile ?? prepareProfile(name, true, fromDefaultProfile)
+  let profile: Profile
+  if (safe && runtimeRoot) {
+    const { prepareDesktopSafeProfile } = await import('./desktop-safe-mode.ts')
+    profile = prepareDesktopSafeProfile(runtimeRoot, resolveDshHome(), INSTALL_ANCHOR, safe.isolated)
+    writeFileSync(join(profile.dir, PROFILE_ROOT_FILENAME), PROFILE_ROOT_CONFIG)
+  } else {
+    profile = diagnosticMode ? prepareDiagnosticProfile(name) : resolvedProfile?.profile ?? prepareProfile(name, true, fromDefaultProfile)
+  }
   if (resolvedProfile !== undefined) writeFileSync(join(profile.dir, PROFILE_ROOT_FILENAME), PROFILE_ROOT_CONFIG)
-  const resolutionOptions = { installAnchor: resolvedProfile?.installAnchor ?? INSTALL_ANCHOR, profile }
+  const resolutionOptions = {
+    ...(runtimeRoot ? { home: runtimeRoot } : {}),
+    installAnchor: resolvedProfile?.installAnchor ?? INSTALL_ANCHOR, profile,
+  }
   const resolution = await createRuntimeResolution(resolutionOptions)
   reportBundlePluginWarnings(NAME, resolution)
   const homePatches = diagnosticMode ? [] : loadOptionalPatches(NAME, homePatchPath()) ?? []
-  const diagnosticSettings = diagnosticMode ? prepareDiagnosticSettingsDocument() : undefined
-  const diagnosticRuntime = diagnosticMode ? prepareDiagnosticRuntimeDirectories() : undefined
-  const overlays: PatchOptions[] = diagnosticRuntime === undefined
-    ? patchFiles.flatMap(file => loadOverlayPatches(NAME, resolve(file)))
-    : [
+  const diagnosticRuntime = diagnosticMode && !safe ? prepareDiagnosticRuntimeDirectories() : undefined
+  let overlays: PatchOptions[]
+  if (safe && runtimeRoot) {
+    const { safeModeOverlays } = await import('./desktop-safe-mode.ts')
+    overlays = safeModeOverlays(safe.isolated)
+    overlays.push({ id: 'settings', config: { path: prepareDiagnosticSettingsDocument(runtimeRoot), watch: false } })
+    if (safe.isolated) overlays.push(
+      { id: 'session-persistence-jsonl', config: { root: join(runtimeRoot, 'sessions') } },
+      { id: 'storage-json', config: { root: join(runtimeRoot, 'storages') } },
+      { id: 'attachment-local', config: { dshHome: runtimeRoot } },
+    )
+  } else if (diagnosticRuntime) {
+    const diagnosticSettings = prepareDiagnosticSettingsDocument()
+    overlays = [
       { id: 'settings', config: { path: diagnosticSettings, watch: false } },
       { id: 'session-persistence-jsonl', config: { root: diagnosticRuntime.sessions } },
       { id: 'storage-json', config: { root: diagnosticRuntime.storages } },
       { id: 'attachment-local', config: { dshHome: diagnosticRuntime.root } },
     ]
+  } else {
+    overlays = patchFiles.flatMap(file => loadOverlayPatches(NAME, resolve(file)))
+  }
   const bundlePatches = profile.layers.flatMap(layer => layer.patches)
   const installationPackages = new Map(resolution.entries
     .filter(entry => entry.scope === 'installation')
@@ -456,6 +479,8 @@ export interface RunProfileOptions {
   args: readonly string[]
   /** Start only installation-owned bundles and omit every user-owned layer. */
   diagnosticMode?: boolean
+  /** Private recovery channel and storage policy from the Desktop launcher. */
+  safe?: DesktopSafeLaunch
   /** Emit a stable desktop-supervisor marker when ordinary startup fails. */
   diagnosticModeOnFailure?: boolean
   /** Application-owned package runtime, scoped to plugin package operations. */
@@ -684,15 +709,21 @@ async function runProfileAttempt(options: RunProfileOptions): Promise<{ ctx: Con
   )
 
   let composed: ComposedProfile
+  const safe = diagnosticMode && options.profile === 'web' ? options.safe : undefined
+  let runtimeRoot: string | undefined
   try {
+    if (safe) runtimeRoot = prepareDiagnosticRuntimeDirectories().root
     composed = await composeProfile(
       options.profile,
       options.patchFiles,
       diagnosticMode,
       options.fromDefaultProfile,
       options.resolvedProfile,
+      safe,
+      runtimeRoot,
     )
   } catch (error) {
+    if (runtimeRoot) rmSync(runtimeRoot, { recursive: true, force: true })
     await disposeProxy()
     throw error
   }
@@ -705,6 +736,7 @@ async function runProfileAttempt(options: RunProfileOptions): Promise<{ ctx: Con
       async () => { await app.current?.fiber.dispose() },
       disposeProxy,
       () => {
+        if (runtimeRoot) rmSync(runtimeRoot, { recursive: true, force: true })
         if (composed.diagnosticRuntimeRoot !== undefined) {
           rmSync(composed.diagnosticRuntimeRoot, { recursive: true, force: true })
         }
@@ -743,10 +775,12 @@ async function runProfileAttempt(options: RunProfileOptions): Promise<{ ctx: Con
     installAnchor: options.resolvedProfile?.installAnchor ?? INSTALL_ANCHOR,
     startedBundles: composed.profile.layers.map(layer => layer.packageName),
     cwd: process.cwd(),
-    home: resolveDshHome(),
+    home: runtimeRoot ?? resolveDshHome(),
     overlayPaths: composed.overlayPaths,
     telemetryDisabledEnv: process.env.DSH_TELEMETRY_DISABLED,
-    projectPatches: patches => withDesktopCodexProxy([...patches, ...composed.startupQuarantine], process.env),
+    projectPatches: patches => safe
+      ? [...patches, ...structuredClone(composed.overlays)]
+      : withDesktopCodexProxy([...patches, ...composed.startupQuarantine], process.env),
   }
   let ctx: Context
   try {
@@ -756,6 +790,7 @@ async function runProfileAttempt(options: RunProfileOptions): Promise<{ ctx: Con
     ctx = await boot(NAME, rootConfig, initialPatches, async (hostCtx) => {
       app.current = hostCtx
       hostCtx.provide('profileContext', profileContext)
+      if (safe) (await import('./desktop-safe-mode.ts')).installDesktopRepairTool(hostCtx, safe)
       // Before any config-tree entry mounts, so plugins resolve all launch-time
       // environment values from the same immutable launch-environment snapshot.
       hostCtx.provide(DSH_LAUNCH_ENVIRONMENT_KEY, options.environment)
@@ -789,8 +824,8 @@ async function runProfileAttempt(options: RunProfileOptions): Promise<{ ctx: Con
           skippedBundles: configuredExternalBundles(options.profile),
           skippedUserLayers: true,
           skippedUserSettings: true,
-          skippedUserSessions: true,
-          skippedUserStorage: true,
+          skippedUserSessions: safe?.isolated ?? true,
+          skippedUserStorage: safe?.isolated ?? true,
         },
       },
     ))

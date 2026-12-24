@@ -40,8 +40,11 @@ export async function runCli(options: RunCliOptions = {}): Promise<void> {
         return
       }
       const { runProfile } = await import('./profile-boot.ts')
+      const { takeDesktopSafeLaunch } = await import('./desktop-safe-mode.ts')
+      const safe = takeDesktopSafeLaunch(invocation.profile, process.env)
       try {
         await runProfile({
+          ...(safe ? { safe } : {}),
           environment: loadLayeredEnv('dsh'),
           profile: invocation.profile,
           fromDefaultProfile: invocation.fromDefaultProfile,

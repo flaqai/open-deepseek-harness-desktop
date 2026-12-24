@@ -24,6 +24,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { DraftInitializationOptions } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { RowToast } from './contract/slots.ts'
 import { pinOrderAccounts, pinOrderSource } from './pin-order.ts'
+import { SafeMode, safeModeBridge } from './safe-mode.ts'
 import { RecentSessionViews } from './recent-views.ts'
 import type { WorkspaceViewStoreActions } from './stores.ts'
 
@@ -186,6 +187,7 @@ class UiWorkspaceService extends Service implements UiWorkspace {
   private visitedIndex = -1
   private traversingHistory = false
   private mainReference: SessionReference | undefined
+  readonly safeMode: SafeMode | undefined
   private readonly recentViews: RecentSessionViews
   private restorationNavigation: AbortSignal | undefined
 
@@ -209,6 +211,8 @@ class UiWorkspaceService extends Service implements UiWorkspace {
     recentViewLimit: ObservableSnapshot<number | undefined>,
   ) {
     super(ctx, 'uiWorkspace')
+    const bridge = safeModeBridge()
+    if (bridge !== undefined) this.safeMode = new SafeMode(bridge, sessions, this, this.lifetime.signal)
     this.recentViews = new RecentSessionViews(sessions, workspaces, ctx.uiSession.sessionStatus, recentViewLimit)
     ctx.effect(() => {
       const stop = this.watchNavigation()
@@ -237,6 +241,7 @@ class UiWorkspaceService extends Service implements UiWorkspace {
     workspaceId: WorkspaceId,
     reuse: Pick<StartSessionOptions, 'agentPreset'>,
   ): Promise<SessionId> {
+    if (this.safeMode?.state.getSnapshot()?.isolated === true) throw new Error('Temporary diagnostics only')
     const workspace = this.workspaces.list.getSnapshot().items
       .find(item => item.workspaceId === workspaceId)
     if (workspace === undefined) {
@@ -312,6 +317,8 @@ class UiWorkspaceService extends Service implements UiWorkspace {
   }
 
   openSession(target: SessionTarget): void {
+    if (this.safeMode?.state.getSnapshot()?.isolated === true
+      && (typeof target !== 'string' || !this.safeMode.isRepairSession(target))) return
     this.replaceMain(target, this.lifetime.signal, 'reveal')
   }
 
@@ -376,6 +383,7 @@ class UiWorkspaceService extends Service implements UiWorkspace {
   }
 
   startSession(workspaceId?: WorkspaceId, options?: StartSessionOptions): void {
+    if (this.safeMode?.state.getSnapshot()?.isolated === true) return
     const { agentPreset, ...draft } = options ?? {}
     const draftOptions = options === undefined ? undefined : draft
     const initializeDraft = draftOptions !== undefined && (draftOptions.prompt !== undefined
@@ -559,6 +567,10 @@ class UiWorkspaceService extends Service implements UiWorkspace {
   }
 
   private async restoreSelection(workspaces: WorkspaceSnapshot, sessions: SessionListState): Promise<void> {
+    if (this.safeMode !== undefined) {
+      if (await this.safeMode.initialize()) return
+      if (this.lifetime.signal.aborted || this.mainReference !== undefined) return
+    }
     const saved = this.selection.getSnapshot()
     if (saved.subagentAddress !== undefined) {
       this.replaceMain(saved.subagentAddress, this.lifetime.signal, 'preserve')
@@ -635,7 +647,7 @@ class UiWorkspaceService extends Service implements UiWorkspace {
       const subagentAddress = typeof target === 'string'
         ? this.sessions.subagentAddress(reference.sessionId)
         : target
-      this.selection.set({
+      if (!this.safeMode?.isRepairSession(reference.sessionId)) this.selection.set({
         sessionId: reference.sessionId,
         ...(subagentAddress === undefined ? {} : { subagentAddress }),
       })

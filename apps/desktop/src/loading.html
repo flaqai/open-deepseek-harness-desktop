@@ -12,7 +12,7 @@
       body:not(.recovery) { display: grid; place-items: center; }
       body.recovery { overflow: hidden; }
       main { width: min(620px, calc(100vw - 48px)); margin: 0 auto; transition: width 240ms ease, padding 240ms ease; }
-      body.recovery main { display: flex; flex-direction: column; height: 100vh; width: min(1040px, calc(100vw - 48px)); padding: 44px 0 28px; }
+      body.recovery main { overflow-y: auto; display: flex; flex-direction: column; height: 100vh; width: min(1040px, calc(100vw - 48px)); padding: 44px 0 28px; }
       .brand { align-items: center; display: flex; gap: 11px; margin-bottom: 28px; }
       .brand img { border-radius: 9px; height: 32px; width: 32px; }
       .brand-name { font-size: 17px; font-weight: 650; letter-spacing: -.01em; }
@@ -37,7 +37,7 @@
       .log-path { color: var(--muted); font: 12px/1.5 ui-monospace, monospace; margin: 0; overflow-wrap: anywhere; }
       .slow { margin-top: 22px; text-align: left; }
       .slow p { color: var(--muted); font-size: 13px; line-height: 1.6; margin: 0 0 12px; }
-      .recovery-workspace { animation: reveal 260ms ease-out; display: flex; flex: 1; flex-direction: column; margin-top: 34px; min-height: 0; }
+      .recovery-workspace { animation: reveal 260ms ease-out; display: flex; flex: 1; flex-direction: column; margin-top: 34px; min-height: min(360px, 72vh); }
       #recovery-home, #recovery-detail { min-height: 0; overflow: auto; padding-right: 6px; }
       .home-title, .panel-title { font-size: 18px; font-weight: 650; letter-spacing: -.01em; margin: 0; }
       .home-subtitle, .panel-description { color: var(--muted); font-size: 13px; line-height: 1.55; margin: 7px 0 18px; }
@@ -81,6 +81,12 @@
       .startup-plugin-updates .panel-title { margin: 0 0 8px; font-size: 18px; }
       .startup-plugin-updates .panel-description { margin: 0; }
       .startup-plugin-updates .actions { justify-content: flex-end; margin-top: 20px; }
+      .repair-options { display: grid; gap: 10px; margin-top: 18px; }
+      .repair-choice { display: grid; gap: 6px; cursor: pointer; color: inherit; font: inherit; text-align: start; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+      .repair-choice:hover:not(:disabled) { background: var(--surface-muted); border-color: var(--accent); }
+      .repair-choice strong { font-size: 15px; }
+      .repair-choice span { font-size: 13px; line-height: 1.5; color: var(--muted); }
+      #repair-ai-prompt { width: 100%; min-height: 80px; margin-top: 12px; background: var(--surface-muted); color: inherit; border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
       .startup-plugin-update-detail { font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); margin: 12px 0 0; }
       .startup-plugin-updates :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       .startup-plugin-updates input { accent-color: var(--accent); }
@@ -111,6 +117,20 @@
         <div id="failure-details" class="failure-details" hidden><strong id="failure-title"></strong><p id="failure-message" class="failure-message"></p><p id="failure-context" class="log-path"></p><p id="log-path" class="log-path"></p></div>
         <div id="module-fallback-lock-recovery" class="lock-recovery" hidden><strong id="module-fallback-lock-title"></strong><p id="module-fallback-lock-detail" role="status"></p><button id="clear-module-fallback-lock" class="action" type="button" disabled></button></div>
       </section>
+      <dialog id="repair-ai" class="startup-plugin-updates" aria-labelledby="repair-ai-title" aria-describedby="repair-ai-note">
+        <h2 class="panel-title" id="repair-ai-title"></h2>
+        <p class="panel-description" id="repair-ai-note"></p>
+        <div class="repair-options">
+          <button id="repair-ai-start" type="button" class="repair-choice"><strong></strong><span></span></button>
+          <button id="repair-ai-export" type="button" class="repair-choice"><strong></strong><span></span></button>
+        </div>
+        <p id="repair-ai-status" role="status" class="startup-plugin-update-detail"></p>
+        <textarea id="repair-ai-prompt" aria-labelledby="repair-ai-copy" hidden readonly></textarea>
+        <div class="actions">
+          <button id="repair-ai-copy" type="button" class="primary" hidden></button>
+          <button id="repair-ai-close" type="button" class="secondary" autofocus></button>
+        </div>
+      </dialog>
       <dialog id="startup-plugin-updates" class="startup-plugin-updates" aria-labelledby="startup-plugin-update-title" aria-describedby="startup-plugin-update-description">
         <h2 id="startup-plugin-update-title" class="panel-title"></h2>
         <p id="startup-plugin-update-description" class="panel-description"></p>

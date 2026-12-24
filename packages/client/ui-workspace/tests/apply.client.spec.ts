@@ -1139,3 +1139,30 @@ it('archives a Workspace\'s Sessions from its menu and reports the outcome', asy
   b.accessSource.mockImplementation((_kind, _id, action) => createSnapshotStore(action !== 'workspace/archiveAllSessions'))
   expect((await itemOf('alpha')).item).toBeUndefined()
 })
+
+it('opens an isolated repair Session through the real workspace plugin and rejects ordinary navigation', async () => {
+  const b = await bench()
+  onTestFinished(() => b.ctx.fiber.dispose())
+  vi.stubGlobal('dshSafeMode', {
+    getContext: async () => ({ incidentId: 'incident', message: 'summary', isolated: true }),
+    record: async () => {},
+  })
+  onTestFinished(() => { vi.unstubAllGlobals() })
+  const prompt = vi.fn(async () => ({ ok: true }))
+  const previous = b.binding('repair')
+  b.binding.mockReturnValue({ session: Object.assign(previous.session, {
+    prompt, projections: { faceOf: () => ({ getSnapshot: () => 'desktop-repair' }) },
+  }) })
+  b.ctx.provide('modelDirectories', { directoryFor: () => ({ load: async () => ({ routable: true }) }) } as never)
+  declare(b.slots, 'shell.overlay')
+  await b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10 })).await()
+  await vi.waitFor(() => { expect(prompt).toHaveBeenCalledTimes(1) })
+  const face = faceOf(entry(b.slots, 'shell.overlay', 'workspace.safe-mode')) as {
+    hooks: { repair: HostObservable<unknown> }
+  }
+  expect(face.hooks.repair.getSnapshot()).toMatchObject({ isolated: true, phase: 'accepted' })
+  expect(b.initializeDefault).not.toHaveBeenCalled()
+  b.ctx.uiWorkspace.openSession(sid('old'))
+  expect(b.retain).not.toHaveBeenCalledWith('old', expect.anything())
+  await expect(b.ctx.uiWorkspace.connectWorkspace('other' as WorkspaceId)).rejects.toThrow('Temporary diagnostics only')
+})

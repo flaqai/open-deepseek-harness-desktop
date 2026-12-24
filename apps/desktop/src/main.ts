@@ -1,3 +1,6 @@
+import { repairCopy } from './locales/repair.ts'
+import { openRepairBridge, backupRepairSettings, RepairReceipt, type RepairAction, type RepairSession } from './recovery-agent.ts'
+import { buildRecoveryPrompt, exportRecoveryFolder } from './recovery-ai-export.ts'
 import { recordPluginUpdateReminder, rememberPreviousDesktopVersion } from './plugin-update-reminder.ts'
 import { compatibleOnlineUpdate, readStartupOnlinePlugins, startupOnlinePluginUpdateCopy, type StartupPluginUpdateOffer, type StartupPluginUpdatePrompt } from './startup-online-plugin-updates.ts'
 import { SpellcheckPreference } from './spellcheck-preference.ts'
@@ -11,6 +14,7 @@ import { nativePromptMessages, nativePromptText } from './locales/native-prompts
 import type { ProductEvent } from '@deepseek-ai/dsh-client-product-analytics/types'
 import { createHash, randomUUID } from 'node:crypto'
 import {
+  ProcessGuardianError,
   loadProcessObserver,
   quarantineProcessRecoveryJournal,
   type DesktopProcessObserver,
@@ -2405,6 +2409,7 @@ async function startApplication(): Promise<void> {
       return
     }
     if (rendererOrigin !== harnessOrigin || reportedDesktopReadiness.has(phase)) return
+    if (safeHost) return
     reportedDesktopReadiness.add(phase)
     void appendDesktopStartupLog(phase === 'client' ? 'client ready' : 'event-dispatch is ready')
     if (supervisor?.isDiagnosticMode === true) {
@@ -2421,6 +2426,7 @@ async function startApplication(): Promise<void> {
     if (readinessComplete) {
       profileMutation?.observeHarness({ type: 'normal-ready' })
       if (profileMutation?.recoveryRequired !== true) {
+        void repairReceipt.clear().catch(() => { console.warn('Could not clear repair receipt') })
         latestRecoveryFailure = undefined
         latestRecoveryDiagnostic = undefined
       }
@@ -2442,6 +2448,11 @@ async function startApplication(): Promise<void> {
   ipcMain.on(DESKTOP_IPC.clientBootFailure, (event, payload: unknown) => {
     assertMainRenderer(event.sender)
     const failure = parseClientBootFailure(payload)
+    if (safeHost && failure && event.senderFrame === event.sender.mainFrame
+      && harnessOrigin && new URL(event.sender.getURL()).origin === harnessOrigin) {
+      showLoading('failed', { message: repairCopy(menuLocale).failed, diagnosticCode: 'desktop.safe-mode-failed', logPath: harnessLogPath })
+      return
+    }
     if (failure === undefined || harnessOrigin === undefined || lifecycle?.isQuitting === true
       || supervisor?.isDiagnosticMode === true || event.senderFrame === null) return
     let rendererOrigin: string
@@ -2703,6 +2714,207 @@ async function startApplication(): Promise<void> {
       ...(activeMenuHome === undefined ? {} : { home: activeMenuHome }),
     }), text => clipboard.writeText(text))
   })
+  const repairReceipt = new RepairReceipt(app.getPath('userData'), dshHome)
+  let safeHost: HarnessSupervisor | undefined
+  let safeBridge: Awaited<ReturnType<typeof openRepairBridge>> | undefined
+  let safeContext: { receipt: RepairSession; message: string; isolated: boolean } | undefined
+  let switchingMode = false
+  let stagedByAgent = false
+
+  const recoveryInput = () => ({
+    version: app.getVersion(), progress: startupProgress.progress, startedAt: startupProgress.startedAt,
+    code: latestRecoveryDiagnostic?.diagnosticCode, evidence: latestRecoveryDiagnostic?.evidence ?? latestRecoveryFailure,
+    packageName: latestRecoveryDiagnostic?.packageName ?? latestRecoveryDiagnostic?.transactionFailure?.rootPackage,
+    logPath: harnessLogPath, home: dshHome, locale: menuLocale,
+  })
+  const diagnosticWindow = (event: IpcMainInvokeEvent): BrowserWindow => {
+    const owner = assertFileActionOwner(event)
+    const url = new URL(event.senderFrame?.url ?? '')
+    if (url.searchParams.get('state') !== 'failed' || url.searchParams.get('mode') === 'shutdown'
+      || url.href.split('?')[0] !== pathToFileURL(LOADING_PAGE).href) throw new Error('Open diagnostics first')
+    return owner
+  }
+  ipcMain.handle('dsh:desktop:recovery:ai-export', async (event) => {
+    const owner = diagnosticWindow(event)
+    const input = recoveryInput()
+    const dest = await dialog.showOpenDialog(owner, { properties: ['openDirectory', 'createDirectory'] })
+    const parent = dest.filePaths[0]
+    if (dest.canceled || !parent) return { saved: false }
+    const result = await exportRecoveryFolder(parent, input)
+    await shell.openPath(result.directory).catch(() => undefined)
+    return { saved: true, ...result }
+  })
+
+  const verifyProfile = async (): Promise<string> => {
+    if (inspectProfileMutationLock(dshHome).active && !stagedByAgent) return 'Profile busy. Verification deferred.'
+    const result = await runDesktopInvocation(resolveHarnessInvocation(harnessEnvironment,
+      ['plugin', '--profile', 'web', 'doctor'], launchOptions), 'profile-check', PROFILE_CHECK_TIMEOUT_MS, [0, 2])
+    const status = profileDoctorStatus(result) ?? 'unknown'
+    return menuLocale.startsWith('zh') ? `插件配置检查结果为 ${status}，仍需验证正常启动。`
+      : `Profile check: ${status}. Normal startup still needs verification.`
+  }
+  const runRepairAction = async (action: RepairAction): Promise<string> => {
+    const context = safeContext
+    const surface = mainSurface
+    if (!context || !surface || switchingMode || lifecycle?.isQuitting || !harnessOrigin
+      || new URL(surface.renderer.getURL()).origin !== harnessOrigin) throw new Error('Repair session unavailable')
+    if (action === 'inspect') return context.message
+    if (action === 'verify') return verifyProfile()
+    if (action === 'backup') return backupRepairSettings(dshHome)
+    const mutation = profileMutation
+    if (context.isolated || !mutation || !supervisor || mutation.recoveryRequired || mutation.awaitingReadiness
+      || (action === 'repair' && (mutation.hasCandidate || menuBusy()))
+      || (action === 'rollback' && (!stagedByAgent || !mutation.hasRecoveryCandidate))) {
+      return 'No eligible recovery transaction. Return to Diagnostics to review the current state.'
+    }
+    const copy = repairCopy(menuLocale)
+    const repair = action === 'repair'
+    const choice = await dialog.showMessageBox(surface.window, {
+      type: 'question', message: repair ? copy.confirm : copy.discard, buttons: copy.buttons, cancelId: 0, defaultId: 0,
+    })
+    if (choice.response !== 1 || safeContext !== context || lifecycle?.isQuitting) return 'Cancelled'
+    if (!repair) {
+      await mutation.settleRecovery('discard')
+      stagedByAgent = false
+      return 'Discarded the staged changes.'
+    }
+    if (mutation.hasCandidate || menuBusy()) return 'Profile busy.'
+    await mutation.stageRecovery({
+      operation: 'profile-repair',
+      run: async (candidate) => {
+        await candidate.write({ kind: 'doctor-repair', operation: 'profile-repair', timeoutMs: PROFILE_REPAIR_TIMEOUT_MS })
+        const output = await candidate.write({ kind: 'doctor-check', operation: 'profile-check', timeoutMs: PROFILE_CHECK_TIMEOUT_MS })
+        if (profileDoctorStatus(output) !== 'healthy') throw new Error('Profile verification failed')
+      },
+    })
+    stagedByAgent = mutation.hasRecoveryCandidate
+    return 'Candidate passed Profile checks. Return to Diagnostics and retry startup to apply and verify.'
+  }
+
+  const assertSafeFrame = (event: IpcMainInvokeEvent): void => {
+    assertFileActionOwner(event)
+    if (!safeContext || !safeHost || !harnessOrigin || new URL(event.senderFrame?.url ?? '').origin !== harnessOrigin) {
+      throw new Error('Not a safe mode window')
+    }
+  }
+  ipcMain.handle('dsh:safe:context', (event) => {
+    if (!safeContext) return null
+    assertSafeFrame(event)
+    return { ...safeContext.receipt, message: safeContext.message, isolated: safeContext.isolated }
+  })
+  ipcMain.handle('dsh:safe:record', async (event, incident: unknown, id: unknown, accepted: unknown) => {
+    assertSafeFrame(event)
+    return repairReceipt.record(incident, id, accepted, safeContext?.isolated === true)
+  })
+  ipcMain.handle('dsh:safe:recheck', (event) => {
+    assertSafeFrame(event)
+    return runRepairAction('verify')
+  })
+
+  const closeSafeHost = async (): Promise<void> => {
+    safeBridge?.close()
+    safeBridge = undefined
+    stagedByAgent = false
+    safeContext = undefined
+    await safeHost?.stop()
+    safeHost = undefined
+    harnessOrigin = undefined
+    harnessAuthenticationUrl = undefined
+  }
+  const ensureIdle = async (): Promise<void> => {
+    if (!mainSurface || !harnessOrigin) throw new Error('Cannot confirm task state')
+    const tasks = await inspectLocalHarnessQuit(harnessOrigin, mainSurface.renderer.session.cookies, fetch)
+    if (tasks.activeTasks) throw new Error(menuLocale.startsWith('zh') ? '请先等待任务完成或手动停止任务。' : 'Finish or stop active tasks before switching.')
+  }
+  ipcMain.handle('dsh:safe:return', async (event) => {
+    assertSafeFrame(event)
+    if (switchingMode || safeBridge?.busy) throw new Error('Recovery busy')
+    switchingMode = true
+    try {
+      await ensureIdle()
+      await closeSafeHost()
+      showLoading('failed', { message: latestRecoveryFailure ?? repairCopy(menuLocale).diagnostics, ...latestRecoveryDiagnostic, logPath: harnessLogPath })
+    } finally { switchingMode = false }
+  })
+
+  ipcMain.handle('dsh:desktop:recovery:ai-start', async (event) => {
+    diagnosticWindow(event)
+    const surface = mainSurface
+    if (!surface || switchingMode || safeBridge?.busy || lifecycle?.isQuitting) throw new Error('Recovery busy')
+    switchingMode = true
+    const input = recoveryInput()
+    try {
+      const launch = resolveHarnessLaunch({ ...harnessEnvironment, DSH_HOME: dshHome }, launchOptions)
+      if (safeHost) await closeSafeHost()
+      if (supervisor && !recoveryHarnessSuspended) {
+        if (!supervisor.isDiagnosticMode && harnessOrigin) await ensureIdle()
+        await supervisor.stop()
+        recoveryHarnessSuspended = true
+      }
+      if (lifecycle?.isQuitting) throw new Error('Quitting')
+      cancelBootableSnapshot()
+      endWorkspaceEntry()
+      desktopReturnControl?.clear()
+      desktopWebAccess?.clear()
+      harnessOrigin = undefined
+      harnessAuthenticationUrl = undefined
+      const isolateFirst = !processObserver || !!processObservationFailure || inspectProfileMutationLock(dshHome).active
+        || profileMutation?.recoveryRequired === true || await legacyConfigExternalWriterActive(dshHome)
+      const key = JSON.stringify([input.version, input.code, input.packageName, input.progress, input.evidence])
+      for (const isolated of isolateFirst ? [true] : [false, true]) {
+        if (lifecycle?.isQuitting || mainSurface !== surface) return
+        const receipt = await repairReceipt.begin(key, isolated)
+        const bridge = await openRepairBridge(runRepairAction)
+        safeBridge = bridge
+        safeContext = { receipt, message: buildRecoveryPrompt(input), isolated }
+        const ready = Promise.withResolvers<string | undefined>()
+        let navigated = false
+        const host = new HarnessSupervisor({
+          launch, logPath: harnessLogPath, initialDiagnosticMode: true,
+          environment: { ...harnessEnvironment, DSH_HOME: dshHome, ...bridge.environment, DSH_PROFILE_SAFE_MODE: isolated ? 'isolated' : '1' },
+          ...(processObserver ? { managedRuntime: processObserver } : {}),
+          ...(process.platform === 'win32' ? { terminateProcessTree: terminateWindowsProcessTree } : {}),
+          onReady: () => { ready.resolve(undefined) },
+          onState: () => {},
+          onDiagnosticReady: (url) => { ready.resolve(url) },
+          onFailure: () => {
+            ready.resolve(undefined)
+            if (!navigated || host !== safeHost || lifecycle?.isQuitting) return
+            bridge.close()
+            safeContext = undefined
+            showLoading('failed', { message: repairCopy(menuLocale).failed,
+              diagnosticCode: 'desktop.safe-mode-failed', logPath: harnessLogPath })
+          },
+        })
+        safeHost = host
+        const deadline = setTimeout(() => { ready.resolve(undefined) }, 45_000)
+        try {
+          try {
+            await host.start()
+          } catch (error) {
+            if (isolated) throw error
+            ready.resolve(undefined)
+          }
+          const url = await ready.promise
+          if (host !== safeHost || lifecycle?.isQuitting) return
+          if (url !== undefined) {
+            harnessOrigin = new URL(url).origin
+            harnessAuthenticationUrl = url
+            reportedDesktopReadiness.clear()
+            navigated = true
+            await loadAuthenticatedHarness(surface, url)
+            return
+          }
+        } finally { clearTimeout(deadline) }
+        await closeSafeHost()
+        if (!isolated) await appendDesktopStartupLog('Safe workspace unavailable. Retrying once with isolated diagnostics.')
+      }
+      throw new Error(repairCopy(menuLocale).failed)
+    } catch (error) {
+      if (safeBridge) await closeSafeHost()
+      throw error
+    } finally { switchingMode = false }
+  })
   ipcMain.handle('dsh:desktop:recovery:export', async (event) => {
     assertMainRenderer(event.sender)
     if (activeMenuHome === undefined) throw new Error('desktop: active Profile is unavailable')
@@ -2783,6 +2995,12 @@ async function startApplication(): Promise<void> {
   })
   ipcMain.handle('dsh:harness:retry', async (event) => {
     assertMainRenderer(event.sender)
+    if (switchingMode || safeBridge?.busy) throw new Error('Recovery busy')
+    if (safeHost) await closeSafeHost()
+    if (!supervisor && recoveryRestartRequired) {
+      setTimeout(requestDesktopRestart, 150)
+      return { started: true }
+    }
     let hasInactiveArchiveIssues = false
     if (profileMutation !== undefined && bundledPluginInstaller !== undefined && activeMenuHome !== undefined) {
       const entries = bundledPluginInstaller.repairEntries()
@@ -3251,8 +3469,7 @@ async function startApplication(): Promise<void> {
   })
   ipcMain.handle(DESKTOP_IPC.diagnosticLabCurrent, (event) => {
     assertMainRenderer(event.sender)
-    if (diagnosticLabManager === undefined) throw new Error('desktop: diagnostic lab is unavailable')
-    return diagnosticLabManager.current()
+    return diagnosticLabManager?.current()
   })
   ipcMain.handle(DESKTOP_IPC.diagnosticLabStart, (event, request: unknown) => {
     assertMainRenderer(event.sender)
@@ -3290,8 +3507,7 @@ async function startApplication(): Promise<void> {
   })
   ipcMain.handle(DESKTOP_IPC.pluginSnapshotsList, (event): Promise<readonly PluginSnapshotSummary[]> => {
     assertMainRenderer(event.sender)
-    if (pluginSnapshotManager === undefined) throw new Error('desktop: plugin snapshots are unavailable')
-    return pluginSnapshotManager.list()
+    return pluginSnapshotManager?.list() ?? Promise.resolve([])
   })
   ipcMain.handle(DESKTOP_IPC.pluginSnapshotsCreate, (event, label: unknown) => {
     assertMainRenderer(event.sender)
@@ -3371,6 +3587,9 @@ async function startApplication(): Promise<void> {
   const quitConfirmation = new DesktopQuitConfirmation({
     inspect: () => {
       // tasks or represent them as work that this local process would interrupt.
+      if (safeHost && harnessOrigin && mainSurface) {
+        return inspectLocalHarnessQuit(harnessOrigin, mainSurface.renderer.session.cookies, fetch)
+      }
       if (supervisor === undefined) return undefined
       if (supervisor.isDiagnosticMode) {
         return Promise.reject(new Error('desktop quit: diagnostic Host cannot inspect the active Profile'))
@@ -3437,7 +3656,7 @@ async function startApplication(): Promise<void> {
       await preservePersistentServicesForActiveProfile()
       publishStartupProgress({ stage: 'stopping-harness', progress: 38 })
       outcomes.push(...await Promise.allSettled([
-        supervisor?.stop(), desktopReturnControl?.close(),
+        safeHost ? closeSafeHost() : undefined, supervisor?.stop(), desktopReturnControl?.close(),
       ]))
       publishStartupProgress({ stage: 'reclaiming-processes', progress: 72 })
       outcomes.push(...await Promise.allSettled([processObserver?.stopAll()]))
@@ -3841,7 +4060,9 @@ async function startApplication(): Promise<void> {
       `${persistentServicesPath}.runtime`,
     )
   } catch (error) {
-    blockedProcessRecoveryPath = processRecoveryPath
+    const guardian = error instanceof ProcessGuardianError
+    blockedProcessRecoveryPath = guardian ? undefined : processRecoveryPath
+    recoveryRestartRequired = true
     const detail = error instanceof Error ? error.message : String(error)
     await appendDesktopStartupLog(`Managed process recovery could not prove quiescence: ${detail}`)
     publishStartupProgress({
@@ -3850,7 +4071,7 @@ async function startApplication(): Promise<void> {
     })
     showLoading('failed', {
       message: shellMessages(app.getLocale()).processRecoveryFailed(detail),
-      diagnosticCode: 'desktop.process-recovery-blocked',
+      diagnosticCode: guardian ? error.code : 'desktop.process-recovery-blocked',
       evidence: detail,
       logPath: harnessLogPath,
     })

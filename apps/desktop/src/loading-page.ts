@@ -215,9 +215,21 @@ const recoveryFailures: Readonly<Record<string, LocalizedFailure>> = {
     zh: ['插件变更无法安全回滚', '安装、更新或卸载插件后的恢复事务未完成。请优先恢复插件快照，不要继续修改当前 Profile。'],
     en: ['Plugin change could not be rolled back safely', 'Recovery after a plugin install, update, or removal did not settle. Restore a plugin snapshot before making more Profile changes.'],
   },
+  'desktop.process-guardian-timeout': {
+    zh: ['守护进程启动超时', '重试后仍未收到就绪信号。请检查启动日志或导出诊断资料，无需重置进程记录。'],
+    en: ['Guardian startup timed out', 'The guardian did not signal readiness after a retry. Check the startup log or export diagnostics. Keep the process record intact.'],
+  },
+  'desktop.process-guardian-busy': {
+    zh: ['尚未确认守护进程退出', '已暂停自动重试，避免同时启动两个守护进程。请保留进程记录并检查启动日志。'],
+    en: ['Guardian exit is unconfirmed', 'Automatic retry is paused to avoid running two guardians. Keep the process record and inspect the startup log.'],
+  },
+  'desktop.process-guardian-unavailable': {
+    zh: ['守护进程无法启动', '请检查应用运行文件及启动日志。此错误无法证明进程记录损坏。'],
+    en: ['Guardian unavailable', 'Check the application files and startup log. This failure does not imply a damaged process record.'],
+  },
   'desktop.process-recovery-blocked': {
-    zh: ['后台进程状态阻止启动', '应用无法确认上次受管进程已经退出。可在“导出诊断”中重置损坏的进程恢复记录；不会删除会话或插件。'],
-    en: ['Background process state blocked startup', 'The app cannot prove that prior managed processes exited. Reset the damaged process recovery record under Diagnostics; sessions and plugins are preserved.'],
+    zh: ['后台进程状态阻止启动', '应用无法确认上次受管进程已经退出。请先检查日志，仅在确认记录损坏后重置。'],
+    en: ['Background process state blocked startup', 'The app cannot prove that prior managed processes exited. Check the logs first. Reset the process record only if it is damaged.'],
   },
   'desktop.profile-lock-busy': {
     zh: ['配置目录正被另一个操作占用', '检测到仍然存活的 Profile 写锁。请关闭另一个客户端或等待其完成，不会强行抢占该锁。'],
@@ -350,6 +362,90 @@ function installStartupPluginSelection(ipcRenderer: LoadingIpcRenderer): void {
     ipcRenderer.removeListener('dsh:startup-plugin-updates', refresh)
   }, { once: true })
   refresh()
+}
+
+function installRepairChoices(ipc: LoadingIpcRenderer, actions: HTMLElement, zh: boolean): void {
+  const panel = element<HTMLDialogElement>('#repair-ai')
+  const start = element<HTMLButtonElement>('#repair-ai-start')
+  const handoff = element<HTMLButtonElement>('#repair-ai-export')
+  const close = element<HTMLButtonElement>('#repair-ai-close')
+  const copy = element<HTMLButtonElement>('#repair-ai-copy')
+  const prompt = element<HTMLTextAreaElement>('#repair-ai-prompt')
+  const status = element<HTMLElement>('#repair-ai-status')
+  const launch = document.createElement('button')
+  launch.type = 'button'
+  launch.className = 'primary'
+  launch.id = 'repair-ai-open'
+  launch.setAttribute('aria-haspopup', 'dialog')
+  launch.textContent = zh ? '让 AI 处理' : 'Get AI help'
+  actions.prepend(launch)
+  element('#repair-ai-title').textContent = launch.textContent
+  element('#repair-ai-note').textContent = zh
+    ? '仅使用脱敏诊断摘要。打开此窗口不会发送消息。'
+    : 'Only a redacted summary is used. Opening this dialog sends nothing.'
+  element('#repair-ai-start strong').textContent = zh ? '自行处理' : 'Use the built-in agent'
+  element('#repair-ai-start span').textContent = zh
+    ? '进入安全模式，自动将故障摘要发送给所选模型。更改配置前会征求你的同意。'
+    : 'Enter Safe Mode and send the summary to your selected model. Changes to settings require confirmation.'
+  element('#repair-ai-export strong').textContent = zh ? '给其他 AI 处理' : 'Use another AI'
+  element('#repair-ai-export span').textContent = zh
+    ? '在本地生成诊断文件夹，包含脱敏日志、初步判断和修复指南。请检查后自行分享。'
+    : 'Save redacted logs, findings and a repair guide locally. Review the folder before sharing it yourself.'
+  const copyLabel = zh ? '复制 AI 提示词' : 'Copy AI prompt'
+  copy.textContent = copyLabel
+  close.textContent = zh ? '关闭' : 'Close'
+  launch.addEventListener('click', () => {
+    if (!panel.open) panel.showModal()
+    close.focus()
+  })
+  close.addEventListener('click', () => { panel.close() })
+  const busy = (running: boolean): void => {
+    start.disabled = handoff.disabled = running
+    copy.hidden = true
+    prompt.hidden = true
+    copy.textContent = copyLabel
+  }
+  start.addEventListener('click', () => {
+    busy(true)
+    status.textContent = zh ? '正在进入安全模式…' : 'Opening Safe Mode…'
+    void ipc.invoke('dsh:desktop:recovery:ai-start').catch(() => {
+      busy(false)
+      status.textContent = zh ? '安全模式启动失败。可导出资料交给其他 AI 处理。' : 'Could not start Safe Mode. You can export a folder instead.'
+    })
+  })
+  handoff.addEventListener('click', () => {
+    busy(true)
+    status.textContent = zh ? '正在整理诊断资料…' : 'Preparing diagnostics…'
+    void ipc.invoke('dsh:desktop:recovery:ai-export').then((result: unknown) => {
+      busy(false)
+      const saved = result as { saved?: unknown; directory?: unknown; prompt?: unknown } | undefined
+      if (saved?.saved !== true) {
+        status.textContent = ''
+        return
+      }
+      status.textContent = zh ? '已保存诊断文件夹' : 'Diagnostic folder saved'
+      if (typeof saved.directory === 'string') status.textContent += `
+${saved.directory}`
+      if (typeof saved.prompt === 'string' && saved.prompt.length > 0) {
+        prompt.value = saved.prompt
+        copy.hidden = false
+      }
+    }, () => {
+      busy(false)
+      status.textContent = zh ? '导出失败，请选择可写入的文件夹后重试。' : 'Export failed. Choose a writable folder and try again.'
+    })
+  })
+  const copyPrompt = async (): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(prompt.value)
+      copy.textContent = zh ? '已复制' : 'Copied'
+    } catch {
+      prompt.hidden = false
+      prompt.select()
+      status.textContent = zh ? '请手动复制下方提示词。' : 'Copy the prompt below manually.'
+    }
+  }
+  copy.addEventListener('click', () => { void copyPrompt() })
 }
 
 /** Install startup progress and the four peer recovery tools on loading.html. */
@@ -537,6 +633,7 @@ export function installLoadingPage(ipcRenderer: LoadingIpcRenderer): void {
   }
   recoveryWorkspace.hidden = false
   localizeRecoveryWorkspace(copy)
+  installRepairChoices(ipcRenderer, failureActions, copy === chineseCopy)
 
   if (diagnostic?.code === 'profile.module-fallback-lock-busy') {
     moduleFallbackLockRecovery.hidden = false

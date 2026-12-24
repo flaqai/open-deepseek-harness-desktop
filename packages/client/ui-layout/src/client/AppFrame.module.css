@@ -404,3 +404,14 @@
 .overlayLayer > * {
   pointer-events: auto;
 }
+
+/* Leave the native title strip and the workspace header usable in recovery. */
+.frame:has(> .overlayLayer > [data-safe-mode]) {
+  padding-top: calc(40px + var(--dsh-windows-titlebar-height, 0px));
+}
+.frame:has(> .overlayLayer > [data-safe-mode='isolated']) {
+  grid-template-columns: 0 minmax(0, 1fr) 0 !important;
+}
+.frame:has(> .overlayLayer > [data-safe-mode='isolated']) :is(.sidebarCol, .rightbarCol, .leadingSeat, .drawerMask, .handle) {
+  display: none;
+}

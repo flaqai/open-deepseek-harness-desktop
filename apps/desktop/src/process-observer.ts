@@ -1,6 +1,6 @@
 /** Load the Harness-owned process inspector from the selected runtime, not Electron's dependency tree. */
 import { randomUUID } from 'node:crypto'
-import { spawn } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
 import { lstat, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname } from 'node:path'
@@ -120,40 +120,102 @@ void import(pathToFileURL(entry).href).then(module => {
 }).catch(error => { process.stderr.write('desktop process guardian: ' + String(error) + '\n'); process.exit(1); });
 `
 
+/** Guardian admission failures are independent of the prior recovery journal. */
+export class ProcessGuardianError extends Error {
+  constructor(
+    readonly code: 'desktop.process-guardian-timeout' | 'desktop.process-guardian-unavailable' | 'desktop.process-guardian-busy',
+    message: string,
+    cause?: unknown,
+  ) {
+    super(message, { cause })
+  }
+}
+
+function awaitGuardianReady(child: ChildProcess): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      cleanup()
+      reject(new ProcessGuardianError('desktop.process-guardian-timeout', 'desktop: process guardian readiness timed out'))
+    }, 5_000)
+    const cleanup = (): void => {
+      clearTimeout(timeout)
+      child.off('error', failed)
+      child.off('exit', exited)
+      child.off('message', ready)
+    }
+    const failed = (error: Error): void => { cleanup(); reject(error) }
+    const exited = (code: number | null): void => {
+      failed(new Error(`desktop: process guardian exited before readiness (${String(code)})`))
+    }
+    const ready = (message: unknown): void => {
+      if (message === null || typeof message !== 'object' || (message as { type?: unknown }).type !== 'ready') return
+      cleanup()
+      resolve()
+    }
+    child.once('error', failed)
+    child.once('exit', exited)
+    child.on('message', ready)
+  })
+}
+
+// Never disconnect IPC to stop a guardian: disconnect means the Desktop crashed.
+async function retireGuardian(child: ChildProcess): Promise<void> {
+  if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) return
+  await new Promise<void>((resolve, reject) => {
+    const failed = (): void => {
+      // A send or kill error is not proof of exit. Wait for the exit event.
+    }
+    const force = setTimeout(() => {
+      try { child.kill('SIGKILL') } catch { /* The deadline below still applies. */ }
+    }, 2_000)
+    const deadline = setTimeout(() => {
+      cleanup()
+      reject(new ProcessGuardianError('desktop.process-guardian-busy', 'desktop: process guardian exit unconfirmed'))
+    }, 4_000)
+    const cleanup = (): void => {
+      clearTimeout(force)
+      clearTimeout(deadline)
+      child.off('error', failed)
+      child.off('exit', exited)
+    }
+    const exited = (): void => { cleanup(); resolve() }
+    child.on('error', failed)
+    child.once('exit', exited)
+    try { child.send({ type: 'clean' }, failed) } catch { /* Wait for exit or escalation. */ }
+  })
+}
+
 async function startProcessGuardian(
   nodeCommand: string,
   observerEntry: string,
   recoveryPath: string,
   persistentRuntimePath: string,
 ): Promise<() => Promise<void>> {
-  const child = spawn(nodeCommand, ['-e', PROCESS_GUARDIAN_SOURCE, observerEntry, recoveryPath, persistentRuntimePath], {
-    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
-    stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
-    windowsHide: true,
-    detached: process.platform !== 'win32',
-  })
-  child.unref()
-  child.channel?.unref()
-  await new Promise<void>((resolve, reject) => {
-    const timeout = setTimeout(() => { reject(new Error('desktop: process guardian readiness timed out')) }, 5_000)
-    const cleanup = (): void => { clearTimeout(timeout); child.off('error', failed); child.off('exit', exited); child.off('message', ready) }
-    const failed = (error: Error): void => { cleanup(); reject(error) }
-    const exited = (code: number | null): void => { cleanup(); reject(new Error(`desktop: process guardian exited before readiness (${String(code)})`)) }
-    const ready = (message: unknown): void => {
-      if (message === null || typeof message !== 'object' || (message as { type?: unknown }).type !== 'ready') return
-      cleanup(); resolve()
+  for (let attempt = 0; ; attempt++) {
+    let child: ChildProcess | undefined
+    try {
+      child = spawn(nodeCommand, ['-e', PROCESS_GUARDIAN_SOURCE, observerEntry, recoveryPath, persistentRuntimePath], {
+        env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+        stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+        windowsHide: true,
+        detached: process.platform !== 'win32',
+      })
+      await awaitGuardianReady(child)
+      child.unref()
+      child.channel?.unref()
+      const active = child
+      return () => retireGuardian(active)
+    } catch (error) {
+      if (child !== undefined) await retireGuardian(child)
+      if (error instanceof ProcessGuardianError) {
+        if (attempt === 0 && error.code === 'desktop.process-guardian-timeout') {
+          console.warn('desktop: process guardian timed out and exited; retrying once')
+          continue
+        }
+        throw error
+      }
+      throw new ProcessGuardianError('desktop.process-guardian-unavailable', 'desktop: process guardian unavailable', error)
     }
-    child.once('error', failed)
-    child.once('exit', exited)
-    child.on('message', ready)
-  })
-  return async () => {
-    if (child.exitCode !== null || child.signalCode !== null) return
-    await new Promise<void>((resolve) => {
-      const timeout = setTimeout(() => { try { child.kill('SIGKILL') } catch { /* already gone */ }; resolve() }, 2_000)
-      child.once('exit', () => { clearTimeout(timeout); resolve() })
-      try { child.send({ type: 'clean' }) } catch { clearTimeout(timeout); resolve() }
-    })
   }
 }
 
@@ -263,11 +325,11 @@ export async function loadProcessObserver(
       }
     }
   }
+  const observer = new module.DesktopProcessObserver()
+  const runner: [string, string] = [nodeCommand, require.resolve('@deepseek-ai/dsh-subprocess-local/runner')]
   const closeGuardian = recoveryPath === undefined || persistentRuntimePath === undefined
     ? async (): Promise<void> => {}
     : await startProcessGuardian(nodeCommand, entry, recoveryPath, persistentRuntimePath)
-  const observer = new module.DesktopProcessObserver()
-  const runner: [string, string] = [nodeCommand, require.resolve('@deepseek-ai/dsh-subprocess-local/runner')]
   const handles = new Map<string, {
     handle: DesktopManagedHandle
     observerId: string

@@ -692,3 +692,14 @@ window.addEventListener('DOMContentLoaded', () => {
   installClientBootFailureBridge()
   installLoadingPage(ipcRenderer)
 }, { once: true })
+
+// The main process independently checks the frame and the current authenticated safe Host.
+if (process.isMainFrame && location.protocol === 'http:' && location.hostname === '127.0.0.1') {
+  contextBridge.exposeInMainWorld('dshSafeMode', Object.freeze({
+    getContext: () => ipcRenderer.invoke('dsh:safe:context'),
+    record: (incidentId: string, sessionId: string, accepted: boolean) =>
+      ipcRenderer.invoke('dsh:safe:record', incidentId, sessionId, accepted),
+    returnToDiagnostics: () => ipcRenderer.invoke('dsh:safe:return'),
+    recheck: () => ipcRenderer.invoke('dsh:safe:recheck'),
+  }))
+}

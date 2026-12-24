@@ -1,0 +1,39 @@
+.bar {
+  position: absolute;
+  inset: var(--dsh-windows-titlebar-height, 0px) 0 auto;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding-inline: 10px;
+  background: color-mix(in srgb, #e6a228 17%, var(--dsw-alias-bg-base));
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  -webkit-app-region: drag;
+}
+
+:global([data-platform='darwin']) .bar { padding-inline-start: 84px; }
+.bar button, .notice {
+  -webkit-app-region: no-drag;
+  background: var(--dsw-alias-bg-base);
+  border: 1px solid var(--dsw-alias-border-l3);
+  border-radius: 8px;
+  padding: 4px 9px;
+  color: inherit;
+  font: inherit;
+}
+.bar button, .notice summary { cursor: pointer; }
+.bar button:hover { background: var(--dsw-specific-sidebar-fill); }
+.bar button:disabled { opacity: .55; cursor: wait; }
+.notice {
+  position: absolute;
+  top: calc(100% + 4px);
+  width: min(510px, 90vw);
+  max-height: 45vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 12px;
+  box-shadow: 0 4px 18px rgb(0 0 0 / 12%);
+}
+.notice pre { white-space: pre-wrap; }

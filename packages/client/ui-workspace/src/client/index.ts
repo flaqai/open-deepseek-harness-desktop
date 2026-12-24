@@ -51,6 +51,8 @@ import {
   type WorkspaceActionRequest, type SessionIdInjected, type WorkspaceBrowserInjected, type WorkspacePickerInjected,
 } from './contract/slots.ts'
 import { createWorkspaceShortcutControls, installWorkspaceShortcuts } from './shortcuts.ts'
+import { SafeModeBar } from './SafeModeBar.tsx'
+import type { RepairModels } from './safe-mode.ts'
 import { UiWorkspaceService } from './navigation.ts'
 import { createWorkspaceViewStore } from './stores.ts'
 
@@ -184,6 +186,24 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
   const uiWorkspace = new UiWorkspaceService(
     ctx, ctx.remote.directoryPicker, workspaces, sessions, viewInstance.actions, notify, config.recentViewLimit,
   )
+  const safe = uiWorkspace.safeMode
+  if (safe !== undefined) {
+    ctx.inject(['modelDirectories'], (inner) => {
+      inner.effect(() => safe.bindModels(inner.get('modelDirectories') as RepairModels), 'safe mode: selected model')
+    })
+    ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+      name: 'shell.overlay', id: 'workspace.safe-mode', locale: NS,
+      inject: () => ({
+        hooks: { repair: safe.state }, openRepair: () => safe.open(),
+        configureModels: () => Promise.resolve().then(() => {
+          const navigation = ctx.get('settingsNavigation') as { open(target: { sectionId: string }): void } | undefined
+          if (navigation === undefined) throw new Error('Model settings unavailable')
+          navigation.open({ sectionId: 'models' })
+        }),
+        back: () => safe.back(), recheck: () => safe.recheck(),
+      }),
+    }, SafeModeBar))
+  }
   const noWorkspaceAccess = createSnapshotStore(false)
   ctx.slots.provideRoot({
     hooks: { workspaces: workspaces.list },
