@@ -556,20 +556,24 @@ export class DesktopReleaseDownloader {
 
   /** Open a checksum-verified installer through the operating system.
    * @param prepareMigration - Main-process backup and idle checks before an explicit architecture change.
+   * @param confirmIdle - Recheck tasks after a lengthy migration backup and installer verification.
    * @returns A user-visible error or an empty error on successful handoff.
    */
-  async open(prepareMigration?: () => Promise<boolean>): Promise<{ error: string }> {
+  async open(prepareMigration?: () => Promise<boolean>, confirmIdle?: () => Promise<boolean>): Promise<{ error: string }> {
     if (this.#status.phase !== 'ready' || this.#readyPath === undefined) {
       return { error: 'The installer has not finished downloading.' }
     }
     if (this.windowsArm64MigrationReady) {
       const blocked = { error: 'Windows ARM64 migration blocked. Check active tasks, plugin dependencies and backups.' }
-      if (!prepareMigration) return blocked
+      if (!prepareMigration || !confirmIdle) return blocked
       try {
         const installer = await this.#verifyWindowsInstaller('DeepSeek-Harness-windows-arm64.exe')
+        if (!await prepareMigration()) return blocked
+        const latest = await this.#verifyWindowsInstaller('DeepSeek-Harness-windows-arm64.exe')
+        if (latest.path !== installer.path || latest.sha256 !== installer.sha256) return blocked
         const hash = createHash('sha256')
         for await (const chunk of createReadStream(installer.path)) hash.update(chunk as Buffer)
-        if (hash.digest('hex') !== installer.sha256 || !await prepareMigration()) return blocked
+        if (hash.digest('hex') !== installer.sha256 || !await confirmIdle()) return blocked
         const current = this.options.getRelease()
         if (current.phase !== 'available' || !this.#matchesSelection(current)
           || this.#readyPath !== installer.path || this.#readyChecksum !== installer.sha256) return blocked

@@ -2607,8 +2607,13 @@ async function startApplication(): Promise<void> {
         await backupRepairSettings(dshHome)
         const snapshot = await manager.create('Before Windows ARM64 migration')
         const saved = (await manager.list()).find(item => item.snapshotId === snapshot.snapshotId)
-        return saved?.offlineState === 'best-effort' && await idle()
-      })
+        if (saved?.offlineState !== 'best-effort' || !await idle()) return false
+        const { createWindowsMigrationBackup } = await import('./windows-migration-backup.ts')
+        const receipt = await createWindowsMigrationBackup(dshHome, process.execPath, app.getVersion())
+        const folder = basename(receipt.directory)
+        await appendDesktopStartupLog(`Windows x64 recovery: windows-x64-backups/${folder} receipt SHA-256 ${receipt.checksum}`)
+        return true
+      }, idle)
     } finally { openingWindowsMigration = false }
   })
   ipcMain.handle(DESKTOP_IPC.sourceUpdateCheck, (event) => {

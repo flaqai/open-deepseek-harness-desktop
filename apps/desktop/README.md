@@ -292,6 +292,8 @@ Manual update downloads run in the desktop main process and continue when Settin
 
 In-app Windows updates keep the installed architecture. The x64 edition on Windows on ARM still receives x64 installers. Architecture switching remains disabled pending native upgrade and rollback qualification. Once available, users can keep x64 or explicitly confirm a native ARM64 download and open the installer manually. Architecture changes never install silently.
 
+Before handing off a cross-architecture installer, Desktop saves the x64 application and Web Profile dependencies under `DSH_HOME/windows-x64-backups` and logs the receipt checksum. If the switch fails, exit Desktop and retain new work. Follow the backup’s `README.txt` to verify and restore the files using Node.js 24. Recovery refuses to overwrite existing directories and leaves conversations, settings and Windows registration unchanged.
+
 On an installed Windows x64 or ARM64 copy, choose **Install silently and restart** in About and confirm the displayed version. Desktop starts or joins its download and checks the selected source and SHA-256 again. Active or scheduled tasks, unknown task status, and pending plugin changes prevent automatic installation. The helper checks the installation scope, waits for a clean shutdown, preserves the directory and CLI choice, and restarts only after verifying the new registered version. Windows may request elevation. If installation fails after exit, check `update.log` beside the downloaded installer. The installer does not guarantee rollback.
 
 ## Security
