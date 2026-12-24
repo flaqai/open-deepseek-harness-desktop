@@ -187,6 +187,7 @@ class UiWorkspaceService extends Service implements UiWorkspace {
   private visitedIndex = -1
   private traversingHistory = false
   private mainReference: SessionReference | undefined
+  /** Desktop repair controller, absent in a standalone browser. */
   readonly safeMode: SafeMode | undefined
   private readonly recentViews: RecentSessionViews
   private restorationNavigation: AbortSignal | undefined

@@ -58,9 +58,9 @@ On Windows and macOS, Application icons provides local image selection, a keyboa
 
 -----
 
-<a id="understand-the-security-boundary"></a>
 General Settings offers an optional global shortcut to bring Harness to the foreground while running, even when minimized or hidden in the tray. It defaults to off. If registration fails, the previous binding is retained. If another app occupies the shortcut at startup, select it again or turn it off in Settings.
 
+<a id="understand-the-security-boundary"></a>
 ## Understand the security boundary
 
 The preload bridge owns every privileged desktop setting. The return action receives a per-generation loopback capability in the URL fragment, moves it to tab-scoped storage, removes it from the visible URL, and can request only that Electron reveal its window. The control listener requires the exact current Harness origin and token. The development recovery request carries no path, URL, failure text, or command; Electron supplies the fixed page and current log path after confirming a ready Harness and a source build. This package cannot read the authenticated Web URL, read arbitrary files, run arbitrary commands, choose arbitrary external URLs, or replace the application runtime.

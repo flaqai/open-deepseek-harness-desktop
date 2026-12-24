@@ -19,10 +19,12 @@ interface SafeBridge {
   recheck(): Promise<string>
 }
 
+/** Session model availability used before submitting the repair summary. */
 export interface RepairModels {
   directoryFor(id: SessionId): { load(): Promise<{ routable: boolean | null }> }
 }
 
+/** State displayed by the persistent recovery bar. */
 export interface RepairState {
   isolated: boolean
   phase: 'opening' | 'model' | 'failed' | 'accepted'
@@ -35,6 +37,7 @@ interface Navigation {
 
 /** Drives one desktop incident. The desktop owns durable IDs across renderer reloads. */
 export class SafeMode {
+  /** The bar stays hidden until the desktop supplies an incident. */
   readonly state = createSnapshotStore<RepairState | null>(null)
   private pending: Promise<void> | undefined
   private incident: RepairContext | undefined
@@ -47,14 +50,19 @@ export class SafeMode {
     private readonly signal: AbortSignal,
   ) {}
 
-  /** Bind the selector's own provider catalog as its optional service mounts. */
+  /** Bind the selector's own provider catalog as its optional service mounts.
+   * @param models Provider directory for the current runtime.
+   * @returns A cleanup function for this particular binding.
+   */
   bindModels(models: RepairModels): () => void {
     this.models = models
     if (this.state.getSnapshot()?.phase === 'model') void this.open()
     return () => { if (this.models === models) this.models = undefined }
   }
 
-  /** A normal desktop window keeps its standard navigation restoration. */
+  /** A normal desktop window keeps its standard navigation restoration.
+   * @returns Whether recovery owns the initial navigation.
+   */
   async initialize(): Promise<boolean> {
     const incident = await this.bridge.getContext()
     if (incident === null) return false
@@ -73,8 +81,16 @@ export class SafeMode {
     return this.pending
   }
 
+  /** Identify the dedicated session for this incident.
+   * @param id Session being opened.
+   * @returns Whether it belongs to this repair.
+   */
   isRepairSession(id: SessionId): boolean { return this.incident?.sessionId === id }
+  /** Check the Profile without applying changes.
+   * @returns The desktop Profile check result.
+   */
   recheck(): Promise<string> { return this.bridge.recheck() }
+  /** Return to Diagnostics after the desktop checks active tasks. */
   back(): Promise<void> { return this.bridge.returnToDiagnostics() }
 
   private publish(phase: RepairState['phase']): void {
@@ -129,7 +145,9 @@ export class SafeMode {
   }
 }
 
-/** Read the desktop capability only where a window exists. */
+/** Read the desktop capability only where a window exists.
+ * @returns The preload bridge, if available.
+ */
 export function safeModeBridge(): SafeBridge | undefined {
   return (globalThis as typeof globalThis & { dshSafeMode?: SafeBridge }).dshSafeMode
 }
