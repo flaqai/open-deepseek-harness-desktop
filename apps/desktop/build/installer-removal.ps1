@@ -120,14 +120,16 @@ function Start-DesktopRemovalTransaction {
       $ordinal++
     }
     $manifest = [ordered]@{ schema = 'desktop-removal/v1'; root = $root; rootIdentity = $tx.RootIdentity; quarantine = $quarantine; quarantineIdentity = $tx.QuarantineIdentity; excludedUninstaller = $UninstallerName; excludedIdentity = $excluded.Identity; entries = @($tx.Entries | ForEach-Object { @{ relativePath = $_.Entry.RelativePath; identity = $_.Entry.Identity; length = $_.Entry.Length; directory = $_.Entry.Directory; destination = [IO.Path]::GetFileName($_.Destination) } }) }
+    # Persist the entire source-to-quarantine map before any rename. Each
+    # file's recorded identity and location is enough to reconcile a partial
+    # move after interruption. Flush phase changes instead of every file.
     [DshRemovalNative]::WriteJournal($tx.ManifestPath, ($manifest | ConvertTo-Json -Compress -Depth 10), $true)
+    Write-DesktopRemovalJournal $tx 'moving' @{}
     $tx.State = 'moving'
     foreach ($item in $tx.Entries) {
       Assert-DesktopRemovalBinding $tx
-      Write-DesktopRemovalJournal $tx 'move-intent' @{ source = $item.Entry.RelativePath; destination = [IO.Path]::GetFileName($item.Destination) }
       [DshRemovalNative]::Move($item.Source, $item.Destination, $item.Entry)
       $item.Moved = $true
-      Write-DesktopRemovalJournal $tx 'move-complete' @{ source = $item.Entry.RelativePath }
     }
     $left = @([DshRemovalNative]::Children($root))
     if ($left.Count -ne 1 -or -not [string]::Equals($left[0], $uninstaller, [StringComparison]::OrdinalIgnoreCase) -or ([DshRemovalNative]::Inspect($uninstaller)).Identity -ne $excluded.Identity) { throw 'The staged installation contains unexpected entries.' }
@@ -149,14 +151,13 @@ function Undo-DesktopRemovalTransaction {
   $failures = @()
   try {
     Assert-DesktopRemovalBinding $Transaction
+    if ($Transaction.State -in @('moving', 'staged')) { Write-DesktopRemovalJournal $Transaction 'restoring' @{} }
     for ($index = $Transaction.Entries.Count - 1; $index -ge 0; $index--) {
       $item = $Transaction.Entries[$index]
       if (-not $item.Moved) { continue }
       try {
-        Write-DesktopRemovalJournal $Transaction 'restore-intent' @{ source = $item.Entry.RelativePath }
         [DshRemovalNative]::Move($item.Destination, $item.Source, $item.Entry)
         $item.Moved = $false
-        Write-DesktopRemovalJournal $Transaction 'restore-complete' @{ source = $item.Entry.RelativePath }
       } catch { $failures += $_.Exception.Message }
     }
     if ($failures.Count -gt 0) { throw ($failures -join '; ') }

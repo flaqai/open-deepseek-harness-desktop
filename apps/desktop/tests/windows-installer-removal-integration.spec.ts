@@ -21,6 +21,20 @@ describe('Windows uninstall file-transaction integration', () => {
     }
   })
 
+  it('persists the recovery map before moving entries and commits a completed phase', async () => {
+    const script = await readFile(new URL('../build/installer-removal.ps1', import.meta.url), 'utf8')
+    const inventory = script.indexOf('WriteJournal($tx.ManifestPath, ($manifest')
+    const moving = script.indexOf("Write-DesktopRemovalJournal $tx 'moving'")
+    const rename = script.indexOf('[DshRemovalNative]::Move($item.Source, $item.Destination, $item.Entry)')
+    const staged = script.indexOf("Write-DesktopRemovalJournal $tx 'staged'")
+    expect(inventory).toBeGreaterThanOrEqual(0)
+    expect(moving).toBeGreaterThan(inventory)
+    expect(rename).toBeGreaterThan(moving)
+    expect(staged).toBeGreaterThan(rename)
+    expect(script.slice(moving + "Write-DesktopRemovalJournal $tx 'moving'".length, staged)).not.toContain('Write-DesktopRemovalJournal')
+    expect(script).toContain('[DshRemovalNative]::Move($item.Destination, $item.Source, $item.Entry)')
+  })
+
   it('keeps initialization and the pre-removal hook free of CLI and data mutations', async () => {
     const source = await readFile(installerPath, 'utf8')
     for (const name of ['customUnInit', 'customUnInstall']) {

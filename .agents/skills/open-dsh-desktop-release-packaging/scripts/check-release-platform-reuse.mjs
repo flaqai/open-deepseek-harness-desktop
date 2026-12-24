@@ -8,6 +8,8 @@ const PLATFORM_ONLY = new Map([
   ['apps/desktop/electron-builder.yml', ['windows']],
   ['apps/desktop/electron-builder.macos.yml', ['macos']],
   ['apps/desktop/electron-builder.linux.yml', ['linux']],
+  ['apps/desktop/build/installer-removal.ps1', ['windows']],
+  ['apps/desktop/tests/windows-installer-removal-integration.spec.ts', ['windows']],
   ['apps/desktop/scripts/prepare-windows-runtime.mjs', ['windows']],
   ['apps/desktop/scripts/prepare-unix-runtime.mjs', ['macos', 'linux']],
   ['apps/desktop/scripts/sign-macos-adhoc.cjs', ['macos']],
