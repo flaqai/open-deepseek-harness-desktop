@@ -76,7 +76,7 @@ it('ships the helper, gates silent installation on parent exit and refuses force
   const installer = await read('build/installer.nsh')
   expect(config).toContain('to: windows-update.ps1')
   expect(config).toContain('to: windows-registration.ps1')
-  const steps = ['Get-FileHash', 'ReadLine()', 'WaitForExit(90000)', '/DSHAUTO=1 /ADDCLI=$cli /D=$directory"',
+  const steps = ['ComputeHash($lock)', 'ReadLine()', 'WaitForExit(90000)', '/DSHAUTO=1 /ADDCLI=$cli /D=$directory"',
     'Get-UpdateMode $TargetVersion', 'Start-Process -FilePath $Executable']
   let previous = -1
   for (const step of steps) {

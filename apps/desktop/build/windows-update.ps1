@@ -38,7 +38,11 @@ try {
   $mode = Get-UpdateMode $CurrentVersion
   # Deny replacement and writes from final verification through installer exit.
   $lock = [IO.File]::Open($Installer, 'Open', 'Read', 'Read')
-  if ((Get-FileHash -InputStream $lock -Algorithm SHA256).Hash -ne $Checksum) { throw 'Checksum mismatch.' }
+  # This helper also runs under Windows PowerShell with module discovery unavailable.
+  $hash = [Security.Cryptography.SHA256]::Create()
+  try { $actualChecksum = [BitConverter]::ToString($hash.ComputeHash($lock)).Replace('-', '') }
+  finally { $hash.Dispose() }
+  if ($actualChecksum -ne $Checksum) { throw 'Checksum mismatch.' }
   [Console]::Out.WriteLine('READY')
   [Console]::Out.Flush()
   if ([Console]::In.ReadLine() -cne 'INSTALL') { exit 0 }
