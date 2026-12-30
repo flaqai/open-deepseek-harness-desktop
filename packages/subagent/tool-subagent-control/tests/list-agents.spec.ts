@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import type { ToolCallId } from '@deepseek-ai/dsh-llm'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
-import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { createTestAgent, mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import * as JsonlSessionPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'
 import SubagentRuntime, { NO_START_CAPABILITIES, type SubagentResult } from '@deepseek-ai/dsh-subagent'
@@ -64,15 +64,15 @@ async function setupWith(adapter: MockAdapter | GatedAdapter) {
   await mountAgentLoopTestDependencies(ctx)
   const root = mkdtempSync(join(tmpdir(), 'dsh-tool-list-agents-'))
   roots.push(root)
-  await ctx.plugin(JsonlSessionPersistence, { root })
-  await ctx.plugin(TestSessionQuery)
-  await ctx.plugin(AgentLoop, {})
+  await ctx.use(JsonlSessionPersistence, { root })
+  await ctx.use(TestSessionQuery)
+  await ctx.use(AgentLoop, {})
   await mountWorkingDirectoryFixture(ctx)
-  await ctx.plugin(SubagentRuntime)
-  await ctx.plugin(SubagentSpawn, { providerName: 'spawn' })
-  await ctx.plugin(tool)
+  await ctx.use(SubagentRuntime)
+  await ctx.use(SubagentSpawn, { providerName: 'spawn' })
+  await ctx.use(tool)
   ctx.llm.registerAdapter(['mock'], adapter)
-  const parent = await ctx.agentLoop.create(brandString<SessionId>('parent'), { provider: 'mock', model: 'mock' })
+  const parent = await createTestAgent(ctx, brandString<SessionId>('parent'), { provider: 'mock', model: 'mock' })
   parkParent(ctx, parent)
   return { ctx, parent, adapter }
 }
@@ -310,10 +310,10 @@ describe('list_agents', () => {
     const ctx = new Context()
     contexts.add(ctx)
     await mountAgentLoopTestDependencies(ctx)
-    await ctx.plugin(AgentLoop, {})
+    await ctx.use(AgentLoop, {})
     await mountWorkingDirectoryFixture(ctx)
-    await ctx.plugin(SubagentRuntime)
-    const fiber = await ctx.plugin(tool)
+    await ctx.use(SubagentRuntime)
+    const fiber = await ctx.use(tool)
     expect(ctx.tools.getAll().some(schema => schema.name === 'list_agents')).toBe(true)
     await fiber.dispose()
     expect(ctx.tools.getAll().some(schema => schema.name === 'list_agents')).toBe(false)

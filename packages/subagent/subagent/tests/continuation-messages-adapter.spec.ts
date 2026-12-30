@@ -6,7 +6,7 @@ import { expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import type { AnonymousUserId } from '@deepseek-ai/dsh-anonymous-user-id'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
-import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { createTestAgent, mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { DeepSeekAdapter, resolveAdapterOptions } from '@deepseek-ai/dsh-llm-deepseek'
 import type { SessionId } from '@deepseek-ai/dsh-session'
@@ -44,13 +44,13 @@ it('continues the parent through default Messages after a reasoning-bearing cont
       prepareExtensions: () => Promise.resolve({ fields: {}, accept: () => Promise.resolve() }),
     })
     await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
-    await ctx.plugin(JsonlSessionPersistence, { root })
-    await ctx.plugin(AgentLoop, {})
+    await ctx.use(JsonlSessionPersistence, { root })
+    await ctx.use(AgentLoop, {})
     await mountWorkingDirectoryFixture(ctx)
-    await ctx.plugin(SubagentRuntime)
-    await ctx.plugin(SubagentSpawn, { providerName: 'spawn' })
+    await ctx.use(SubagentRuntime)
+    await ctx.use(SubagentSpawn, { providerName: 'spawn' })
     ctx.llm.registerAdapter(['deepseek-official'], adapter)
-    const parent = await ctx.agentLoop.create(brandString<SessionId>('parent'), { provider: 'deepseek-official', model: MODEL })
+    const parent = await createTestAgent(ctx, brandString<SessionId>('parent'), { provider: 'deepseek-official', model: MODEL })
     const ends: SubagentRunEndInfo[] = []
     const settled = Promise.withResolvers<undefined>()
     ctx.on('subagent/end', (info) => {

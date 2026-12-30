@@ -89,6 +89,22 @@ describe('ui-settings-general shell', () => {
     for (const name of CHILD_NAMES) expect(c.ctx.slots.spec(name)).toEqual(CHILD_SPECS[name])
   }, COLD_BOOT_TIMEOUT_MS)
 
+  it('delivers official and desktop requests through the same navigation channel', async ({ start }) => {
+    const c = await start()
+    const { navigation } = injectedOf(c).hooks
+    const updates = vi.fn()
+    const unsubscribe = navigation.subscribe(updates)
+    c.ctx.settingsNavigation.open({ section: 'models' })
+    expect(navigation.getSnapshot()).toMatchObject({ sectionId: 'models' })
+    c.ctx.settingsNavigation.open({ sectionId: 'market', subsectionId: 'discover' })
+    expect(navigation.getSnapshot()).toMatchObject({ sectionId: 'market', subsectionId: 'discover' })
+    expect(updates).toHaveBeenCalledTimes(2)
+    unsubscribe()
+    await c.unload(SELF)
+    await c.flush()
+    expect(c.ctx.slots.entries('sidebar.settings')).toEqual([])
+  }, COLD_BOOT_TIMEOUT_MS)
+
   withoutSettingsAccess('leaves sidebar.settings unoccupied while the current Peer may not read the settings description', async ({ start }) => {
     const c = await start()
     expect(c.ctx.slots.entries('sidebar.settings')).toEqual([])

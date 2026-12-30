@@ -1,3 +1,4 @@
+import { createTestAgent } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { executeToolFixture } from '@deepseek-ai/dsh-tool-testkit'
 import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import { execFile } from 'node:child_process'
@@ -82,13 +83,13 @@ describe('worktree tool through real Loader composition', () => {
     await writeFile(configPath, config)
     context = new Context()
     context.baseUrl = pathToFileURL(root).href + '/'
-    await context.plugin(Loader)
+    await context.use(Loader)
     context.loader.builtins.include = Include
     for (const [specifier, plugin] of modules) context.loader.builtins[specifier] = plugin
     await context.loader.create({ name: 'cordis:include', config: { path: pathToFileURL(configPath).href } })
     await context.loader.await()
 
-    const agent = await context.agentLoop.create(brandString<SessionId>('worktree-loader'), {}, { cwd: repository })
+    const agent = await createTestAgent(context, brandString<SessionId>('worktree-loader'), {}, { cwd: repository })
     const enter = (args: { name?: string; from?: string }, agentValue?: typeof agent) => executeToolFixture(context!, {
       name: 'enter_worktree', callId: brandString<ToolCallId>(`enter-${args.name ?? 'generated'}`), arguments: args,
       signal: new AbortController().signal,

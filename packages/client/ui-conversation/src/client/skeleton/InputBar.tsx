@@ -68,13 +68,8 @@ export const InputBar = memo(function InputBar({
   const promptError = useSession(s => s.promptError) ?? null
   const running = useSession(s => s.running) ?? false
   const retryableFailure = useProjection('conversationContinuation') ?? undefined
-  const pendingHumanInput = useProjection('inbox', inbox =>
-    inbox?.['next-step'].some(message =>
-      typeof message === 'object' && message !== null && 'source' in message
-      && typeof message.source === 'object' && message.source !== null && 'kind' in message.source
-      && message.source.kind === 'user') ?? false)
+  const hasUnsettledInput = useSession(s => s.inbox.hasUnsettled) ?? false
   const historyOpen = useSession(s => s.openState === 'open') ?? false
-  const submissionPending = useSession(s => s.pendingSubmissions.length > 0) ?? false
   const subagent = useSession(s => s.subagent) ?? null
   const removed = useSession(s => s.removed) ?? false
   // Plan mode swaps the composer placeholder (the projection is the folded
@@ -359,7 +354,7 @@ export const InputBar = memo(function InputBar({
   // click would send a plain message, since uploads and command adjudication may prevent delivery.
   const primaryStops = running && steeringAvailable && !sending && (empty || blocked !== undefined)
   const primaryRetries = !running && subagent === null && empty && retryableFailure !== undefined
-    && !pendingHumanInput && historyOpen && !submissionPending && !disabled && input.queue.length === 0
+    && !hasUnsettledInput && historyOpen && !disabled && input.queue.length === 0
     && input.phase === 'plain' && retry !== undefined
   const primaryResumesQueue = !running && steeringAvailable && empty && !disabled && !machineBusy
     && input.phase === 'plain' && input.queue.length > 0 && resumeQueue !== undefined && !resumeQueueDenied
@@ -461,6 +456,7 @@ export const InputBar = memo(function InputBar({
         tabIndex={-1}
         className={clsx(css.card, workspaceTrigger && css.cardWorkspaceTrigger)}
         data-composer-card
+        data-composer-session={sessionId}
         onClick={workspaceTrigger ? onRequestWorkspace : undefined}
         onPointerDown={workspaceTrigger ? (e) => { e.stopPropagation() } : undefined}
         onMouseDown={onCardMouseDown}
@@ -469,19 +465,21 @@ export const InputBar = memo(function InputBar({
           <div className={css.overlayAnchor} data-composer-overlay>{renderSlot('conversation.input.overlay', {})}</div>
         )}
         {accessory !== undefined && <div className={css.accessory}>{accessory}</div>}
-        {renderSlot('conversation.input.attachments', {
-          attachments,
-          canAcceptDrop,
-          onAddFiles: intakeFiles,
-          onRemoveAttachment: (id) => { removeAttachment?.(id) },
-          uploads,
-          onRetryFile: (id) => { retryFileUpload?.(id) },
-          uploadFailureText: reason => attachmentErrorText(t, reason, imageLimits),
-          dropLimits: imageLimits === undefined ? undefined : {
-            count: imageLimits.maxImagesPerMessage,
-            size: imageSizeText(imageLimits.maxImageBytes),
-          },
-        })}
+        <div className={css.attachments}>
+          {renderSlot('conversation.input.attachments', {
+            attachments,
+            canAcceptDrop,
+            onAddFiles: intakeFiles,
+            onRemoveAttachment: (id) => { removeAttachment?.(id) },
+            uploads,
+            onRetryFile: (id) => { retryFileUpload?.(id) },
+            uploadFailureText: reason => attachmentErrorText(t, reason, imageLimits),
+            dropLimits: imageLimits === undefined ? undefined : {
+              count: imageLimits.maxImagesPerMessage,
+              size: imageSizeText(imageLimits.maxImageBytes),
+            },
+          })}
+        </div>
         {/* One scrollport, one text surface: the contenteditable grows with
             its content and .scroll — capped at 14 lines in CSS — is the only
             thing that scrolls. Chips are decorator portals inside the same
@@ -496,6 +494,7 @@ export const InputBar = memo(function InputBar({
           phase={input?.phase ?? 'inert'}
           placeholderText={placeholderText}
           placeholderSessionId={editable && !canSteerQueue ? sessionId : undefined}
+          renderSlot={renderSlot}
           renderSlotChain={renderSlotChain}
           ariaLabel={workspaceTrigger ? t('hero.chooseWorkspace') : placeholderText}
           workspaceTrigger={workspaceTrigger}
@@ -542,7 +541,9 @@ export const InputBar = memo(function InputBar({
               {input === undefined || sessionId === undefined
                 ? null
                 : renderSlot('conversation.input.right', {})}
-              {sessionId === undefined ? null : renderSlot('conversation.input.model', { locked: modelSeatLocked })}
+              {sessionId !== undefined && (
+                <div className={css.model}>{renderSlot('conversation.input.model', { locked: modelSeatLocked })}</div>
+              )}
             </div>
             {input === undefined || sessionId === undefined ? null : <div className={activity ? css.activityExpanded : css.activity}>
               {renderSlot('conversation.input.activity', { locked, onActiveChange: setActivity })}

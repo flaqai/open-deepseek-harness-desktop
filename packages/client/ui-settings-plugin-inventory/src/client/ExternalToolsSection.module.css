@@ -104,7 +104,7 @@
   flex-direction: column;
   padding: 16px;
   border: 0.5px solid var(--dsw-alias-border-l2);
-  border-radius: 16px;
+  border-radius: var(--dsw-radius-xl);
   background: var(--dsw-alias-bg-layer-2);
   box-sizing: border-box;
 }
@@ -129,7 +129,7 @@
   justify-content: center;
   width: 38px;
   height: 38px;
-  border-radius: 12px;
+  border-radius: var(--dsw-radius-lg);
   background: color-mix(in srgb, var(--tool-accent) 13%, var(--dsw-alias-bg-layer-2));
   color: var(--tool-accent);
 }
@@ -239,7 +239,7 @@
   min-height: 32px;
   overflow: hidden;
   isolation: isolate;
-  border-radius: 8px;
+  border-radius: var(--dsw-radius-sm);
   background: var(--dsw-alias-button-primary-fill);
   color: var(--dsw-alias-label-primary-foreground);
 }
@@ -326,7 +326,7 @@
 .terminalScroll {
   max-height: min(460px, 58vh);
   overflow: auto;
-  border-radius: 12px;
+  border-radius: var(--dsw-radius-lg);
 }
 
 .truncated {
@@ -372,7 +372,7 @@
 
 .footnote {
   padding: 12px 14px;
-  border-radius: 12px;
+  border-radius: var(--dsw-radius-lg);
   background: var(--dsw-alias-interactive-bg-hover);
 }
 
@@ -418,7 +418,7 @@
   min-height: 38px;
   padding: 7px 10px;
   border: 0.5px solid var(--dsw-alias-border-l2);
-  border-radius: 10px;
+  border-radius: var(--dsw-radius-md);
   background: var(--dsw-alias-bg-layer-2);
   color: var(--dsw-alias-label-primary);
   font-size: 13px;
@@ -437,7 +437,7 @@
   margin: 2px 0 0;
   padding: 10px 12px;
   border-left: 2px solid var(--dsw-alias-state-business-primary);
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 var(--dsw-radius-sm) var(--dsw-radius-sm) 0;
   background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 5%, var(--dsw-alias-bg-layer-2));
   color: var(--dsw-alias-label-secondary);
   font-size: 12px;
@@ -448,7 +448,7 @@
 .capabilityHint {
   margin: 0;
   padding: 11px 12px;
-  border-radius: 10px;
+  border-radius: var(--dsw-radius-md);
   background: var(--dsw-alias-interactive-bg-hover);
   color: var(--dsw-alias-label-secondary);
   font-size: 12px;
@@ -458,7 +458,7 @@
 .runtimeNotice {
   margin-top: 8px !important;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--dsw-radius-sm);
   background: var(--dsw-alias-interactive-bg-hover);
   font-size: 12px !important;
   line-height: 18px !important;

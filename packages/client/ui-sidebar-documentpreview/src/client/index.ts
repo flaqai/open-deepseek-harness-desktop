@@ -21,12 +21,11 @@ import { TextTitle } from './TextTitle.tsx'
 import { TEXTPREVIEW_ID, textDefinition } from './definition.ts'
 import { FILES_PAGE_KIND } from './directory-handoff.ts'
 import { textFace } from './face.ts'
-import { createReadPage } from './rpc.ts'
+import { createReadPage, locationOf } from './rpc.ts'
 import { createTextStore } from './store.ts'
 import { en, ja, es, fr, de, ru, pt, zh } from './locales.ts'
 import { DocumentPreviewRegistry } from './document/registry.ts'
 import { documentTabInfoFactory } from './document/contract.ts'
-import { apply as registerText } from './text/index.ts'
 import { apply as registerMarkdown } from './markdown/index.ts'
 import { apply as registerHtml } from './html/index.ts'
 import { apply as registerImage } from './image/index.ts'
@@ -99,7 +98,7 @@ export function apply(ctx: ClientContext, config: SyncedConfig<DocumentPreviewCo
   const store = createTextStore()
   const face = textFace(
     createReadPage(ctx.remote),
-    (file, signal) => ctx.remote.workspaceFiles.readBytes(file.sessionId, file.path, {}, signal),
+    (file, signal) => ctx.remote.workspaceFiles.readBytes(file.sessionId, locationOf(file), {}, signal),
     ctx.resources,
   )
   const source = { getSnapshot: previews.getSnapshot, subscribe: previews.subscribe }
@@ -128,7 +127,6 @@ export function apply(ctx: ClientContext, config: SyncedConfig<DocumentPreviewCo
     { name: 'sidebar.right.pane.tab.title', key: TEXTPREVIEW_ID },
     TextTitle,
   )), 'ui-sidebar-documentpreview: text title')
-  registerText(ctx)
   registerMarkdown(ctx)
   registerHtml(ctx)
   registerImage(ctx)

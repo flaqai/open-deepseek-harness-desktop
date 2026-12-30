@@ -72,7 +72,7 @@
 }
 
 .notice {
-  border-radius: 8px;
+  border-radius: var(--dsw-radius-sm);
   padding: 8px 10px;
   background: var(--dsw-alias-bg-layer-2);
 }
@@ -101,7 +101,7 @@
 .localActions button,
 .developmentButtons button {
   border: 0.5px solid var(--dsw-alias-border-l2);
-  border-radius: 7px;
+  border-radius: var(--dsw-radius-sm);
   padding: 5px 9px;
   background: var(--dsw-alias-bg-layer-1);
   color: var(--dsw-alias-label-primary);
@@ -120,7 +120,7 @@
   flex-direction: column;
   gap: 10px;
   border: 1px dashed var(--dsw-alias-state-business-primary);
-  border-radius: 10px;
+  border-radius: var(--dsw-radius-md);
   padding: 11px 12px;
   background: var(--dsw-alias-bg-layer-2);
 }
@@ -190,7 +190,7 @@
   align-items: center;
   gap: 8px 12px;
   border: 0.5px solid var(--dsw-alias-border-l2);
-  border-radius: 9px;
+  border-radius: var(--dsw-radius-md);
   padding: 10px 12px;
   background: var(--dsw-alias-bg-layer-2);
 }

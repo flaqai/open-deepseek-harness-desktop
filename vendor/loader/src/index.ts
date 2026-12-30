@@ -158,7 +158,7 @@ export class Loader extends EntryTree {
       // We only care about `ctx.fiber.dispose()`, so we need to filter out other cases.
 
       // case 1: fiber is created
-      if (fiber.uid) return
+      if (!fiber.isDisposed) return
 
       // case 2: fiber is not tracked by loader
       if (!fiber.entry) return
@@ -172,7 +172,7 @@ export class Loader extends EntryTree {
       if (!ctx.registry.has(fiber.runtime!.callback)) return
 
       // case 5: the entry's tree is being disposed
-      if (!fiber.entry.parent.tree.ctx.fiber.uid) return
+      if (fiber.entry.parent.tree.ctx.fiber.isDisposed) return
 
       const { entry } = fiber
       this.showLog(entry, 'unload')
@@ -194,7 +194,7 @@ export class Loader extends EntryTree {
       entry.parent.tree.commit({ id: entry.options.id, group: entry.parent, options: entry.options, legacy })
     })
 
-    ctx.plugin(isolate)
+    ctx.use(isolate)
   }
 
   commit(_change: EntryChange) {

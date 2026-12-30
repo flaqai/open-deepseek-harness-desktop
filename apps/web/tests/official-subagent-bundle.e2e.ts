@@ -96,8 +96,6 @@ describe.skipIf(MODE === 'record')('web snapshot: Official native subagent bundl
     } }]))
     scaffold = await launchWebScaffold({
       developerTools: true, profile: { packages: [{ dir: PACKAGE }] },
-      // The recorded program is an async function body.
-      ptcExecutionMode: 'per-call',
       extraOverlayPath: [fileURLToPath(new URL('./pin-browse-picker.overlay.yml', import.meta.url)), overlay],
       replayFixture: FIXTURE, compareReplaySession: true,
     })
@@ -113,9 +111,9 @@ describe.skipIf(MODE === 'record')('web snapshot: Official native subagent bundl
     await page.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
     await page.waitForSelector('[class*="frame"]', { timeout: 30_000 })
     await connectFreshWorkspace(page, scaffold.workspaceCwd)
-    await page.getByRole('button', { name: 'Standard mode', exact: true }).click()
-    await page.getByRole('menuitem', { name: /^PTC mode/ }).click()
-    await page.getByRole('button', { name: 'PTC mode', exact: true }).waitFor({ state: 'visible' })
+    await page.getByRole('button', { name: 'Legacy mode', exact: true }).click()
+    await page.getByRole('menuitem', { name: /^Agent Mode/ }).click()
+    await page.getByRole('button', { name: 'Agent Mode', exact: true }).waitFor({ state: 'visible' })
   })
 
   afterAll(async () => {

@@ -7,7 +7,7 @@
  * `origin === 'side'`, withdraws on an ordinary fork, and retires when the
  * plugin unloads.
  */
-import { Context, type Fiber } from '@deepseek-ai/cordis'
+import { Context, FiberState, Service, type Fiber } from '@deepseek-ai/cordis'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
 import type { Agent, SessionStartSource } from '@deepseek-ai/dsh-agent'
 import { brandString } from '@deepseek-ai/dsh-brand'
@@ -44,11 +44,11 @@ interface Harness {
 
 async function harness(): Promise<Harness> {
   const ctx = new Context()
-  await ctx.plugin(SessionStore)
-  await ctx.plugin(PersistedSessionDataService)
-  await ctx.plugin(SessionProjectionRegistry)
-  await ctx.plugin(AgentRegistry)
-  await ctx.plugin(SystemPrompt)
+  await ctx.use(SessionStore)
+  await ctx.use(PersistedSessionDataService)
+  await ctx.use(SessionProjectionRegistry)
+  await ctx.use(AgentRegistry)
+  await ctx.use(SystemPrompt)
   const resumable = new Map<SessionId, () => Promise<Session>>()
   const resolved: SessionId[] = []
   ctx.provide('sessionController', {
@@ -65,7 +65,7 @@ async function harness(): Promise<Harness> {
   ctx.provide('workspaceRegistry', {} as never)
   const warnings: string[] = []
   vi.spyOn(ctx.logger, 'warn').mockImplementation((message: string) => { warnings.push(message) })
-  const sidechatFiber = ctx.plugin(SidechatController)
+  const sidechatFiber = ctx.use(SidechatController)
   await sidechatFiber.await()
   onTestFinished(() => ctx.fiber.dispose())
   return { ctx, sidechatFiber, resumable, resolved, warnings }
@@ -100,6 +100,22 @@ async function started(
 const settled = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve, 0) })
 
 describe('side conversation Host half', () => {
+  it('records the first usage event after registration while the controller is still loading', async () => {
+    const { ctx, sidechatFiber } = await harness()
+    await sidechatFiber.dispose()
+    const source = await started(ctx, 'loading-source', {})
+    const side = await started(ctx, 'loading-side', { origin: 'side', parentSession: source.id })
+    class LoadingSidechat extends SidechatController {
+      protected override async [Service.init](): Promise<void> {
+        await super[Service.init]()
+        expect(this.ctx.fiber.state).toBe(FiberState.LOADING)
+        side.append('turn/start', { turn: 1 })
+      }
+    }
+    await ctx.use(LoadingSidechat)
+    await vi.waitFor(() => { expect(sides(ctx, source)).toEqual([side.id]) })
+  })
+
   it('keeps an unused side conversation unlisted until its first post-fork usage event, records once, and excludes ordinary forks', async () => {
     const { ctx, resolved } = await harness()
     const main = await createLiveSession(ctx, { id: sid('main'), meta: { cwd: '/proj' } })
@@ -300,14 +316,23 @@ describe('side conversation Host half', () => {
     })
   })
 
+  it('rejects requests through the previous controller after the same fiber restarts', async () => {
+    const { ctx, sidechatFiber } = await harness()
+    const previous = ctx.sidechat
+    await sidechatFiber.restart()
+    const request = { sessionId: sid('stale') }
+    await expect(previous.fork(request)).rejects.toMatchObject({ code: 'gateway/cancelled' })
+    await expect(previous.archiveUnused(request)).rejects.toMatchObject({ code: 'gateway/cancelled' })
+  })
+
   it('rejects new work on unload and keeps projections registered until in-flight forks and cold-source records drain', async () => {
     const ctx = new Context()
     onTestFinished(() => ctx.fiber.dispose())
-    await ctx.plugin(SessionStore)
-    await ctx.plugin(PersistedSessionDataService)
-    await ctx.plugin(SessionProjectionRegistry)
-    await ctx.plugin(AgentRegistry)
-    await ctx.plugin(SystemPrompt)
+    await ctx.use(SessionStore)
+    await ctx.use(PersistedSessionDataService)
+    await ctx.use(SessionProjectionRegistry)
+    await ctx.use(AgentRegistry)
+    await ctx.use(SystemPrompt)
     const resumeGate = Promise.withResolvers<Session>()
     const resolved: SessionId[] = []
     // The Host fork is the Session Controller's; these gates hold it in flight. `fork.host.spec.ts` exercises the fork itself.
@@ -330,7 +355,7 @@ describe('side conversation Host half', () => {
     ctx.provide('sessionQuery', {} as never)
     ctx.provide('workspaceRegistry', { list: () => [], archivedSessionIds: [] } as never)
 
-    const pluginFiber = ctx.plugin(SidechatController)
+    const pluginFiber = ctx.use(SidechatController)
     await pluginFiber.await()
     const controller = ctx.sidechat
     const successMain = await createLiveSession(ctx, { id: sid('drain-success'), meta: { cwd: '/proj' } })
@@ -361,7 +386,7 @@ describe('side conversation Host half', () => {
     expect(disposed).toBe(false)
     expect(Object.hasOwn(ctx.sessionProjections.getProjections(main).values, 'sideConversations')).toBe(true)
 
-    // Release in-flight forks first so unload enters the `recordChains` drain while `coldSource` resolves, then release `resumeGate`.
+    // A cold-source record still needs the projection after both forks settle.
     successGate.resolve(undefined)
     forkGate.reject(new RemoteError('gateway/internal', 'fork source unavailable: source closed', {}))
     const { sessionId: createdDuringUnload } = await succeedingFork

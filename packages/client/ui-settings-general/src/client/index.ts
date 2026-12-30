@@ -68,6 +68,12 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   }
 }
 
+/** A Settings section another plugin can open. */
+export interface SettingsTarget {
+  /** `settings.section` entry id, such as `browser`. */
+  readonly section: string
+}
+
 /** Dictionary namespace owned by this plugin (shell chrome + General copy). */
 const NS = 'settings'
 

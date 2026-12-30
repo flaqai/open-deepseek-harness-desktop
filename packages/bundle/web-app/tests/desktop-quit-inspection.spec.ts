@@ -90,7 +90,7 @@ describe('community Desktop local Host quit inspection', () => {
       return unregister
     })
     ctx.provide('connection', { fetch: { register } } as never)
-    const mounted = ctx.plugin((pluginCtx) => { installDesktopQuitInspectionRoute(pluginCtx) })
+    const mounted = ctx.use((pluginCtx) => { installDesktopQuitInspectionRoute(pluginCtx) })
     await mounted.await()
     expect(register).toHaveBeenCalledWith(expect.objectContaining({
       path: '/api/desktop.quit-inspection', methods: ['GET'], requestBody: 'buffered',

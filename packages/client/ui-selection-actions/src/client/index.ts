@@ -48,7 +48,7 @@ function appendAvailable(ctx: Context, sessionId: SessionId | undefined): boolea
   if (actx === undefined) return false
   const session = ctx.sessions.sessionOf(actx)?.getSnapshot()
   if (session === undefined || session.removed || session.openState !== 'open'
-    || session.pendingSubmissions.length > 0) return false
+    || session.inbox.hasUnsettled) return false
   if (session.subagent !== null && session.subagent.address.mode !== 'continuable') return false
   if (ctx.conversation.blocks.storeFor(sessionId).getSnapshot() !== undefined) return false
   const phase = ctx.conversation.input.for(actx).state.getSnapshot().phase

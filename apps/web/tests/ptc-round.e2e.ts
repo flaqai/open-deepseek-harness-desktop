@@ -1,4 +1,4 @@
-// PTC mode browser round trip with nested sub-calls and details selection, for each program format.
+// Agent Mode browser round trip with nested sub-calls and details selection, for each program format.
 // Record: DSH_SNAPSHOT=record writes the current Session generation, then a keyless
 // DSH_SNAPSHOT=refresh regenerates ui.expected.md.
 import { readFile } from 'node:fs/promises'
@@ -21,11 +21,10 @@ const PROMPT = 'Using ONE run_code program: run bash `echo CODE_ROUND_OK`, then 
   + 'catching its error in the program. Use `inspect(...)` to display an object with both outcomes. Then reply DONE and stop.'
 
 const VARIANTS = [
-  { executionMode: 'per-call', dir: 'ptc-round', fixture: 'session.v3.jsonl' },
-  { executionMode: 'persistent-in-memory', dir: 'ptc-round-scoped', fixture: 'session.v4.jsonl' },
+  { executionMode: 'scoped-repl', dir: 'ptc-round-scoped', fixture: 'session.v4.jsonl' },
 ] as const
 
-describe.each(VARIANTS)('web e2e: PTC mode round renders nested sub-calls ($executionMode)', ({ executionMode, dir, fixture }) => {
+describe.each(VARIANTS)('web e2e: Agent Mode round renders nested sub-calls ($executionMode)', ({ executionMode, dir, fixture }) => {
   const snapshotDir = fileURLToPath(new URL(`../../../snapshots/web/${dir}`, import.meta.url))
   const FIXTURE = join(snapshotDir, fixture)
   const UI_EXPECTED = join(snapshotDir, 'ui.expected.md')
@@ -43,8 +42,6 @@ describe.each(VARIANTS)('web e2e: PTC mode round renders nested sub-calls ($exec
   beforeAll(async () => {
     scaffold = await launchWebScaffold({
       agentPresets: { default: 'ptc' },
-      // per-call programs are async function bodies; persistent-in-memory programs are scoped REPL statements.
-      ptcExecutionMode: executionMode,
       compareReplaySession: true,
       ...(MODE === 'record' ? {} : { replayFixture: FIXTURE, paceMs: 15 }),
     })

@@ -3,7 +3,7 @@ import { Context } from '@deepseek-ai/cordis'
 import type { Agent, PreStepDecision } from '@deepseek-ai/dsh-agent'
 import { agentEvents } from '@deepseek-ai/dsh-agent'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
-import { createLiveSession, mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { createTestAgent, createLiveSession, mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type { GoalId } from '@deepseek-ai/dsh-goal/types'
 import GoalService from '@deepseek-ai/dsh-goal'
@@ -16,7 +16,7 @@ import type { UserMessage } from '@deepseek-ai/dsh-session'
 import type { SubagentRuntime } from '@deepseek-ai/dsh-subagent'
 import * as goalSession from '../src/index.ts'
 
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     'test': { kind: 'test' } & ContextFormed
   }
@@ -85,7 +85,7 @@ interface Harness {
   readonly ctx: Context
   readonly adapter: ScriptedAdapter
   readonly agent: Agent
-  readonly driver: Awaited<ReturnType<Context['plugin']>>
+  readonly driver: Awaited<ReturnType<Context['use']>>
 }
 
 const contexts: Context[] = []
@@ -99,12 +99,12 @@ async function harness(script: ScriptEntry[]): Promise<Harness> {
   const ctx = new Context()
   contexts.push(ctx)
   await mountAgentLoopTestDependencies(ctx)
-  await ctx.plugin(GoalService)
-  const driver = await ctx.plugin(goalSession)
-  await ctx.plugin(AgentLoop, {})
+  await ctx.use(GoalService)
+  const driver = await ctx.use(goalSession)
+  await ctx.use(AgentLoop, {})
   const adapter = new ScriptedAdapter(script)
   ctx.llm.registerAdapter(['mock'], adapter)
-  const agent = await ctx.agentLoop.create(brandString<SessionId>(`goal-session-${Math.random()}`), {
+  const agent = await createTestAgent(ctx, brandString<SessionId>(`goal-session-${Math.random()}`), {
     provider: 'mock',
     model: 'mock',
   })
@@ -230,14 +230,14 @@ describe('same-session goal driving', () => {
     const ctx = new Context()
     contexts.push(ctx)
     await mountAgentLoopTestDependencies(ctx)
-    await ctx.plugin(GoalService)
-    await ctx.plugin(AgentLoop, {})
+    await ctx.use(GoalService)
+    await ctx.use(AgentLoop, {})
     const adapter = new ScriptedAdapter([textResponse('after resume')])
     ctx.llm.registerAdapter(['mock'], adapter)
-    const agent = await ctx.agentLoop.create(brandString<SessionId>('goal-session-hot-load'), { provider: 'mock', model: 'mock' })
+    const agent = await createTestAgent(ctx, brandString<SessionId>('goal-session-hot-load'), { provider: 'mock', model: 'mock' })
     const created = ctx.goals.create(agent, { objective: 'wait for a human', maxGoalRounds: 1 })
 
-    await ctx.plugin(goalSession)
+    await ctx.use(goalSession)
     await Promise.resolve()
     expect(ctx.goals.get(agent)).toMatchObject({ phase: 'active', activation: 'disarmed', revision: 1 })
     expect(adapter.requests).toHaveLength(0)
@@ -1052,7 +1052,7 @@ describe('same-session goal driving', () => {
     const test = await harness(['hang'])
     let agent: Agent | undefined
     // Reloading or disabling the owner plugin at runtime disposes the Agents it created.
-    const owner = await test.ctx.plugin({
+    const owner = await test.ctx.use({
       name: 'goal-test-reloaded-owner',
       inject: ['agents'],
       async apply(ownerCtx: Context) {
@@ -1078,7 +1078,7 @@ describe('same-session goal driving', () => {
     // children, as the Web Session controller does under the Cordis teardown order.
     test.ctx.provide('goalTestRootService', {})
     let agent: Agent | undefined
-    await test.ctx.plugin({
+    await test.ctx.use({
       name: 'goal-test-agent-owner',
       inject: ownerUnloadsFirst ? ['goalTestRootService', 'agents'] : ['agents'],
       async apply(owner: Context) {

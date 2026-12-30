@@ -6,7 +6,7 @@
   flex-direction: column;
   gap: 14px;
   border: 0.5px solid var(--dsw-alias-border-l2);
-  border-radius: 14px;
+  border-radius: var(--dsw-radius-xl);
   padding: 16px;
   background: var(--dsw-alias-bg-layer-3);
   color: var(--dsw-alias-label-primary);
@@ -73,7 +73,7 @@
 .controls select {
   height: 34px;
   border: 0.5px solid var(--dsw-alias-border-l2);
-  border-radius: 8px;
+  border-radius: var(--dsw-radius-sm);
   padding: 0 10px;
   background: var(--dsw-alias-bg-layer-2);
   color: var(--dsw-alias-label-primary);
@@ -95,7 +95,7 @@
   align-items: flex-start;
   gap: 8px;
   border: 0.5px solid color-mix(in srgb, var(--dsw-alias-state-error-primary) 28%, var(--dsw-alias-border-l2));
-  border-radius: 9px;
+  border-radius: var(--dsw-radius-md);
   padding: 10px 12px;
   background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 6%, var(--dsw-alias-bg-layer-3));
   color: var(--dsw-alias-label-secondary);
@@ -114,7 +114,7 @@
   align-items: flex-start;
   gap: 9px;
   border: 0.5px solid var(--dsw-alias-border-l2);
-  border-radius: 10px;
+  border-radius: var(--dsw-radius-md);
   padding: 10px;
   background: var(--dsw-alias-bg-layer-2);
   cursor: pointer;

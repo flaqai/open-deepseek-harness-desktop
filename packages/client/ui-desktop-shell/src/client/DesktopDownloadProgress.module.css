@@ -23,12 +23,12 @@
   min-width: 40px;
   height: 4px;
   border: 0;
-  border-radius: 4px;
+  border-radius: 999px; corner-shape: round;
   overflow: hidden;
   accent-color: var(--dsw-alias-brand-primary-new-colorprimary-new-color);
 }
-.progress::-webkit-progress-bar { background: var(--dsw-alias-border-l2); border-radius: 4px; }
-.progress::-webkit-progress-value { background: var(--dsw-alias-brand-primary-new-colorprimary-new-color); border-radius: 4px; }
+.progress::-webkit-progress-bar { background: var(--dsw-alias-border-l2); border-radius: 999px; corner-shape: round; }
+.progress::-webkit-progress-value { background: var(--dsw-alias-brand-primary-new-colorprimary-new-color); border-radius: 999px; corner-shape: round; }
 .progress::-moz-progress-bar { background: var(--dsw-alias-brand-primary-new-colorprimary-new-color); }
 .percent { min-width: 3ch; font-variant-numeric: tabular-nums; text-align: end; }
 @media (hover: hover) {

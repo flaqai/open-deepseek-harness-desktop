@@ -51,7 +51,7 @@ export async function configurationFixture(options: {
     Config: z.object({
       default: z.string().required(),
       selectedDefault: z.string().volatile(),
-      modeSelectionEnabled: z.boolean().default(true).volatile(),
+      legacyEnabled: z.boolean().default(false).volatile(),
       externalTools: z.object({ codex: z.boolean(), claudeCode: z.boolean() }).volatile(),
     }),
     apply: () => {},
@@ -66,8 +66,8 @@ export async function configurationFixture(options: {
     })
     onTestFinished(async () => { await ctx.fiber.dispose() })
     if (options.hmr !== false) {
-      await ctx.plugin(Timer)
-      const hmr = ctx.plugin(Hmr, { root: [], ignored: [], debounce: 0 })
+      await ctx.use(Timer)
+      const hmr = ctx.use(Hmr, { root: [], ignored: [], debounce: 0 })
       await hmr.await()
       await ctx.hmr.runExclusive(async () => {})
     }

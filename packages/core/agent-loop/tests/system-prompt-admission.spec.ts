@@ -15,10 +15,10 @@ import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
 import { defineContentToolFixture } from '@deepseek-ai/dsh-tool-testkit'
-import { createDetachedSession } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { createTestAgent, createDetachedSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { MockAdapter, textResponse } from './mock-adapter.ts'
 
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     'test-compaction': { kind: 'test-compaction' } & import('@deepseek-ai/dsh-llm').ContextFormed
   }
@@ -32,15 +32,15 @@ afterEach(async () => {
 async function harness(capable = new MockAdapter(Array.from({ length: 8 }, () => textResponse('ok')))) {
   const ctx = new Context()
   contexts.push(ctx)
-  await ctx.plugin(LlmRuntime)
-  await ctx.plugin(SessionStore)
-  await ctx.plugin(PersistedSessionDataService)
-  await ctx.plugin(SessionProjectionRegistry)
-  await ctx.plugin(SystemPrompt, { personaPrefix: '', personaSuffix: '' })
-  await ctx.plugin(ToolRuntime)
-  await ctx.plugin(NativeToolRegistry)
-  await ctx.plugin(AgentRegistry)
-  await ctx.plugin(AgentLoop, {})
+  await ctx.use(LlmRuntime)
+  await ctx.use(SessionStore)
+  await ctx.use(PersistedSessionDataService)
+  await ctx.use(SessionProjectionRegistry)
+  await ctx.use(SystemPrompt, { personaPrefix: '', personaSuffix: '' })
+  await ctx.use(ToolRuntime)
+  await ctx.use(NativeToolRegistry)
+  await ctx.use(AgentRegistry)
+  await ctx.use(AgentLoop, {})
   capable.systemPromptUpdate = 'in-history'
   const plain = new MockAdapter(Array.from({ length: 8 }, () => textResponse('ok')))
   ctx.llm.registerAdapter(['capable'], capable)
@@ -54,7 +54,7 @@ async function harness(capable = new MockAdapter(Array.from({ length: 8 }, () =>
     const assembly = await next()
     return { ...assembly, sections: assembly.sections.filter(section => section.name === 'test') }
   })
-  const agent = await ctx.agentLoop.create(brandString<SessionId>('admission'), { provider: 'capable', model: 'model' })
+  const agent = await createTestAgent(ctx, brandString<SessionId>('admission'), { provider: 'capable', model: 'model' })
   installModelSelection(agent.ctx)
   ctx.on('llm/stream', async function* (request, next) {
     // Rebuild from copied source events, not the live projection's cached state.

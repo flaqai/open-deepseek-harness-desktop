@@ -1,3 +1,4 @@
+import { createTestAgent } from '@deepseek-ai/dsh-agent-loop-testkit'
 import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -46,17 +47,17 @@ afterEach(async () => {
 
 async function loopHarness(): Promise<Context> {
   const created = new Context()
-  await created.plugin(LlmRuntime)
-  await created.plugin(SessionStore)
-  await created.plugin(PersistedSessionDataService)
-  await created.plugin(SessionProjectionRegistry)
-  await created.plugin(SystemPrompt, { personaPrefix: SYSTEM })
-  await created.plugin(ToolRuntime)
-  await created.plugin(NativeToolRegistry)
-  await created.plugin(AgentRegistry)
-  await created.plugin(AgentLoop, {})
-  await created.plugin(DeepSeekAuth)
-  await created.plugin(LlmDeepSeek)
+  await created.use(LlmRuntime)
+  await created.use(SessionStore)
+  await created.use(PersistedSessionDataService)
+  await created.use(SessionProjectionRegistry)
+  await created.use(SystemPrompt, { personaPrefix: SYSTEM })
+  await created.use(ToolRuntime)
+  await created.use(NativeToolRegistry)
+  await created.use(AgentRegistry)
+  await created.use(AgentLoop, {})
+  await created.use(DeepSeekAuth)
+  await created.use(LlmDeepSeek)
   created.tools.register(defineContentToolFixture({
     name: 'lookup',
     description: 'Look up the stored value for a key.',
@@ -82,7 +83,7 @@ function waitForIdle(context: Context, agent: Agent): Promise<void> {
 describe.skipIf(!process.env.DEEPSEEK_API_KEY)('log-derived request cache hits (real API)', () => {
   it('every request after the first hits the provider prefix cache', async () => {
     ctx = await loopHarness()
-    const agent = await ctx.agentLoop.create(brandString<SessionId>('cache-e2e'), { provider: 'deepseek-official', model: 'deepseek-v4-flash' })
+    const agent = await createTestAgent(ctx, brandString<SessionId>('cache-e2e'), { provider: 'deepseek-official', model: 'deepseek-v4-flash' })
 
     // Turn 1: forces a tool call → at least two steps (two model requests).
     agent.followup(createUserMessage({ content: [{ type: 'text', text: 'Look up the key "deploy-color" with the lookup tool and tell me the value.' }], source: { kind: 'user' } }))

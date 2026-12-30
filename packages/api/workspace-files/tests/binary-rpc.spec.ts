@@ -18,13 +18,13 @@ let rpc: ReturnType<typeof createWebConnectionRpc>
 beforeEach(async () => {
   harness = await openWorkspace('dsh-workspace-binary-rpc-')
   const ctx = harness.ctx
-  await ctx.plugin(SessionStore)
-  await ctx.plugin(MemorySessionDataService)
-  await ctx.plugin(TypertRegistry)
-  await ctx.plugin(RemoteAccessService)
-  await ctx.plugin(TypertGateway)
-  await ctx.plugin((scope) => { new ConnectionAuthentication(scope); new HostConnectionService(scope, []) })
-  await ctx.plugin(WorkspaceFiles, {
+  await ctx.use(SessionStore)
+  await ctx.use(MemorySessionDataService)
+  await ctx.use(TypertRegistry)
+  await ctx.use(RemoteAccessService)
+  await ctx.use(TypertGateway)
+  await ctx.use((scope) => { new ConnectionAuthentication(scope); new HostConnectionService(scope, []) })
+  await ctx.use(WorkspaceFiles, {
     maxBytes: 8,
     maxFileBytes: 4,
     maxLines: 100,
@@ -43,13 +43,19 @@ afterEach(async () => {
 })
 
 function read(path: string, options: WorkspaceByteReadOptions, signal = new AbortController().signal) {
-  return rpc.call('/api', 'workspaceFiles/readBytes', { args: { workspaceFileScopeId: harness.scope.sessionId, path, options } }, signal)
+  return rpc.call('/api', 'workspaceFiles/readBytes', { args: { workspaceFileScopeId: harness.scope.sessionId, location: { path }, options } }, signal)
 }
 
 it('returns complete binary contents through the ordinary Remote endpoint', async () => {
   const data = new Uint8Array([0, 128, 255, 1])
-  await writeFile(join(harness.workspace, '字节.bin'), data)
-  expect(await read('字节.bin', {})).toMatchObject({ ok: true, value: { offset: 0, eof: true, bytes: 4, data } })
+  const filePath = join(harness.workspace, '字节.bin')
+  await writeFile(filePath, data)
+  const result = await read(filePath, {})
+  expect(result).toMatchObject({ ok: true, value: { offset: 0, eof: true, bytes: 4 } })
+  if (!result.ok) throw new Error('expected file')
+  const blob = (result.value as { data: Blob }).data
+  expect(blob).toBeInstanceOf(Blob)
+  expect(await blob.bytes()).toEqual(data)
   expect(harness.ctx.get('agents')).toBeUndefined()
 })
 
@@ -58,26 +64,32 @@ it.each([
   [{ offset: 7, length: 8 }, [7, 8, 9], 7, true],
   [{ offset: 10 }, [], 10, true],
 ])('preserves range %j without reading the whole oversized file', async (range, data, offset, eof) => {
-  await writeFile(join(harness.workspace, 'base.html'), 'base')
+  const basePath = join(harness.workspace, 'base.html')
+  await writeFile(basePath, 'base')
   await writeFile(join(harness.workspace, 'large.bin'), new Uint8Array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]))
   const complete = vi.spyOn(harness.ctx.fs, 'readBytes')
   const window = vi.spyOn(harness.ctx.fs, 'readByteRange')
-  expect(await read('large.bin', { baseFile: 'base.html', range })).toMatchObject({
-    ok: true, value: { offset, eof, bytes: 10, data: new Uint8Array(data) },
-  })
+  const result = await read('large.bin', { baseFile: basePath, range })
+  expect(result).toMatchObject({ ok: true, value: { offset, eof, bytes: 10 } })
+  if (!result.ok) throw new Error('expected byte range')
+  const blob = (result.value as { data: Blob }).data
+  expect(blob).toBeInstanceOf(Blob)
+  expect(await blob.bytes()).toEqual(new Uint8Array(data))
   expect(window).toHaveBeenCalledExactlyOnceWith(expect.anything(), { offset, length: 8 }, expect.any(AbortSignal))
   expect(complete).not.toHaveBeenCalled()
 })
 
 it('preserves full-file size failures and Gateway Session lookup failures', async () => {
-  await writeFile(join(harness.workspace, 'large'), '12345')
-  expect(await read('large', {})).toMatchObject({ ok: false, error: { code: 'workspace-file/too-large', details: { path: 'large', limit: 4 } } })
-  expect(await rpc.call('/api', 'workspaceFiles/readBytes', { args: { workspaceFileScopeId: 'missing', path: 'large', options: {} } }))
+  const largePath = join(harness.workspace, 'large')
+  await writeFile(largePath, '12345')
+  expect(await read(largePath, {})).toMatchObject({ ok: false, error: { code: 'workspace-file/too-large', details: { path: largePath, limit: 4 } } })
+  expect(await rpc.call('/api', 'workspaceFiles/readBytes', { args: { workspaceFileScopeId: 'missing', location: { path: largePath }, options: {} } }))
     .toMatchObject({ ok: false, error: { code: 'gateway/lookup-not-found' } })
 })
 
 it.each([{}, { range: {} }])('propagates cancellation into the filesystem for options %j', async (options) => {
-  await writeFile(join(harness.workspace, 'file'), 'data')
+  const filePath = join(harness.workspace, 'file')
+  await writeFile(filePath, 'data')
   const entered = Promise.withResolvers<undefined>()
   const controller = new AbortController()
   const abortable = async (signal: AbortSignal | undefined): Promise<Uint8Array> => {
@@ -90,7 +102,7 @@ it.each([{}, { range: {} }])('propagates cancellation into the filesystem for op
   if ('range' in options) vi.spyOn(harness.ctx.fs, 'readByteRange').mockImplementation((_target, _range, signal) => abortable(signal))
   else vi.spyOn(harness.ctx.fs, 'readBytes').mockImplementation((_target, signal) => abortable(signal))
   const failure = new Error('tab closed')
-  const pending = read('file', options, controller.signal)
+  const pending = read(filePath, options, controller.signal)
   const rejected = expect(pending).rejects.toBe(failure)
   try {
     await entered.promise

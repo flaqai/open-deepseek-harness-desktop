@@ -12,7 +12,7 @@ import * as JsonlSessionPersistence from '@deepseek-ai/dsh-session-persistence-j
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 import { PtcInspectableValue, PtcRuntime, type PtcRunRequest, type PtcRunResult, type PtcRunSpec } from '@deepseek-ai/dsh-ptc-runtime'
-import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { createTestAgent, mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
 import LocalJobRegistry from '@deepseek-ai/dsh-jobs-local'
 import * as ToolJobs from '@deepseek-ai/dsh-tool-jobs'
 import { LocalBashExecutor } from '@deepseek-ai/dsh-bash-local'
@@ -31,15 +31,15 @@ async function harness(adapter: MockAdapter, sessionRoot?: string, dshHome?: str
   const ctx = new Context()
   await mountAgentLoopTestDependencies(ctx, { workingDirectory: true })
   if (sessionRoot !== undefined) {
-    await ctx.plugin(JsonlSessionPersistence, { root: sessionRoot, compression: 'none' })
+    await ctx.use(JsonlSessionPersistence, { root: sessionRoot, compression: 'none' })
   }
-  await ctx.plugin(AgentLoop, {})
-  await ctx.plugin(LocalJobRegistry)
-  await ctx.plugin(ToolJobs)
-  await ctx.plugin(LocalSubprocessRuntime)
-  await ctx.plugin(BashEnvPlugin, dshHome === undefined ? {} : { dshHome })
-  await ctx.plugin(LocalBashExecutor, { timeoutMs: 10_000 })
-  await ctx.plugin(ToolBash)
+  await ctx.use(AgentLoop, {})
+  await ctx.use(LocalJobRegistry)
+  await ctx.use(ToolJobs)
+  await ctx.use(LocalSubprocessRuntime)
+  await ctx.use(BashEnvPlugin, dshHome === undefined ? {} : { dshHome })
+  await ctx.use(LocalBashExecutor, { timeoutMs: 10_000 })
+  await ctx.use(ToolBash)
   ctx.llm.registerAdapter(['mock'], adapter)
   return ctx
 }
@@ -104,7 +104,7 @@ describe('bash tool through the agent loop', () => {
     mkdirSync(selected)
     const ctx = await harness(new MockAdapter([]))
     try {
-      const agent = await ctx.agentLoop.create(brandString<SessionId>('nested-shell-current-directory'), {}, { cwd: root })
+      const agent = await createTestAgent(ctx, brandString<SessionId>('nested-shell-current-directory'), {}, { cwd: root })
       await ctx.workingDirectory.set(agent, selected)
       class BashBindingRuntime extends PtcRuntime {
         readonly language = 'typescript'
@@ -121,8 +121,8 @@ describe('bash tool through the agent loop', () => {
           return { output: [], value }
         }
       }
-      await ctx.plugin(BashBindingRuntime)
-      await agent.ctx.plugin(PtcToolRegistry)
+      await ctx.use(BashBindingRuntime)
+      await agent.ctx.use(PtcToolRegistry)
       const result = await executeModelToolFixture(ctx, {
         callId: brandString<ToolCallId>('nested-shell-root'), agent, signal: new AbortController().signal, name: 'run_code',
         arguments: { code: 'return await tools.bash({ command: "pwd", description: "Print launch directory" })', description: 'Inspect current directory' },
@@ -172,7 +172,7 @@ describe('bash tool through the agent loop', () => {
       textResponse('The command printed integration-ok.'),
     ])
     const ctx = await harness(adapter)
-    const agent = await ctx.agentLoop.create(brandString<SessionId>('it-fg'), { provider: 'mock', model: 'mock' })
+    const agent = await createTestAgent(ctx, brandString<SessionId>('it-fg'), { provider: 'mock', model: 'mock' })
 
     agent.followup(createUserMessage({ content: [{ type: 'text', text: 'run echo integration-ok' }], source: { kind: 'user' } }))
     await waitForIdle(ctx, agent)
@@ -202,7 +202,7 @@ describe('bash tool through the agent loop', () => {
       textResponse('It failed with code 9.'),
     ])
     const ctx = await harness(adapter)
-    const agent = await ctx.agentLoop.create(brandString<SessionId>('it-exit'), { provider: 'mock', model: 'mock' })
+    const agent = await createTestAgent(ctx, brandString<SessionId>('it-exit'), { provider: 'mock', model: 'mock' })
 
     agent.followup(createUserMessage({ content: [{ type: 'text', text: 'run exit 9' }], source: { kind: 'user' } }))
     await waitForIdle(ctx, agent)
@@ -237,7 +237,7 @@ describe('bash tool through the agent loop', () => {
       textResponse('Background job finished.'),
     ])
     const ctx = await harness(adapter)
-    const agent = await ctx.agentLoop.create(brandString<SessionId>('it-bg'), { provider: 'mock', model: 'mock' })
+    const agent = await createTestAgent(ctx, brandString<SessionId>('it-bg'), { provider: 'mock', model: 'mock' })
 
     agent.followup(createUserMessage({ content: [{ type: 'text', text: 'run echo bg-ok in the background' }], source: { kind: 'user' } }))
     await waitForIdle(ctx, agent)

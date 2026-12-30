@@ -6,11 +6,11 @@ import * as companion from '../src/index.ts'
 it('loads and releases the Host companion through Cordis', async () => {
   const ctx = new Context()
   try {
-    const fiber = ctx.plugin(companion)
+    const fiber = ctx.use(companion)
     await fiber
-    expect(fiber.uid).not.toBeNull()
+    expect(fiber.isDisposed).toBe(false)
     await fiber.dispose()
-    expect(fiber.uid).toBeNull()
+    expect(fiber.isDisposed).toBe(true)
   } finally {
     await ctx.fiber.dispose()
   }

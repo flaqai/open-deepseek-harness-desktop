@@ -61,7 +61,7 @@
   align-items: center;
   gap: 12px;
   border: 0.5px solid var(--dsw-alias-border-l2);
-  border-radius: 12px;
+  border-radius: var(--dsw-radius-lg);
   padding: 14px 16px;
   background: var(--dsw-alias-bg-layer-3);
 }
@@ -186,7 +186,7 @@
   align-items: flex-start;
   gap: 9px;
   border: 0.5px solid color-mix(in srgb, var(--dsw-alias-state-error-primary) 28%, var(--dsw-alias-border-l2));
-  border-radius: 10px;
+  border-radius: var(--dsw-radius-md);
   padding: 12px 14px;
   background: var(--dsw-alias-bg-layer-3);
   color: var(--dsw-alias-state-error-primary);
@@ -236,7 +236,7 @@
   width: min(420px, 100%);
   padding: 0;
   border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 26%, var(--dsw-alias-border-l2));
-  border-radius: 16px;
+  border-radius: var(--dsw-radius-xl);
   background: var(--dsw-alias-bg-layer-2);
 }
 
@@ -271,7 +271,7 @@
 }
 
 .buildKey {
-  border-radius: 6px;
+  border-radius: var(--dsw-radius-sm);
   padding: 7px 8px;
   background: var(--dsw-alias-markdown-inline-code);
   color: var(--dsw-alias-label-primary);
@@ -292,7 +292,7 @@
 .fixtureDialogActions button {
   min-width: 68px;
   height: 34px;
-  border-radius: 8px;
+  border-radius: var(--dsw-radius-sm);
   padding: 0 16px;
   font: inherit;
   font-size: 13px;
@@ -355,7 +355,7 @@
 .finding,
 .explainers details {
   border: 0.5px solid var(--dsw-alias-border-l2);
-  border-radius: 10px;
+  border-radius: var(--dsw-radius-md);
   background: var(--dsw-alias-bg-layer-3);
 }
 
@@ -430,7 +430,7 @@
   gap: 5px;
   padding: 10px 11px;
   border: 0.5px solid color-mix(in srgb, var(--dsw-alias-accent-primary, var(--dsw-alias-border-l2)) 24%, var(--dsw-alias-border-l2));
-  border-radius: 9px;
+  border-radius: var(--dsw-radius-md);
   background: color-mix(in srgb, var(--dsw-alias-accent-primary, transparent) 5%, var(--dsw-alias-bg-layer-2));
 }
 

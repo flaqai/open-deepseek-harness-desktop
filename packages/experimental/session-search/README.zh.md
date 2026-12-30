@@ -9,7 +9,7 @@ kind: "package-bundle"
 
 ## 概述
 
-全局注册五个实验性只读工具，用于搜索历史会话。内容索引在首次搜索时打开，由所有智能体共享。Web 和 Desktop 随附此配置包，默认关闭，且不在默认插件列表中展示。
+为 agent（智能体）提供五个只读工具，用于搜索和读取当前工作区的历史会话。搜索使用 Host 的会话搜索索引。Web 和 Desktop 随附此实验性插件，默认关闭。
 
 ## 目录
 
@@ -25,11 +25,13 @@ kind: "package-bundle"
 <a id="use-this-package"></a>
 ## 使用此包
 
-在**插件 → 添加插件**中输入 `@deepseek-ai/dsh-experimental-session-search`，选择**安装**，再选择**立即启用**。DSH 使用随包提供的版本，无需再次下载。也可在目标 [profile](../../boot/app-boot/README.zh.md#profiles) 的 `package.json` 中，将包名加入 `dsh.profile.bundles`。开启 HMR 时选择即时生效；否则需重启应用。启用后的组合包会出现在插件页；关闭时移除其配置层，并再次隐藏卡片。另行安装到 profile 的依赖在关闭后仍会列出。
+在**插件**页展开**实验性**分组，选择**会话搜索**，再选择**启用插件**。DSH 使用随附版本，无需下载。选择**停用插件**后，DSH 会移除对应的配置层，插件仍列在**实验性**分组中。
+
+要通过 [profile](../../boot/app-boot/README.zh.md#profiles) 启用此组合包，请在该 profile 的 `package.json` 中将 `@deepseek-ai/dsh-experimental-session-search` 加入 `dsh.profile.bundles`。未开启 HMR（热模块替换）时，需重启应用才能使更改生效。
 
 开启 HMR 后，启用或关闭组合包会在运行中的 Host 注册或移除五个历史会话搜索工具。内置 `chat` 预设不提供这些工具。在 `minimal` 等其他内置预设中，变更从下一次模型请求起生效。
 
-此配置包启用智能体的搜索工具。侧边栏搜索保留现有行为。
+此配置包启用智能体的搜索工具。没有它时，侧边栏也搜索同一索引。
 
 -----
 
@@ -41,7 +43,7 @@ kind: "package-bundle"
 
 [`cordis.patch.yml`](cordis.patch.yml) 插入 Host 组 `optional-session-search`，在全局工具层注册这些工具。后续配置补丁可以按 id 覆盖其条目。[配置组合器](../../boot/app-boot/README.zh.md) 负责补丁顺序和错误处理。
 
-该组拥有独立的 `sessionQuery` 提供方和惰性打开的 `:memory:` 索引，关闭组合包时释放。Host 的元数据服务仍使用 `openAt: never`。
+该组只挂载这些工具。它们通过 Host 的 `ctx.sessionSearch` 搜索，并通过 Host 的 `ctx.sessionQuery` 读取追踪与事件，因此关闭组合包时不会释放任何索引。
 
 </details>
 
@@ -67,7 +69,7 @@ kind: "package-bundle"
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- 组合包在首次搜索后持有一个内存索引。应用重启或重新开关组合包后索引会重建。搜索仍仅限获授权的工作区。
+- 搜索仍仅限获授权的工作区。
 
 -----
 

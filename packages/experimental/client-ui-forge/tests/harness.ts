@@ -9,9 +9,8 @@ import AgentRegistry from '@deepseek-ai/dsh-agent'
 import { createLiveSession, createUnpublishedSession, MemorySessionDataService, registerTestAgent } from '@deepseek-ai/dsh-agent-loop-testkit'
 import ForgeService, { changeRequestKey } from '@deepseek-ai/dsh-experimental-forge'
 import type {
-  ChangeRequestKey, ChangeRequestRef, ChangeRequestSnapshot, ChangeRequestStateChange, ForgeActionFailure, ForgeCommitList, ForgeFailure,
-  ForgeProvider,
-  ForgeReadiness, ForgeRepository, MergeRequest,
+  ChangeRequestRef, ChangeRequestSnapshot, ForgeActionFailure, ForgeActionProvider, ForgeCodeProvider, ForgeCommitList,
+  ForgeDiscussionProvider, ForgeFailure, ForgeProvider, ForgeReadiness, ForgeRepository, ForgeReviewProvider, ForgeStatusProvider,
 } from '@deepseek-ai/dsh-experimental-forge'
 import { GH_COMMANDS } from '@deepseek-ai/dsh-experimental-forge-github/src/commands.ts'
 import ForgeSessionService from '@deepseek-ai/dsh-experimental-forge-session'
@@ -98,7 +97,7 @@ export async function plainSession(cwd: string): Promise<Session> {
   const id = brandString<SessionId>('forge-git')
   const ctx = new Context()
   try {
-    await ctx.plugin(MemorySessionDataService)
+    await ctx.use(MemorySessionDataService)
     return await createUnpublishedSession(ctx, {
       id,
       header: { version: SESSION_FORMAT_VERSION, id, createdAt: 0, isSeeded: false, cwd },
@@ -118,13 +117,13 @@ export async function plainSession(cwd: string): Promise<Session> {
  */
 export async function gitContext(record: SandboxRecord, root: string, real = false): Promise<Context> {
   const ctx = new Context()
-  await ctx.plugin(PersistedSessionDataService)
-  await ctx.plugin(SessionProjectionRegistry)
-  await ctx.plugin(LocalFileSystem, { cwd: root })
-  await ctx.plugin(LocalSubprocessRuntime)
-  if (real) await ctx.plugin(LocalSandbox)
-  else await ctx.plugin(RecordingSandbox, record)
-  await ctx.plugin(SandboxPolicyService, { mode: 'workspace-write', workspaceRoot: root })
+  await ctx.use(PersistedSessionDataService)
+  await ctx.use(SessionProjectionRegistry)
+  await ctx.use(LocalFileSystem, { cwd: root })
+  await ctx.use(LocalSubprocessRuntime)
+  if (real) await ctx.use(LocalSandbox)
+  else await ctx.use(RecordingSandbox, record)
+  await ctx.use(SandboxPolicyService, { mode: 'workspace-write', workspaceRoot: root })
   return ctx
 }
 
@@ -188,6 +187,9 @@ export function snapshot(ref: ChangeRequestRef): ChangeRequestSnapshot {
   }
 }
 
+/** A group of a provider whose members a test may add, replace, or delete. */
+export type Writable<T> = { -readonly [K in keyof T]: T[K] }
+
 /** Provider for `https://fake.test/<owner>/<name>.git` remotes and `https://fake.test/<owner>/<name>/pull/<n>` URLs. */
 export class FakeProvider implements ForgeProvider {
   readonly forge = 'fake'
@@ -202,7 +204,7 @@ export class FakeProvider implements ForgeProvider {
   readonly overrides = new Map<number, Partial<ChangeRequestSnapshot>>()
   readinessImpl: (host: string, signal: AbortSignal) => Promise<ForgeReadiness> = () => Promise.resolve({ state: 'ready', message: null, signIn: null })
   /** Every action in call order, such as `ready 7` or `merge 7 squash <sha>`. */
-  readonly actions: string[] = []
+  readonly calls: string[] = []
   /** Outcome of the next actions; undefined reports success. */
   actionResult: ForgeActionFailure | undefined
   /** Patches or failures the change request diff returns, by number; others return a not-found failure. */
@@ -221,13 +223,52 @@ export class FakeProvider implements ForgeProvider {
   readonly commitLists = new Map<number, ForgeCommitList | ForgeFailure>()
   /** Patches or failures between two commits by `<base>..<head>`; others return a not-found failure. */
   readonly comparisons = new Map<string, string | ForgeFailure>()
-  /** Commit listing; a test deletes it to stand for a provider that does not read commits. */
-  commits?: (ref: ChangeRequestRef, signal: AbortSignal) => Promise<ForgeCommitList | ForgeFailure> = (ref: ChangeRequestRef) =>
-    Promise.resolve(this.commitLists.get(ref.number) ?? { code: 'not-found', message: `no commits of #${ref.number}` })
-  /** Comparison of two commits. */
-  compare?: (ref: ChangeRequestRef, base: string, head: string, signal: AbortSignal) => Promise<string | ForgeFailure> =
-    (_ref: ChangeRequestRef, base: string, head: string) =>
-      Promise.resolve(this.comparisons.get(`${base}..${head}`) ?? { code: 'not-found', message: `no comparison ${base}..${head}` })
+
+  readonly status: Writable<ForgeStatusProvider> = {
+    fetch: (refs) => {
+      this.fetches.push(refs.map(ref => ref.number))
+      return Promise.resolve(new Map(refs.map(ref => [
+        changeRequestKey(ref), this.failures.get(ref.number) ?? { ...snapshot(ref), ...this.overrides.get(ref.number) },
+      ])))
+    },
+  }
+
+  readonly actions: Writable<ForgeActionProvider> = {
+    markReady: (ref) => {
+      this.calls.push(`ready ${ref.number}`)
+      return Promise.resolve(this.actionResult)
+    },
+    changeState: (ref, change) => {
+      this.calls.push(`state ${ref.number} ${change}`)
+      return Promise.resolve(this.actionResult)
+    },
+    merge: (ref, request) => {
+      this.calls.push(`merge ${ref.number} ${request.method} ${request.headSha}`)
+      return Promise.resolve(this.actionResult)
+    },
+  }
+
+  /** Code reads; a test deletes `history` to stand for a provider that does not read commits. */
+  readonly code: Writable<ForgeCodeProvider> = {
+    diff: (ref, headSha) => {
+      this.diffs.push(ref.number)
+      this.diffHeads.push(headSha)
+      return Promise.resolve(this.patches.get(ref.number) ?? { code: 'not-found', message: `no diff of #${ref.number}` })
+    },
+    fileText: (_ref, commit, path) =>
+      Promise.resolve(this.texts.get(`${commit}:${path}`) ?? { code: 'not-found', message: `no ${path} at ${commit}` }),
+    fileUrl: (ref, commit, path) => `${pullUrl(ref.number)}/files/${commit}/${path}`,
+    history: {
+      commits: ref => Promise.resolve(this.commitLists.get(ref.number) ?? { code: 'not-found', message: `no commits of #${ref.number}` }),
+      compare: (_ref, base, head) =>
+        Promise.resolve(this.comparisons.get(`${base}..${head}`) ?? { code: 'not-found', message: `no comparison ${base}..${head}` }),
+    },
+  }
+
+  /** Review reads and writes, empty until a test adds members. */
+  readonly review: Writable<ForgeReviewProvider> = {}
+  /** Description, activity, and comments, empty until a test adds members. */
+  readonly discussion: Writable<ForgeDiscussionProvider> = {}
 
   repositoryFromRemote(url: string): ForgeRepository | undefined {
     const [, host = '', owner = '', name = ''] = /^https:\/\/([a-z.]+\.test)\/([^/]+)\/([^/]+?)\.git$/.exec(url) ?? []
@@ -243,13 +284,6 @@ export class FakeProvider implements ForgeProvider {
     return `https://fake.test/${ref.repository.owner}/${ref.repository.name}/pull/${ref.number}`
   }
 
-  fetch(refs: readonly ChangeRequestRef[]): Promise<ReadonlyMap<ChangeRequestKey, ChangeRequestSnapshot | ForgeFailure>> {
-    this.fetches.push(refs.map(ref => ref.number))
-    return Promise.resolve(new Map(refs.map(ref => [
-      changeRequestKey(ref), this.failures.get(ref.number) ?? { ...snapshot(ref), ...this.overrides.get(ref.number) },
-    ])))
-  }
-
   findByHead(repository: ForgeRepository, branch: string): Promise<readonly ChangeRequestRef[]> {
     this.lookups.push(`${repository.owner}/${repository.name} ${branch}`)
     return Promise.resolve((this.heads.get(branch) ?? []).map(number => ({ repository, number })))
@@ -258,35 +292,6 @@ export class FakeProvider implements ForgeProvider {
   readiness(host: string, signal: AbortSignal): Promise<ForgeReadiness> {
     this.probes.push(host)
     return this.readinessImpl(host, signal)
-  }
-
-  markReady(ref: ChangeRequestRef): Promise<ForgeActionFailure | undefined> {
-    this.actions.push(`ready ${ref.number}`)
-    return Promise.resolve(this.actionResult)
-  }
-
-  changeState(ref: ChangeRequestRef, change: ChangeRequestStateChange): Promise<ForgeActionFailure | undefined> {
-    this.actions.push(`state ${ref.number} ${change}`)
-    return Promise.resolve(this.actionResult)
-  }
-
-  merge(ref: ChangeRequestRef, request: MergeRequest): Promise<ForgeActionFailure | undefined> {
-    this.actions.push(`merge ${ref.number} ${request.method} ${request.headSha}`)
-    return Promise.resolve(this.actionResult)
-  }
-
-  diff(ref: ChangeRequestRef, headSha: string, _signal: AbortSignal): Promise<string | ForgeFailure> {
-    this.diffs.push(ref.number)
-    this.diffHeads.push(headSha)
-    return Promise.resolve(this.patches.get(ref.number) ?? { code: 'not-found', message: `no diff of #${ref.number}` })
-  }
-
-  fileText(_ref: ChangeRequestRef, commit: string, path: string, _signal: AbortSignal): Promise<string | ForgeFailure> {
-    return Promise.resolve(this.texts.get(`${commit}:${path}`) ?? { code: 'not-found', message: `no ${path} at ${commit}` })
-  }
-
-  fileUrl(ref: ChangeRequestRef, commit: string, path: string): string {
-    return `${pullUrl(ref.number)}/files/${commit}/${path}`
   }
 }
 
@@ -298,13 +303,13 @@ export interface Runtime {
   readonly session: Session
   readonly agent: TestAgent
   /** Fiber of the worktree service, or undefined when it is not mounted. */
-  readonly worktrees: ReturnType<Context['plugin']> | undefined
+  readonly worktrees: ReturnType<Context['use']> | undefined
 }
 
 /** A {@link Runtime} with the panel Remote. */
 export interface Bench extends Runtime {
   /** Fiber of the panel Remote. */
-  readonly panel: ReturnType<Context['plugin']>
+  readonly panel: ReturnType<Context['use']>
 }
 
 /** Optional services of a {@link runtime} or {@link bench}. */
@@ -327,26 +332,26 @@ export async function runtime(cwd: string, options: BenchOptions = {}): Promise<
   const provider = new FakeProvider()
   const sandbox = sandboxRecord()
   try {
-    await ctx.plugin(SessionStore)
-    await ctx.plugin(AgentRegistry)
-    await ctx.plugin(PersistedSessionDataService)
-    await ctx.plugin(SessionProjectionRegistry)
-    await ctx.plugin(SystemPrompt)
-    await ctx.plugin(LocalFileSystem, { cwd })
-    await ctx.plugin(LocalSubprocessRuntime)
-    await ctx.plugin(RecordingSandbox, sandbox)
-    await ctx.plugin(SandboxPolicyService, { mode: 'workspace-write', workspaceRoot: cwd })
-    await ctx.plugin(WorkingDirectoryService)
-    await ctx.plugin(ForgeService, { activeIntervalMs: 60_000, idleIntervalMs: 60_000, maxBackoffMs: 60_000, fetchTimeoutMs: 1_000 })
-    await ctx.plugin({ inject: ['forge'], apply(child: Context) { child.forge.register(provider) } })
-    await ctx.plugin(ForgeSessionService, {})
+    await ctx.use(SessionStore)
+    await ctx.use(AgentRegistry)
+    await ctx.use(PersistedSessionDataService)
+    await ctx.use(SessionProjectionRegistry)
+    await ctx.use(SystemPrompt)
+    await ctx.use(LocalFileSystem, { cwd })
+    await ctx.use(LocalSubprocessRuntime)
+    await ctx.use(RecordingSandbox, sandbox)
+    await ctx.use(SandboxPolicyService, { mode: 'workspace-write', workspaceRoot: cwd })
+    await ctx.use(WorkingDirectoryService)
+    await ctx.use(ForgeService, { activeIntervalMs: 60_000, idleIntervalMs: 60_000, maxBackoffMs: 60_000, fetchTimeoutMs: 1_000 })
+    await ctx.use({ inject: ['forge'], apply(child: Context) { child.forge.register(provider) } })
+    await ctx.use(ForgeSessionService, {})
     // forge-github registers these commands in a real composition; the projection re-registers with them.
-    await ctx.plugin({ inject: ['forgeSession'], apply(child: Context) { child.forgeSession.registerCommands(GH_COMMANDS) } })
+    await ctx.use({ inject: ['forgeSession'], apply(child: Context) { child.forgeSession.registerCommands(GH_COMMANDS) } })
     await new Promise((resolve) => { setImmediate(resolve) })
-    const worktrees = options.worktrees === true ? ctx.plugin(WorktreeService, {}) : undefined
+    const worktrees = options.worktrees === true ? ctx.use(WorktreeService, {}) : undefined
     if (worktrees !== undefined) {
       await worktrees
-      await ctx.plugin(turnHolder)
+      await ctx.use(turnHolder)
     }
     const session = await createLiveSession(ctx, { id: brandString<SessionId>(`forge-panel-${Math.random().toString(36).slice(2)}`), meta: { cwd } })
     const agent = sessionAgent(ctx, session)
@@ -367,7 +372,7 @@ export async function runtime(cwd: string, options: BenchOptions = {}): Promise<
  */
 export async function bench(cwd: string, config: Config = {}, options: BenchOptions = {}): Promise<Bench> {
   const base = await runtime(cwd, options)
-  const panel = base.ctx.plugin(ForgePanelController, config)
+  const panel = base.ctx.use(ForgePanelController, config)
   try {
     await panel
   } catch (error) {

@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterEach, expect, it, vi } from 'vitest'
+import { createTestAgent } from '@deepseek-ai/dsh-agent-loop-testkit'
 import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import { Context } from '@deepseek-ai/cordis'
 import Include from '@deepseek-ai/cordis-plugin-include'
@@ -134,7 +135,7 @@ async function boot(origin: string) {
     await writeFile(join(directory, 'package.json'), JSON.stringify({ name, version: '0.1.3-alpha.1', type: 'module' }))
   }
   ctx.baseUrl = pathToFileURL(home).href + '/'
-  await ctx.plugin(Loader)
+  await ctx.use(Loader)
   ctx.loader.builtins.include = Include
   ctx.loader.internal = sourceModuleLoader(async (name) => {
     const found = modules.get(name)
@@ -161,7 +162,7 @@ it.each([
 ])('ends a streaming account turn at sign-out with the signed-out cause while its route is $route', async ({ disable }) => {
   const http = await upstream()
   const { ctx, disableRoute } = await boot(http.origin)
-  const agent = await ctx.agentLoop.create(brandString<SessionId>(`signout-${String(disable)}`), { provider: PROVIDER, model: MODEL })
+  const agent = await createTestAgent(ctx, brandString<SessionId>(`signout-${String(disable)}`), { provider: PROVIDER, model: MODEL })
   agent.followup(user())
   const { headers } = await http.streaming(2)
   const expectedHeaders = {

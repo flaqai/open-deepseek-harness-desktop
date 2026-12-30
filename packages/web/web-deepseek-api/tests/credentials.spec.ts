@@ -28,9 +28,9 @@ function captureAuthorization(): () => (string | null)[] {
  */
 async function mount(ctx: Context, config: Record<string, unknown>, environment: Record<string, string>): Promise<void> {
   ctx.provide(DSH_LAUNCH_ENVIRONMENT_KEY, createLaunchEnvironmentSnapshot([{ source: 'process', values: environment }]))
-  await ctx.plugin(WebRuntime, { searchProvider: 'deepseek-search-api' })
-  await ctx.plugin(DeepSeekAuth)
-  await ctx.plugin(webApiPlugin, { enabled: true, ...config })
+  await ctx.use(WebRuntime, { searchProvider: 'deepseek-search-api' })
+  await ctx.use(DeepSeekAuth)
+  await ctx.use(webApiPlugin, { enabled: true, ...config })
 }
 
 afterEach(() => { vi.unstubAllGlobals() })
@@ -43,11 +43,11 @@ describe('web-deepseek-api API-key resolution', () => {
     const ctx = new Context()
     try {
       ctx.provide('credentials', { describe: describeCredential, resolve: vi.fn() } as never)
-      await ctx.plugin(WebRuntime, {})
-      await ctx.plugin(DeepSeekAuth)
+      await ctx.use(WebRuntime, {})
+      await ctx.use(DeepSeekAuth)
       const searches = vi.spyOn(ctx.web, 'registerSearchProvider')
       const fetches = vi.spyOn(ctx.web, 'registerFetchProvider')
-      await ctx.plugin(webApiPlugin, {})
+      await ctx.use(webApiPlugin, {})
       const search = searches.mock.calls[0]![0]
       const fetch = fetches.mock.calls[0]![0]
       expect([search.available?.(), fetch.available?.()]).toEqual([false, false])
@@ -64,7 +64,7 @@ describe('web-deepseek-api API-key resolution', () => {
     const dir = await mkdtemp(join(tmpdir(), 'dsh-web-deepseek-api-credentials-'))
     const ctx = new Context()
     try {
-      await ctx.plugin(LocalCredentialProvider, { path: join(dir, '.credentials.yaml'), watch: false })
+      await ctx.use(LocalCredentialProvider, { path: join(dir, '.credentials.yaml'), watch: false })
       await mount(ctx, {}, {})
       const missing = ctx.web.search({ query: 'missing' })
       await expect(missing).rejects.toMatchObject({ code: 'WEB_PROVIDER_CREDENTIAL_MISSING' })

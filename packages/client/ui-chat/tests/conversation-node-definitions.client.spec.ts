@@ -14,8 +14,7 @@ import type { SessionEvent } from '@deepseek-ai/dsh-session/types'
 import { inspectSystemPrompt } from '../../ui-conversation/src/client/contract/system-prompt.ts'
 import { AssistantStreamAccumulator } from '@deepseek-ai/dsh-llm/assistant-stream'
 import { brandString } from '@deepseek-ai/dsh-brand'
-import type { LlmAttemptId, ToolCallId } from '@deepseek-ai/dsh-llm/types'
-import type { StreamChunk } from '@deepseek-ai/dsh-llm'
+import type { LlmAttemptId, ToolCallId, StreamChunk } from '@deepseek-ai/dsh-llm/types'
 import { hasAssistantReplyContent } from '../src/client/contract/assistant-content.ts'
 import { assistantDefinition } from '../src/client/conversation-nodes/assistant.ts'
 import { chatViewDefinition } from '../src/client/conversation-nodes/chat-snapshot-builder.ts'
@@ -1909,8 +1908,8 @@ describe('built-in conversation node Definitions', () => {
     ])
   })
 
-  it('keeps branching unavailable when a tool result follows the closing Assistant', () => {
-    const value = assembler([
+  it('keeps branching available when tool calls follow the closing Assistant and disables only interrupted Turns', () => {
+    const eventsBeforeEnd = [
       at(1, 'turn/start', { turn: 1 }),
       at(2, 'step/start', { turn: 1, step: 1 }),
       at(3, 'assistant/message', {
@@ -1925,12 +1924,22 @@ describe('built-in conversation node Definitions', () => {
         message: toolResult('late-tool', 'done'),
       }, { surfaceOp: 'append' }),
       at(6, 'step/end', { turn: 1, step: 1 }),
+    ]
+    const completed = assembler([
+      ...eventsBeforeEnd,
       at(7, 'turn/end', { turn: 1, reason: { kind: 'completed' } }),
     ])
+    const completedTail = node(snapshot(completed), 'turn-tail')?.data as TurnTailChatData
+    expect(completedTail.closing?.finalNode.seq).toBe(3)
+    expect(completedTail.branchUnavailable).toBe(false)
 
-    const tail = node(snapshot(value), 'turn-tail')?.data as TurnTailChatData
-    expect(tail.closing?.finalNode.seq).toBe(3)
-    expect(tail.branchUnavailable).toBe(true)
+    const interrupted = assembler([
+      ...eventsBeforeEnd,
+      at(7, 'turn/end', { turn: 1, reason: { kind: 'interrupted' } }),
+    ])
+    const interruptedTail = node(snapshot(interrupted), 'turn-tail')?.data as TurnTailChatData
+    expect(interruptedTail.closing?.finalNode.seq).toBe(3)
+    expect(interruptedTail.branchUnavailable).toBe(true)
   })
 
   it('publishes exact Turn usage only after pagination supplies the full lifecycle window', () => {

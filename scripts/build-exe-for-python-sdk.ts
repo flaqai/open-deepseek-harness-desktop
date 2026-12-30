@@ -331,7 +331,8 @@ class SingleExeBuild {
     }
     const args = this.cli.buildArtifacts ? ['run', 'build:artifacts'] : ['run', 'build']
     if (this.cli.serialBuild) args.push('--serial')
-    await this.runPnpm('build', args)
+    // The wheel deploys the SDK runtime, not the source checkout's Computer Use application.
+    await this.runPnpm('build', args, { DSH_SKIP_CUA_HELPER_BUILD: '1' })
   }
 
   /** Clear and deploy the runtime closure into the node carrier. */
@@ -443,7 +444,7 @@ class SingleExeBuild {
   /**
    * Package one target; SEA mode accepts one target per invocation.
    * @param target - the pkg target triple to build.
-   * @returns the executable, resource directories, ripgrep, and required macOS spawn helper paths.
+   * @returns the executable, resource directory, ripgrep, and platform helper paths.
    */
   async pack(target: Target): Promise<string[]> {
     const productBase = join(this.outDir, `${OUTPUT_BASENAME}-${target.platform}-${target.arch}`)
@@ -480,16 +481,19 @@ class SingleExeBuild {
       const identity = createHash('sha256').update(JSON.stringify({ ...inputs, primaryLock })).digest('hex')
       await writeFile(join(resources, 'downloads.json'), JSON.stringify({ ...inputs, identity }, undefined, 2) + '\n')
     }
-    if (target.platform !== 'macos') return [product, ripgrep, resources]
-    const spawnHelper = `${product}-spawn-helper`
-    const source = join(this.staging, 'node_modules', 'node-pty', 'prebuilds', `darwin-${target.arch}`, 'spawn-helper')
+    if (target.platform === 'win') return [product, ripgrep, resources]
+    const helper = target.platform === 'linux' ? 'landlock-run' : 'spawn-helper'
+    const destination = `${product}-${helper}`
+    const source = target.platform === 'linux'
+      ? join(root, 'native/system/packages', `linux-${target.arch}`, 'bin', helper)
+      : join(this.staging, 'node_modules', 'node-pty', 'prebuilds', `darwin-${target.arch}`, helper)
     if (this.cli.dryRun) {
-      console.log(`build-exe-for-python-sdk: [dry-run] cp ${source} ${spawnHelper}`)
+      console.log(`build-exe-for-python-sdk: [dry-run] cp ${source} ${destination}`)
     } else {
-      await copyFile(source, spawnHelper)
-      await chmod(spawnHelper, 0o755)
+      await copyFile(source, destination)
+      await chmod(destination, 0o755)
     }
-    return [product, ripgrep, spawnHelper, resources]
+    return [product, ripgrep, destination, resources]
   }
 
   /** Copy the target ripgrep binary beside the executable so Node can spawn it outside pkg's virtual filesystem. */
@@ -626,8 +630,9 @@ class SingleExeBuild {
    * @param label - the step name used in logs and error messages.
    * @param command - the executable.
    * @param args - its arguments.
+   * @param overrides - environment values for this command only.
    */
-  private async run(label: string, command: string, args: string[]): Promise<void> {
+  private async run(label: string, command: string, args: string[], overrides?: NodeJS.ProcessEnv): Promise<void> {
     const printable = formatCommand(command, args)
     if (this.cli.dryRun) {
       console.log(`build-exe-for-python-sdk: [dry-run] ${printable}`)
@@ -639,7 +644,7 @@ class SingleExeBuild {
         cwd: root,
         stdio: 'inherit',
         // Artifact builds must not mutate or validate a developer's Git hooks.
-        env: { ...process.env, CI: 'true' },
+        env: { ...process.env, ...overrides, CI: 'true' },
       })
       child.once('error', (error) => {
         reject(new Error(`build-exe-for-python-sdk: ${label} failed to spawn: ${error.message} (${printable})`))
@@ -656,9 +661,9 @@ class SingleExeBuild {
   }
 
   /** Run pnpm through its JavaScript entrypoint when the caller supplies one. */
-  private async runPnpm(label: string, args: string[]): Promise<void> {
+  private async runPnpm(label: string, args: string[], overrides?: NodeJS.ProcessEnv): Promise<void> {
     const [command, invocationArgs] = pnpmInvocation(args)
-    await this.run(label, command, invocationArgs)
+    await this.run(label, command, invocationArgs, overrides)
   }
 }
 

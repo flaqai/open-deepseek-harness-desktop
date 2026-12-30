@@ -1,0 +1,28 @@
+# Bilingual-pair consistency record for 2026-12-30-screenshot-message-history-merge.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/persistence-changes/2026-12-30-screenshot-message-history-merge.md
+/:
+  en: d14d817509693cb5
+  zh: d14d817509693cb5
+/2026-12-30-screenshot-message-history-merge:
+  en: 18dae496aa32b280
+  zh: c100b12d68bdfa48
+/2026-12-30-screenshot-message-history-merge/summary:
+  en: 59c2f521e9fe3764
+  zh: 8dab7b7c188eea52
+/2026-12-30-screenshot-message-history-merge/table-of-contents:
+  en: 6cf314a069ceb451
+  zh: 9adff678e9ecab3b
+/2026-12-30-screenshot-message-history-merge/declaration:
+  en: 6907136f28e48c90
+  zh: 02f8298485f3d8e7
+/2026-12-30-screenshot-message-history-merge/compatibility:
+  en: 5e8b0ed055cfe54d
+  zh: ae8437c95ca0f085
+/2026-12-30-screenshot-message-history-merge/verification:
+  en: 3f7f39c6a848abf0
+  zh: 5fe5931fd37da822
+/2026-12-30-screenshot-message-history-merge/dev-note:
+  en: b75c8458928b72b9
+  zh: 003ba4e17b4b5269

@@ -6,6 +6,8 @@
 
 [Computer Use](../../packages/computer-use/cua/README.zh.md) 支持 macOS 和 Windows，默认开启。可在“插件”的“内置插件配置”下用**自动电脑操作**开关开启或关闭。
 
+预设通过 [`tool-cua`](../../packages/computer-use/tool-cua/README.zh.md) 选择是否启用原生电脑操作。Host 关闭电脑操作后，所有预设都会停用该工具。
+
 两个原生提供方都通过[共享 CUA 库](../../packages/computer-use/cua/README.zh.md#use-this-package)检查配置中指定或已保存的应用授权。需要用户决定时，共享库通过 User Questions 询问用户。
 
 CUA provider 通过 `ctx.cuaAccess` 提供系统权限状态、用户主动申请、应用授权撤销、会话活跃应用流式推送与按会话查询应用图标。[权限页面](../../packages/computer-use/cua/README.zh.md)投影权限控件，会话面板展示实时应用活动；app/window 操作在分派前执行 provider 的授权检查。
@@ -20,7 +22,7 @@ Host 插件通过 [`cua/*` 事件](#cua-events)观察 CUA 的操作。`cua/opera
 | `CuaApplicationState` | 持久授权、拒绝记录，以及能否持久保存。会话授权只保留在 provider 内部。系统权限和应用图标分别查询，页面在各项结果返回后分别显示。 |
 | `CuaSessionApp`、`CuaSessionAppStatus` | 会话或其子智能体通过窗口操作或 `launchApp` 访问的一个活跃应用（`appId`、`appName`、`lastUsedAt`、`status`）。当存在句柄尚未关闭且最近 60 秒内操作过该应用的会话当前处于运行中时 `status` 为 `running`；仍持有有效句柄但不满足运行中条件时为 `done`；不再持有有效句柄时为 `inactive`。 |
 
-调用[共享对象 API](../../packages/computer-use/cua/README.zh.md) 时，通过 `connectCua` 连接，选择应用后用 `app.getWindows()` 和 `app.getWindow(windowId)` 选择要截图或进行鼠标操作的窗口。辅助功能操作使用该应用句柄最近一次读取的树中的元素 ID。提供方通过 `getCapabilities()` 声明键盘输入支持的范围，以及是否支持应用级辅助功能。`CuaCoordinateOptions.normalized` 按窗口宽高的千分比指定位置。`CuaMouseMoveOptions.moveBy` 用两个带符号的 32 位整数指定位移，`useSystemInput` 单独选择投递方式。
+调用[共享对象 API](../../packages/computer-use/cua/README.zh.md) 时，通过 `cua.getApp()` 选择应用后用 `app.getWindows()` 和 `app.getWindow(windowId)` 选择要截图或进行鼠标操作的窗口。辅助功能操作使用该应用句柄最近一次读取的树中的元素 ID。提供方通过 `getCapabilities()` 声明键盘输入支持的范围，以及是否支持应用级辅助功能。`CuaCoordinateOptions.normalized` 按窗口宽高的千分比指定位置。`CuaMouseMoveOptions.moveBy` 用两个带符号的 32 位整数指定位移，`useSystemInput` 单独选择投递方式。
 
 ## 向其他 harness 提供 Computer Use
 
@@ -122,14 +124,16 @@ Browser controls for provider-owned native permission and application decisions.
 @Remote animationsAvailable(): boolean
 
 /** Read PTC execution state separately from native permission checks.
- * @returns Whether the shared runtime retains memory and has an editable profile entry.
+ * @returns Whether the shared runtime retains memory across calls.
  */
-@Remote ptcConfiguration(): { persistent: boolean; writable: boolean }
+@Remote ptcConfiguration(): { persistent: boolean }
 
-/** Persist in-memory PTC execution through the existing profile editor and Loader lifecycle.
- * @returns Completion after the shared runtime reload; already-persistent runtimes are left intact.
+/** Verify that the shared PTC runtime retains in-memory state; dynamic persistence enablement is not supported.
+ * @returns Completion when the shared runtime is already persistent.
+ * @throws RemoteError `cua/ptc-runtime-unavailable` when no shared PTC runtime is mounted, or
+ *   `cua/ptc-persistence-unsupported` when the mounted runtime does not retain state.
  */
-@Remote async enablePersistentPtc(): Promise<void>
+@Remote enablePersistentPtc(): Promise<void>
 
 /**
  * Read current saved decisions without waiting for native discovery, system checks, or icons.
@@ -235,10 +239,13 @@ Host control over the dedicated `cua_run_code` environments; registered as `ctx.
  * call starts a fresh process that re-creates the `cua` global. The Agent, its application grants and native
  * connection, and the desktop applications themselves are unaffected. Held input is released. The runtime rejects that Agent's
  * programs until the release settles, so the caller holds them back; after a failed release it rejects them
- * until a later release succeeds. Resolves when no environment exists.
+ * until a later release succeeds. Release remains available while workingDirectory reloads. During runtime teardown,
+ * release still waits for the Agent's process to exit.
+ * Resolves when no environment exists.
  * @param agent - Agent whose `cua_run_code` state owner is released.
  * @returns Completion after the process has exited, its output has drained, and held-input cleanup has settled.
  * @throws When environment or input cleanup fails, reporting both causes if both fail.
+ * An initializer cleanup failure during dependency unload also rejects release until cleanup succeeds.
  */
 release(agent: Agent): Promise<void>
 
@@ -258,9 +265,36 @@ releaseInputs(agent: Agent): Promise<void>
  * @returns The fixed target, or undefined when the Agent's model route selects the delivered version.
  */
 screenshotRequestTarget(image: ImageAttachmentRef): ImageRequestTarget | undefined
+
+/**
+ * Register a tool binding and initializer statement merged onto `globalThis.cua` inside `cua_run_code`.
+ * Program-mode Agent creation waits for the latest runtime. Reload failures are logged and reject
+ * creation and release until the next extension change or provider reload succeeds.
+ * @param extension - Tool binding and initializer statement active until disposed.
+ * @returns A one-shot disposer for this registration. Registrations of the same object share one
+ * binding and initializer until the last disposer runs. Adding or removing a binding reloads the runtime.
+ */
+registerExtension(extension: CuaProgramExtension): () => void
 ```
 
 Types: [Agent](core.zh.md) · [ImageAttachmentRef](attachment.zh.md) · [ImageRequestTarget](attachment.zh.md)
+
+Source: [`packages/computer-use/cua/src/tool-registration.ts`](../../packages/computer-use/cua/src/tool-registration.ts)
+
+<a id="ctxcuatools--cuatools"></a>
+
+### `ctx.cuaTools` — `CuaTools`
+
+Native tool contributions for Agent presets.
+
+```ts cordis-catalog
+/**
+ * Install the tool, instructions and optional skill for the lifetime of the preset's provider injection.
+ * @param scope - Preset context that injected this service and owns the registrations.
+ * @param exposedTool - Requested tool name. A provider configured with `agentPreset: false` always supplies `cua`.
+ */
+mount(scope: Context, exposedTool: 'cua' | 'cua_run_code'): void
+```
 
 Source: [`packages/computer-use/cua/src/tool-registration.ts`](../../packages/computer-use/cua/src/tool-registration.ts)
 

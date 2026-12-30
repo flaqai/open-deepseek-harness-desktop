@@ -17,7 +17,7 @@ import type { SessionSeq } from '@deepseek-ai/dsh-session'
 import type { CompactionAgentContext } from '@deepseek-ai/dsh-compaction'
 import type { ManualCompactAgentContext } from '@deepseek-ai/dsh-compaction'
 
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     'other': { kind: 'other' } & ContextFormed
   }
@@ -100,7 +100,7 @@ class StubCompactionEngine extends CompactionEngine {
 
 async function memoryContext(): Promise<Context> {
   const ctx = new Context()
-  await ctx.plugin(MemorySessionDataService)
+  await ctx.use(MemorySessionDataService)
   onTestFinished(() => ctx.fiber.dispose())
   return ctx
 }
@@ -119,7 +119,7 @@ describe('CompactionEngine seam', () => {
 
   it('disposing the fiber unregisters ctx.compaction (HMR safety)', async () => {
     const ctx = new Context()
-    const fiber = await ctx.plugin(StubCompactionEngine)
+    const fiber = await ctx.use(StubCompactionEngine)
     expect(ctx.compaction).toBeInstanceOf(StubCompactionEngine)
     await fiber.dispose()
     expect(ctx.compaction).toBeUndefined()

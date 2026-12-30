@@ -1,5 +1,5 @@
 {
-  "extends": "../../tsconfig.base.json",
+  "extends": "../../tsconfig.base.client.json",
   "compilerOptions": {
     "rootDir": ".",
     "outDir": "lib/types",
@@ -23,15 +23,16 @@
     "tests/**/*.client.*"
   ],
   "references": [
-    { "path": "../../packages/experimental/auto-review" },
+    { "path": "../../packages/experimental/auto-review/tsconfig.client.json" },
+    { "path": "../../packages/experimental/webworker-runtime/tsconfig.client.json" },
     {
       "path": "../../packages/client/store"
     },
     {
-      "path": "../../packages/client/web"
+      "path": "../../packages/client/web/tsconfig.client.json"
     },
     {
-      "path": "../../packages/client/modules/tsconfig.host.json"
+      "path": "../../packages/client/modules/tsconfig.client.json"
     },
     {
       "path": "../../packages/test-support/client-runtime"

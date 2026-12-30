@@ -1,6 +1,6 @@
 # @cordisjs/plugin-timer
 
-Disposal-aware timer service for Cordis.
+Disposal-aware timer service for Cordis. The service key is `std:timer`; plugins using its helpers declare `inject: ['std:timer']`.
 
 ## Usage
 
@@ -9,7 +9,7 @@ import { Context } from 'cordis'
 import Timer from '@cordisjs/plugin-timer'
 
 const root = new Context()
-await root.plugin(Timer)
+await root.use(Timer)
 
 const dispose = root.timeout(() => {
   root.logger.info('done')

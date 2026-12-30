@@ -102,8 +102,8 @@ async function bootProfile({ connector, installAnchor, profileName = 'test' }: {
       actionCards: ActionCards, recommendations: Recommendations,
     })
   })
-  await ctx.plugin(Timer)
-  await ctx.plugin(Hmr, { root: [], ignored: [], debounce: 0 })
+  await ctx.use(Timer)
+  await ctx.use(Hmr, { root: [], ignored: [], debounce: 0 })
   await ctx.hmr.runExclusive(async () => {})
   expect([...ctx.loader.entries()].filter(entry => entry.options.id === 'action-cards')).toHaveLength(1)
   return { ctx, dir }
@@ -114,7 +114,10 @@ it.each(['normal', 'consumer-unload'] as const)('enables through the real Loader
   const name = VOICE_INPUT
   const model = new Model()
   ctx.llm.registerAdapter(['mock'], model)
-  const agent = await ctx.agentLoop.create(brandString<SessionId>('recommendation-live'), { provider: 'mock', model: 'test' })
+  const { agent } = await ctx.agents.create({
+    sessionId: brandString<SessionId>('recommendation-live'),
+    agentOptions: { provider: 'mock', model: 'test' },
+  })
   const cardId = logProposal(ctx, agent, 'card-live', { title: 'Voice input', brief: 'Dictate a message', details: { name } })
   expect((await ctx.skills.list()).map(skill => skill.name)).toContain('official-plugins')
   expect(readProfileManifest('test', dir).dsh?.profile?.bundles).not.toContain(name)

@@ -36,7 +36,7 @@ describe('local persistent service lifecycle', () => {
       specFingerprint: persistentSpawnSpecFingerprint(spec),
     }
     const ctx = new Context()
-    const fiber = await ctx.plugin(LocalSubprocessRuntime)
+    const fiber = await ctx.use(LocalSubprocessRuntime)
     const runtime = ctx.subprocess as LocalSubprocessRuntime
     expect(() => runtime.spawnPersistent(spec, declaration)).toThrow('approval required')
     const authority = new FilePersistentServiceAuthorizer(statePath, persistentProfileFingerprint(dataHome))
@@ -53,7 +53,7 @@ describe('local persistent service lifecycle', () => {
 
   it('rejects a declaration whose fingerprint does not match the actual launch', async () => {
     const ctx = new Context()
-    const fiber = await ctx.plugin(LocalSubprocessRuntime)
+    const fiber = await ctx.use(LocalSubprocessRuntime)
     try {
       expect(() => (ctx.subprocess as LocalSubprocessRuntime).spawnPersistent({
         argv: [process.execPath, '-e', ''], cwd: process.cwd(),

@@ -18,7 +18,7 @@
   -webkit-app-region: no-drag;
   background: var(--dsw-alias-bg-base);
   border: 1px solid var(--dsw-alias-border-l3);
-  border-radius: 8px;
+  border-radius: var(--dsw-radius-sm);
   padding: 4px 9px;
   color: inherit;
   font: inherit;

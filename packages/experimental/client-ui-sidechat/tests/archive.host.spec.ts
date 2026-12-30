@@ -43,11 +43,11 @@ class PointSessionQuery extends SessionQueryEngine {
 async function createArchiveHarness() {
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
-  await ctx.plugin(SessionStore)
-  await ctx.plugin(PersistedSessionDataService)
-  await ctx.plugin(SessionProjectionRegistry)
-  await ctx.plugin(AgentRegistry)
-  await ctx.plugin(SystemPrompt)
+  await ctx.use(SessionStore)
+  await ctx.use(PersistedSessionDataService)
+  await ctx.use(SessionProjectionRegistry)
+  await ctx.use(AgentRegistry)
+  await ctx.use(SystemPrompt)
   await new PointSessionQuery(ctx).init()
   const archived: SessionId[] = []
   const archiveSession = vi.fn((sessionId: SessionId) => {
@@ -65,7 +65,7 @@ async function createArchiveHarness() {
   ctx.provide('sessionController', {
     resolveAgent: () => Promise.resolve({ error: new Error('not resumable') }),
   } as never)
-  const sidechatFiber: Fiber = ctx.plugin(SidechatController)
+  const sidechatFiber: Fiber = ctx.use(SidechatController)
   await sidechatFiber.await()
   return { ctx, sidechatFiber, archived, archiveSession }
 }
@@ -91,6 +91,27 @@ async function seedSideSession(ctx: Context, id: string): Promise<Session> {
 }
 
 describe('SidechatController.archiveUnused', () => {
+  it('waits for an admitted archive before completing unload', async () => {
+    const h = await createArchiveHarness()
+    const child = await seedSideSession(h.ctx, 'archive-on-unload')
+    const started = Promise.withResolvers<undefined>()
+    const archive = Promise.withResolvers<undefined>()
+    h.archiveSession.mockImplementationOnce(() => {
+      started.resolve(undefined)
+      return archive.promise
+    })
+    const result = h.ctx.sidechat.archiveUnused({ sessionId: child.id })
+    await started.promise
+    const order: string[] = []
+    const unloading = h.sidechatFiber.dispose().then(() => order.push('unloaded'))
+    await new Promise<void>(resolve => setImmediate(resolve))
+    order.push('release archive')
+    archive.resolve(undefined)
+    await expect(result).resolves.toEqual({ archived: true })
+    await unloading
+    expect(order).toEqual(['release archive', 'unloaded'])
+  })
+
   it('archives an unused side conversation even after cold-restore end-seed markers, model changes, renames, and system injections', async () => {
     const h = await createArchiveHarness()
     const child = await seedSideSession(h.ctx, 'unused-restored')

@@ -60,7 +60,10 @@ describe('official recommendations', () => {
       textResponse(cardAnswer() + cardAnswer({ ...proposal, title: 'Second card' })),
     ])
     f.ctx.llm.registerAdapter(['mock'], adapter)
-    const agent = await f.ctx.agentLoop.create(brandString<SessionId>('answer-card'), { provider: 'mock', model: 'mock' })
+    const { agent } = await f.ctx.agents.create({
+      sessionId: brandString<SessionId>('answer-card'),
+      agentOptions: { provider: 'mock', model: 'mock' },
+    })
     agent.followup(createUserMessage({ content: [{ type: 'text', text: 'Can DSH search my old conversations?' }], source: { kind: 'user' } }))
     await agent.whenIdle()
     const answer = agent.session.snapshotEvents().findLast(event => event.type === 'assistant/message')
@@ -77,7 +80,7 @@ describe('official recommendations', () => {
     expect(await f.ctx.pluginRecommendations.describe(f.agent, cardId)).toEqual({ status: 'refused', reason: 'unknown' })
     f.propose()
     expect(await f.ctx.pluginRecommendations.describe(f.agent, cardId)).toEqual({
-      status: 'available', title: { en: 'Search', zh: '搜索' }, description: 'Search past conversations.', enabled: false,
+      status: 'available', title: { en: 'Search', zh: '搜索' }, description: 'Search past conversations.', icon: bundle.meta!.icon, enabled: false,
     })
     expect(f.manager.listBundles).toHaveBeenCalledExactlyOnceWith({ names: [bundle.name] })
     const noMeta = { ...bundle }
@@ -248,7 +251,7 @@ describe('official recommendations', () => {
     expect(f.manager.setBundleEnabled).toHaveBeenCalledOnce()
     expect(await f.ctx.actionCards.act(f.agent, cardId, 'enable')).toEqual({ status: 'refused', reason: 'unavailable' })
     // Reloaded, a retry that finds the plugin on records this card's own change, not one made elsewhere.
-    await f.ctx.plugin(PluginRecommendations)
+    await f.ctx.use(PluginRecommendations)
     f.manager.listBundles.mockResolvedValue([{ ...bundle, enabled: true }])
     expect(await f.ctx.actionCards.act(f.agent, cardId, 'enable')).toEqual({ status: 'settled', decision: { cardId, action: ACTION, phase: 'enabled' } })
     expect(f.manager.setBundleEnabled).toHaveBeenCalledOnce()

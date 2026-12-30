@@ -67,8 +67,8 @@ describe('profile reconciliation', () => {
     const basePatches = [{ id, config: { value: 'generated' } }]
     const ctx = await boot(NAME, writeTree(dir, id, asyncApply), basePatches)
     onTestFinished(() => ctx.fiber.dispose())
-    await ctx.plugin(Timer)
-    await ctx.plugin(Hmr, { root: [], ignored: [], debounce: 0 })
+    await ctx.use(Timer)
+    await ctx.use(Hmr, { root: [], ignored: [], debounce: 0 })
     const failures: Error[] = []
     const warn = vi.spyOn(ctx.logger, 'warn').mockImplementation((value: unknown) => {
       if (value instanceof Error) failures.push(value)

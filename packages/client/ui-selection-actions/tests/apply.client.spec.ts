@@ -34,7 +34,7 @@ function observable<T>(initial: T) {
 
 async function bench() {
   const ctx = new Context()
-  await ctx.plugin(SlotRegistry).await()
+  await ctx.use(SlotRegistry).await()
   const locale = new LocaleRuntime(ctx)
   locale.setLocale('en')
   ctx.provide('locale', locale)
@@ -45,7 +45,7 @@ async function bench() {
   const session = observable({
     removed: false,
     openState: 'open',
-    pendingSubmissions: [],
+    inbox: { hasUnsettled: false },
     subagent: null,
   })
   const input = observable({ draft: 'existing', phase: 'plain' })
@@ -88,11 +88,11 @@ async function bench() {
     name: 'root',
     children: { 'shell.overlay': { kind: 'list', scope: 'root' }, 'conversation.chat.text-interaction': { kind: 'keyed', scope: 'session' } },
   } as never, () => null)
-  await ctx.plugin({ inject: [...inject], apply }).await()
+  await ctx.use({ inject: [...inject], apply }).await()
   const entry = slots.entries('conversation.chat.text-interaction')[0]!
   const injected: unknown = entry.inject?.('session-1' as never)
   if (!isSelectionActionsInjected(injected)) throw new TypeError('selection actions fixture injection is invalid')
-  return { ctx, slots, entry, injected, interactions, list, sessionStatus, input, setDraft, insertQuote, openWorkspace,
+  return { ctx, slots, entry, injected, interactions, list, session, sessionStatus, input, setDraft, insertQuote, openWorkspace,
     denyPrompt: () => { promptAllowed = false }, denyCreate: () => { createAllowed = false } }
 }
 
@@ -160,6 +160,16 @@ describe('ui-selection-actions apply', () => {
     await expect(b.injected.askInSideConversation('workspace-1' as never, 'blocked')).rejects.toThrow('cannot create')
     expect(b.insertQuote).not.toHaveBeenCalled()
     expect(b.openWorkspace).not.toHaveBeenCalled()
+    await b.ctx.fiber.dispose()
+  })
+
+  it('disables appending while the reconciled inbox has unsettled input', async () => {
+    const b = await bench()
+    b.session.set({ ...b.session.getSnapshot(), inbox: { hasUnsettled: true } })
+    expect(b.injected.hooks.appendAvailable.getSnapshot()).toBe(false)
+    expect(() => { b.injected.appendToCurrent(SessionId('session-1'), 'blocked') }).toThrow('not editable')
+    b.session.set({ ...b.session.getSnapshot(), inbox: { hasUnsettled: false } })
+    expect(b.injected.hooks.appendAvailable.getSnapshot()).toBe(true)
     await b.ctx.fiber.dispose()
   })
 

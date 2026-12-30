@@ -3,7 +3,7 @@ import type { Dict } from '@deepseek-ai/cosmokit'
 import type { StandardSchemaV1 } from '@standard-schema/spec'
 import { Context } from './context.ts'
 import { Fiber } from './fiber.ts'
-import { buildOuterStack, DisposableList, normalizeServiceName, symbols, withProps } from './utils.ts'
+import { buildOuterStack, normalizeServiceName, symbols, withProps } from './utils.ts'
 
 function isApplicable(object: Plugin) {
   return object && typeof object === 'object' && typeof object.apply === 'function'
@@ -136,8 +136,8 @@ export namespace Plugin {
   export interface Runtime {
     /** Display name copied from the first registered plugin shape. */
     name?: string
-    /** Every live fiber of this plugin (one per `ctx.plugin()` call). */
-    fibers: DisposableList<Fiber>
+    /** Fibers currently registered under this plugin runtime. */
+    fibers: Set<Fiber>
     /** The executable entrypoint all fibers share (registry identity key). */
     callback: globalThis.Function
     /** Standard-schema validator applied to each fiber's config. */
@@ -166,7 +166,7 @@ declare module './context.ts' {
     /**
      * Run a callback once the requested services are available.
      *
-     * Shorthand for `ctx.plugin({ inject, apply: callback })`: the callback
+     * Shorthand for `ctx.use({ inject, apply: callback })`: the callback
      * is unloaded and re-run whenever a required service changes.
      *
      * @param deps — required services, as an array or a name → config map.
@@ -181,6 +181,16 @@ declare module './context.ts' {
      * @param args — the plugin config, validated against its `Config` schema.
      * @returns the fiber; awaiting it settles once loading finished
      * (rejecting on config or startup errors).
+     */
+    use<P extends Plugin>(plugin: P, ...args: Spread<GetPluginConfig<P>>): Fiber & PromiseLike<Fiber>
+    /**
+     * Load a plugin in the current context.
+     *
+     * @param plugin — a function, class, or `{ apply }` object plugin.
+     * @param args — the plugin config, validated against its `Config` schema.
+     * @returns the fiber; awaiting it settles once loading finished
+     * (rejecting on config or startup errors).
+     * @deprecated Use {@linkcode Context.use} instead.
      */
     plugin<P extends Plugin>(plugin: P, ...args: Spread<GetPluginConfig<P>>): Fiber & PromiseLike<Fiber>
   }
@@ -203,7 +213,7 @@ export class RegistryService {
     })
   }
 
-  /** Allocate the next fiber uid (increments on every read). */
+  /** Allocate the next fiber id (increments on every read). */
   get counter() {
     return ++this._counter
   }
@@ -298,7 +308,7 @@ export class RegistryService {
    * @returns the fiber; awaiting it settles once loading finished.
    */
   inject(inject: Inject, callback: Plugin.Function<void>) {
-    return this.plugin({ inject, apply: callback, name: callback.name })
+    return this.use({ inject, apply: callback, name: callback.name })
   }
 
   /**
@@ -306,24 +316,24 @@ export class RegistryService {
    *
    * Creates (or reuses) the plugin's runtime record, then starts a new fiber
    * under the current context. Throws if `plugin` is not a supported shape or
-   * if the current fiber is already disposed.
+   * if the current fiber is not live.
    *
    * @param plugin — a function, class, or `{ apply }` object plugin.
    * @param config — the plugin config, validated against its `Config` schema.
    * @param getOuterStack — captures the caller stack for effect diagnostics.
    * @returns the fiber; awaiting it settles once loading finished.
    */
-  plugin(plugin: Plugin, config?: any, getOuterStack = buildOuterStack()) {
+  use(plugin: Plugin, config?: any, getOuterStack = buildOuterStack()) {
     // check if it's a valid plugin
     const callback = this.resolve(plugin)
     if (!callback) throw new Error('invalid plugin, expect function or object with an "apply" method, received ' + typeof plugin)
-    this.ctx.fiber.assertActive()
+    this.ctx.fiber.assertLive()
 
     let runtime = this._internal.get(callback)
     if (!runtime) {
       let name = plugin.name
       if (name === 'apply') name = undefined
-      runtime = { name, callback, fibers: new DisposableList(), Config: plugin.Config }
+      runtime = { name, callback, fibers: new Set(), Config: plugin.Config }
       this._internal.set(callback, runtime)
     }
 
@@ -333,5 +343,18 @@ export class RegistryService {
       return fiber.await().then(onFulfilled, onRejected)
     }
     return wrapped
+  }
+
+  /**
+   * Start a plugin in the current context and return its fiber.
+   *
+   * @param plugin — a function, class, or `{ apply }` object plugin.
+   * @param config — the plugin config, validated against its `Config` schema.
+   * @param getOuterStack — captures the caller stack for effect diagnostics.
+   * @returns the fiber; awaiting it settles once loading finished.
+   * @deprecated Use {@linkcode RegistryService.use} instead.
+   */
+  plugin(plugin: Plugin, config?: any, getOuterStack = buildOuterStack()) {
+    return this.use(plugin, config, getOuterStack)
   }
 }

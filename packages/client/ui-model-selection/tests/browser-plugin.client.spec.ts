@@ -21,7 +21,7 @@ import type { SessionSelectModelRequest } from '@deepseek-ai/dsh-api-session-con
 import type { ModelSelectionProjection } from '@deepseek-ai/dsh-agent/types'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type { ReasoningEffortId } from '@deepseek-ai/dsh-llm/types'
-import type { CommandContribution, PopupSelectSpec, SelectOption } from '@deepseek-ai/dsh-client-ui-commands/client'
+import type { CommandContribution, PopupSelectSpec, SelectOption } from '@deepseek-ai/dsh-client-commands/client'
 import type { SubagentAddress, SubagentSelectModelRequest } from '@deepseek-ai/dsh-subagent/client'
 import type { ModelSelectInjected } from '../src/client/slots.ts'
 import { apply, inject } from '../src/client/index.ts'
@@ -184,9 +184,9 @@ async function bench(locale: 'zh' | 'en' = 'zh') {
   const track = vi.fn()
   ctx.provide('productAnalytics', { enabled: true, track } as never)
   ctx.provide('uiResponsive', {} as never)
-  const fiber = ctx.plugin({ inject: [...inject], apply })
+  const fiber = ctx.use({ inject: [...inject], apply })
   await fiber.await()
-  await ctx.plugin(function probe() {}).await()
+  await ctx.use(function probe() {}).await()
   const mint = (key: string, blank = false) => {
     const id = sid(key)
     const handle = createScope(ctx, id)

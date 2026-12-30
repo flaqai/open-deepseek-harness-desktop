@@ -21,10 +21,8 @@ import type { TextPreviewProps } from '../src/client/TextPreview.tsx'
 import { CodeBody } from '../src/client/code/CodeBody.tsx'
 import { installCodeMirrorGeometry } from './codemirror-geometry.ts'
 import type { DocumentPreviewDefinition } from '../src/client/document/registry.ts'
-import { TextBody } from '../src/client/text/TextBody.tsx'
 import { scrollToLine } from '../src/client/text/lines.ts'
-import { PLAIN_BODY_ID } from '../src/client/text/index.ts'
-import { codeViewerFactory, documentSlots, ABSOLUTE_PATH, ADDRESS, PATH, ROOT, SESSION, TAB_ID, failure, harness, page, settle } from './fixtures.client.ts'
+import { codeViewerFactory, documentSlots, FixtureRows, ABSOLUTE_PATH, ADDRESS, PATH, ROOT, SESSION, TAB_ID, failure, harness, page, settle } from './fixtures.client.ts'
 
 const LINE_HEIGHT = 20
 
@@ -87,7 +85,7 @@ function codeProps(
     useDocumentPreviews: selector => selector([definition]),
     renderSlot: documentSlots((_key, owner) => {
       const documentOwner = owner as unknown as OwnerOf<'sidebar.right.tab.document'>
-      return <CodeBody {...props} {...documentOwner} renderFactorySlot={codeViewerFactory} />
+      return <CodeBody {...props} {...documentOwner} t={key => key} renderFactorySlot={codeViewerFactory} />
     }),
   }
 }
@@ -100,10 +98,6 @@ function body(container: HTMLElement): HTMLElement {
 
 function lines(container: HTMLElement): string[] {
   return Array.from(container.querySelectorAll('[data-textpreview-line]'), row => row.textContent ?? '')
-}
-
-function target(container: HTMLElement): string | null {
-  return container.querySelector('[data-textpreview-target]')?.getAttribute('data-textpreview-target') ?? null
 }
 
 function marks(container: HTMLElement): HTMLElement[] {
@@ -129,7 +123,7 @@ describe('TextPreview — pages', () => {
       const path = view.container.querySelector('[data-textpreview-path]')
       expect(path?.textContent).toBe(absolutePath)
       expect(path?.getAttribute('title')).toBe(absolutePath)
-      expect(h.read).toHaveBeenCalledWith(SESSION, PATH, 1, h.controller.signal)
+      expect(h.read).toHaveBeenCalledWith(SESSION, { path: PATH }, 1, h.controller.signal)
     },
   )
 
@@ -157,7 +151,7 @@ describe('TextPreview — pages', () => {
     await settle()
     expect(view.queryByRole('status')).toBeNull()
     expect(h.read).toHaveBeenCalledTimes(1)
-    expect(h.read).toHaveBeenCalledWith(SESSION, PATH, 1, h.controller.signal)
+    expect(h.read).toHaveBeenCalledWith(SESSION, { path: PATH }, 1, h.controller.signal)
     expect(lines(view.container)).toEqual(['one\n', 'two\n', 'three\n'])
     expect(view.container.querySelector('[data-textpreview-url]')?.getAttribute('data-textpreview-url')).toBe(ADDRESS)
     expect(view.container.textContent).toContain(PATH)
@@ -176,15 +170,15 @@ describe('TextPreview — pages', () => {
     expect(lines(second.container)).toEqual(['one\n'])
   })
 
-  it('loads the next page where the loaded text ends, until the file ends', async () => {
-    const h = harness({ 1: page(1, ['a', 'b', 'c'], false), 4: page(4, ['d', 'e'], true) })
+  it('counts blank lines toward the next page offset and preserves a trailing empty line', async () => {
+    const h = harness({ 1: page(1, ['a', '', 'c'], false), 4: page(4, ['d', 'e', ''], true) })
     const view = render(<TextPreview {...h.props()} />)
     await settle()
     click(view.container, '[data-textpreview-more]')
     await settle()
-    expect(h.read).toHaveBeenLastCalledWith(SESSION, PATH, 4, h.controller.signal)
-    expect(lines(view.container)).toEqual(['a\n', 'b\n', 'c\n', 'd\n', 'e\n'])
-    expect(view.container.querySelectorAll('[data-textpreview-page]').length).toBe(2)
+    expect(h.read).toHaveBeenLastCalledWith(SESSION, { path: PATH }, 4, h.controller.signal)
+    expect(lines(view.container)).toEqual(['a\n', '\n', 'c\n', 'd\n', 'e\n', '\n'])
+    expect(Object.keys(h.instance.getSnapshot().byTab[TAB_ID]!.pages)).toEqual(['1', '4'])
     expect(view.container.querySelector('[data-textpreview-more]')).toBeNull()
   })
 
@@ -216,7 +210,7 @@ describe('TextPreview — pages', () => {
     h.script(1, page(1, ['one'], true))
     click(view.container, '[data-textpreview-retry]')
     await settle()
-    expect(h.read).toHaveBeenLastCalledWith(SESSION, PATH, 1, h.controller.signal)
+    expect(h.read).toHaveBeenLastCalledWith(SESSION, { path: PATH }, 1, h.controller.signal)
     expect(lines(view.container)).toEqual(['one\n'])
     expect(view.container.querySelector('[data-textpreview-failed]')).toBeNull()
   })
@@ -234,6 +228,16 @@ describe('TextPreview — pages', () => {
     // The header's own handoff seat receives the same file.
     const actions = view.container.querySelector('[data-slot="sidebar.right.tab.document.actions"]')
     expect(actions?.getAttribute('data-slot-path')).toBe(ABSOLUTE_PATH)
+  })
+
+  it.each(['build', 'other'])('checks the active host before handing a directory on %s to the tree', async (hostId) => {
+    const path = '/remote/docs'
+    const h = harness({ 1: failure('workspace-file/not-regular-file', { path, kind: 'directory' }) },
+      TAB_ID, `dsh-resource://file/session/${SESSION}/${path}?host=${hostId}`, { id: 'build', cwd: '/remote' })
+    render(<TextPreview {...h.props()} />)
+    await settle()
+    if (hostId === 'build') expect(h.tabActions.openTab).toHaveBeenCalledWith('files', { params: { path }, replaceTab: true })
+    else expect(h.tabActions.openTab).not.toHaveBeenCalled()
   })
 
   it('hands a directory to the file browser in its place, and closes this tab', async () => {
@@ -335,7 +339,7 @@ describe('TextPreview — pages', () => {
     click(view.container, '[data-textpreview-reload-now]')
     expect(h.read).toHaveBeenCalledTimes(2)
     await settle()
-    expect(h.read).toHaveBeenLastCalledWith(SESSION, PATH, 1, h.controller.signal)
+    expect(h.read).toHaveBeenLastCalledWith(SESSION, { path: PATH }, 1, h.controller.signal)
     expect(lines(view.container)).toEqual(['A\n', 'B\n', 'C\n'])
     expect(body(view.container).scrollTop).toBe(50)
   })
@@ -487,7 +491,7 @@ describe('TextPreview — the file\'s metadata', () => {
     expect(lines(view.container)).toEqual(['\n'])
     click(view.container, '[data-textpreview-more]')
     await settle()
-    expect(h.read).toHaveBeenLastCalledWith(SESSION, PATH, 2, h.controller.signal)
+    expect(h.read).toHaveBeenLastCalledWith(SESSION, { path: PATH }, 2, h.controller.signal)
     expect(lines(view.container)).toEqual(['\n'])
     expect(view.container.querySelector('[data-textpreview-more]')).toBeNull()
   })
@@ -497,14 +501,10 @@ describe('TextPreview — navigation and view', () => {
   const CODE_DEFINITION: DocumentPreviewDefinition = {
     id: 'code', extensions: ['md'], title: () => 'Code', loading: 'text-pages', wrap: true, sourceLines: true,
   }
-  const PLAIN_DEFINITION: DocumentPreviewDefinition = {
-    id: PLAIN_BODY_ID, extensions: [], title: () => 'Plain text', loading: 'text-pages', wrap: true, sourceLines: true,
+  const ROWS: DocumentPreviewDefinition = {
+    id: 'rows', extensions: ['md'], title: () => 'Rows', loading: 'text-pages', sourceLines: true,
   }
 
-  /**
-   * Offer `definitions` for a Markdown file; plain text renders lines, Code renders lines unless `codeDrawsLines` is false,
-   * and every other renderer draws no source lines.
-   */
   function rendererProps(
     h: ReturnType<typeof harness>,
     navigation: { params?: unknown; revision: number },
@@ -518,39 +518,31 @@ describe('TextPreview — navigation and view', () => {
       useDocumentPreviews: selector => selector(definitions),
       renderSlot: documentSlots((_key, owner, opts) => {
         const documentOwner = owner as unknown as OwnerOf<'sidebar.right.tab.document'>
-        if (opts.entryKey === 'code' && codeDrawsLines) return <CodeBody {...base} {...documentOwner} renderFactorySlot={factory} />
-        if (opts.entryKey === PLAIN_BODY_ID) return <TextBody {...base} {...documentOwner} />
+        if (opts.entryKey === 'code' && codeDrawsLines) return <CodeBody {...base} {...documentOwner} t={key => key} renderFactorySlot={factory} />
+        if (opts.entryKey === ROWS.id) return <FixtureRows content={documentOwner.content} />
         return <div data-test-no-lines />
       }),
     }
   }
 
-  /** A Markdown file that also offers Code and plain text; only the latter two expose source lines. */
+  /** Only the code viewer exposes source lines for Markdown. */
   function markdownProps(h: ReturnType<typeof harness>, navigation: { params?: unknown; revision: number }): TextPreviewProps {
     const markdown: DocumentPreviewDefinition = { id: 'markdown', extensions: ['md'], title: () => 'Markdown', loading: 'text-pages', wrap: false }
-    return rendererProps(h, navigation, [markdown, CODE_DEFINITION, PLAIN_DEFINITION], true)
+    return rendererProps(h, navigation, [markdown, CODE_DEFINITION], true)
   }
 
-  it.each([['Code', 'code'], ['Plain text', PLAIN_BODY_ID]])(
-    'answers a line navigation in Markdown without moving, and switching to %s does not jump later',
-    async (_name, rendererId) => {
-      onTestFinished(installCodeMirrorGeometry())
-      const h = harness({ 1: page(1, ['a', 'b', 'c'], true) })
-      const view = render(<TextPreview {...markdownProps(h, { params: { line: 3 }, revision: 1 })} />)
-      await settle()
-      expect(body(view.container).scrollTop).toBe(0)
-      expect(h.instance.getSnapshot().byTab[TAB_ID]?.revision).toBe(1)
-      act(() => { h.instance.actions.selected(TAB_ID, rendererId) })
-      await settle()
-      if (rendererId === 'code') {
-        await view.findByRole('textbox', { name: 'editor' })
-        expect(view.container.querySelector('.cm-scroller')?.scrollTop).toBe(0)
-      } else {
-        expect(body(view.container).scrollTop).toBe(0)
-      }
-      expect(marks(view.container)).toEqual([])
-    },
-  )
+  it('answers line navigation in Markdown without jumping when switching to Code', async () => {
+    onTestFinished(installCodeMirrorGeometry())
+    const h = harness({ 1: page(1, ['a', 'b', 'c'], true) })
+    const view = render(<TextPreview {...markdownProps(h, { params: { line: 3 }, revision: 1 })} />)
+    await settle()
+    expect(body(view.container).scrollTop).toBe(0)
+    expect(h.instance.getSnapshot().byTab[TAB_ID]?.revision).toBe(1)
+    act(() => { h.instance.actions.selected(TAB_ID, CODE_DEFINITION.id) })
+    await view.findByRole('textbox', { name: 'editor' })
+    expect(view.container.querySelector('.cm-scroller')?.scrollTop).toBe(0)
+    expect(view.container.querySelector('[data-code-viewer-mark]')).toBeNull()
+  })
 
   it('restores the reading position of a Markdown tab opened at a line, on a remount and after a reload', async () => {
     const h = harness({ 1: page(1, ['a', 'b', 'c'], true) })
@@ -571,16 +563,16 @@ describe('TextPreview — navigation and view', () => {
 
   it('keeps a line navigation pending while a source-line renderer has not drawn the line', async () => {
     const h = harness({ 1: page(1, ['a', 'b', 'c'], true) })
-    const props = rendererProps(h, { params: { line: 3 }, revision: 1 }, [CODE_DEFINITION, PLAIN_DEFINITION], false)
+    const props = rendererProps(h, { params: { line: 3 }, revision: 1 }, [CODE_DEFINITION, ROWS], false)
     const view = render(<TextPreview {...props} />)
     await settle()
     expect(h.instance.getSnapshot().byTab[TAB_ID]?.revision).toBeUndefined()
-    act(() => { h.instance.actions.selected(TAB_ID, PLAIN_BODY_ID) })
+    act(() => { h.instance.actions.selected(TAB_ID, ROWS.id) })
     await waitFor(() => { expect(h.instance.getSnapshot().byTab[TAB_ID]?.revision).toBe(1) })
     expect(body(view.container).scrollTop).toBe(2 * LINE_HEIGHT)
   })
 
-  it('reveals and marks the requested line after a code viewer fails subsequent to paged reads completing', async () => {
+  it('reports a late viewer failure without claiming to have revealed a line or rereading the file', async () => {
     const h = harness({ 1: page(1, ['a', 'b', 'c'], false), 4: page(4, ['d', 'e', 'f'], true) })
     let failViewer: (() => void) | undefined
     const delayedFailureFactory: typeof codeViewerFactory = (name, input) => {
@@ -588,16 +580,18 @@ describe('TextPreview — navigation and view', () => {
       failViewer = (input as { onLoadFailure: () => void }).onLoadFailure
       return <span data-code-viewer-loading>Loading</span>
     }
-    const props = rendererProps(h, { params: { line: 5 }, revision: 1 }, [CODE_DEFINITION, PLAIN_DEFINITION], true, delayedFailureFactory)
+    const props = rendererProps(h, { params: { line: 5 }, revision: 1 }, [CODE_DEFINITION], true, delayedFailureFactory)
     const view = render(<TextPreview {...props} />)
     await settle()
     await settle()
     expect(h.read).toHaveBeenCalledTimes(2)
     expect(h.instance.getSnapshot().byTab[TAB_ID]?.revision).toBeUndefined()
-    act(() => { failViewer?.() })
-    await waitFor(() => { expect(h.instance.getSnapshot().byTab[TAB_ID]?.revision).toBe(1) })
-    expect(body(view.container).scrollTop).toBe(4 * LINE_HEIGHT)
-    expect(marks(view.container)[0]?.dataset.textpreviewMark).toBe('5')
+    expect(view.container.querySelector('[data-code-viewer-loading]')).not.toBeNull()
+    act(() => { failViewer!() })
+    expect(view.getByRole('alert').textContent).toBe('failed')
+    expect(h.read).toHaveBeenCalledTimes(2)
+    expect(h.instance.getSnapshot().byTab[TAB_ID]?.revision).toBeUndefined()
+    expect(marks(view.container)).toEqual([])
   })
 
   it('loads until the navigated line is held, then jumps to it once and marks it', async () => {
@@ -607,9 +601,8 @@ describe('TextPreview — navigation and view', () => {
     // The first page does not reach line 5, so the body asks for the next on its own.
     await settle()
     expect(h.read).toHaveBeenCalledTimes(2)
-    expect(h.read).toHaveBeenLastCalledWith(SESSION, PATH, 4, h.controller.signal)
+    expect(h.read).toHaveBeenLastCalledWith(SESSION, { path: PATH }, 4, h.controller.signal)
     expect(body(view.container).scrollTop).toBe(4 * LINE_HEIGHT)
-    expect(target(view.container)).toBe('5')
     const [mark] = marks(view.container)
     expect(mark?.parentElement).toBe(body(view.container))
     expect(mark?.dataset.textpreviewMark).toBe('5')
@@ -640,7 +633,6 @@ describe('TextPreview — navigation and view', () => {
     fireEvent.scroll(body(view.container), { target: { scrollTop: 300 } })
     view.rerender(<TextPreview {...h.props({ params: { line: 2 }, revision: 2 })} />)
     expect(body(view.container).scrollTop).toBe(1 * LINE_HEIGHT)
-    expect(target(view.container)).toBe('2')
     expect(marks(view.container).map(mark => mark.dataset.textpreviewMark)).toEqual(['2'])
     expect(h.instance.getSnapshot().byTab[TAB_ID]?.revision).toBe(2)
   })
@@ -666,12 +658,10 @@ describe('TextPreview — navigation and view', () => {
     const view = render(<TextPreview {...h.props({ params: { line: 99 }, revision: 1 })} />)
     await settle()
     expect(h.read).toHaveBeenCalledTimes(1)
-    expect(target(view.container)).toBeNull()
     expect(marks(view.container)).toEqual([])
     expect(body(view.container).scrollTop).toBe(0)
     expect(h.instance.getSnapshot().byTab[TAB_ID]?.revision).toBe(1)
     view.rerender(<TextPreview {...h.props({ params: {}, revision: 2 })} />)
-    expect(target(view.container)).toBeNull()
     expect(h.instance.getSnapshot().byTab[TAB_ID]?.revision).toBe(2)
   })
 
@@ -734,7 +724,7 @@ describe('TextPreview — header controls', () => {
     click(view.container, '[data-textpreview-tool="reload"]')
     expect(h.read).toHaveBeenCalledTimes(2)
     await settle()
-    expect(h.read).toHaveBeenLastCalledWith(SESSION, PATH, 1, h.controller.signal)
+    expect(h.read).toHaveBeenLastCalledWith(SESSION, { path: PATH }, 1, h.controller.signal)
     expect(lines(view.container)).toEqual(['uno\n'])
   })
 
@@ -774,14 +764,14 @@ it('opens a path menu with the preview pane and requested line', async () => {
   const p = h.props()
   const info = p.useTabInfo()
   view.rerender(<TextPreview {...p} useContextMenu={contextMenuHook(openFileMenu)} useDocumentPreviews={selector => selector([])}
-    useTabInfo={() => ({ ...info, tab: { ...info.tab, contentId: 'dsh-resource://file/session/s/archive.zip',
-      navigation: { address: 'dsh-resource://file/session/s/archive.zip', revision: 2, params: undefined } } })} />)
+    useTabInfo={() => ({ ...info, tab: { ...info.tab, contentId: `dsh-resource://file/session/${SESSION}/archive.zip`,
+      navigation: { address: `dsh-resource://file/session/${SESSION}/archive.zip`, revision: 2, params: undefined } } })} />)
   fireEvent.contextMenu(view.container.querySelector('[data-textpreview-path]')!, { clientX: 55, clientY: 66 })
   expect(openFileMenu).toHaveBeenLastCalledWith({ kind: 'file', value: { sessionId: SESSION, path: ABSOLUTE_PATH, paneId: 'pane-1' } }, { x: 55, y: 66 })
   view.rerender(<TextPreview {...h.props({ revision: 3, params: { line: 42 } })}
     useContextMenu={contextMenuHook(openFileMenu)} useDocumentPreviews={selector => selector([])}
-    useTabInfo={() => ({ ...info, tab: { ...info.tab, contentId: 'dsh-resource://file/session/s/archive.zip',
-      navigation: { address: 'dsh-resource://file/session/s/archive.zip', revision: 3, params: { line: 42 } } } })} />)
+    useTabInfo={() => ({ ...info, tab: { ...info.tab, contentId: `dsh-resource://file/session/${SESSION}/archive.zip`,
+      navigation: { address: `dsh-resource://file/session/${SESSION}/archive.zip`, revision: 3, params: { line: 42 } } } })} />)
   fireEvent.keyDown(view.container.querySelector('[data-textpreview-path]')!, { key: 'F10', shiftKey: true })
   expect(openFileMenu).toHaveBeenLastCalledWith({ kind: 'file', value: {
     sessionId: SESSION, path: ABSOLUTE_PATH, line: 42, paneId: 'pane-1',
@@ -822,7 +812,7 @@ describe('TextPreview — reading position across reloads', () => {
     fireEvent.scroll(scrolled)
     expect(h.instance.getSnapshot().byTab[TAB_ID]?.scrollTop).toBe(300)
     await settle()
-    expect(h.read).toHaveBeenLastCalledWith(SESSION, PATH, 11, h.controller.signal)
+    expect(h.read).toHaveBeenLastCalledWith(SESSION, { path: PATH }, 11, h.controller.signal)
     expect(scrolled.scrollTop).toBe(300)
   })
 

@@ -57,7 +57,7 @@ Connection 拥有请求 URL 解析、request correlation、`/api` carrier、trus
 
 ## Conversation 与 presentation
 
-Web 和桌面端共享[代码工作工具偏好](../../packages/client/ui-settings/README.zh.md#use-this-package)。它控制诊断 View、[可用的预设选项](../../packages/client/ui-agent-preset/README.zh.md)、改动文件卡片和内置 HTML 预览策略，不改变 Session 记录。
+Web 和桌面端共享[代码工作工具偏好](../../packages/client/ui-settings/README.zh.md#use-this-package)。它控制诊断 View、改动文件卡片和内置 HTML 预览策略，不改变 Session 记录。
 
 `ui-session` 安装 Session scope adapter，并在 [remote-access](../../packages/api/remote-access/README.zh.md) Client 服务之上提供 `useSessions`、`useSessionRetainInfo`、`useSessionAccess`、`useSession`、`sessionId`、`useProjection` 和会话作用域的 `useAccess`。`SessionProvider` 可以继承外围 binding，也可以绑定显式 `SessionReference`，因此并存子树可以指向不同 Session。[`ui-session-status`](../../packages/client/ui-session-status/README.zh.md) 从 `ctx.uiSession.sessionStatus` 状态表提供 `useSessionStatus`，该表汇总运行状态、生效的待交互请求，以及其宿主面为同一宿主各前端保存的阅读提醒。领域 adapter 可以继续添加标准 source，但不会把 React hook 放进 model object。
 
@@ -108,9 +108,9 @@ Web 和桌面端共享[代码工作工具偏好](../../packages/client/ui-settin
 
 ## 包边界
 
-功能插件包可以通过 `import type` 共享声明；不得运行时导入或转发另一个功能插件的值。跨包行为使用注入的 Cordis service，跨包 UI 使用 Slots。特定 target 的 Conversation Definition、projection helper 与最终 view data 留在所属 target 包中，即使 Chat 和 Trajectory 有意实现平行逻辑。
+功能插件通过 `import type` 共享声明，通过注入的 Cordis 服务调用跨包行为，通过 Slots 组合 UI。服务提供方可以具名导入抽象的服务定义类，但只能直接继承它。提供方在 `dsh.client.external` 中声明定义包的完整 `/client` 入口，由模块加载器提供基类。只有提供方注册服务。消费者依赖服务定义，不依赖具体实现。功能插件之间禁止其他运行时值导入和转出。
 
-共享运行时值需要一个职责收窄、没有功能生命周期的静态 owner，例如 `client/store` 或浏览器安全的 util 包。动态插件包 `ui-slots`、`ui-primitives`、`ui-dockkit` 的 `/client` 实体导出由其他 bundle 通过它们在模块表中的行 require，是会逐步缩减的历史例外。Transport 与生成 API assembly 可以导入运行时 contribution，因为组装同一个 protocol 正是它们的显式职责。功能包可以通过 `dsh.client.external` 请求 `packages/api/` 下某一行的运行时值，但不能请求另一个功能插件的行。
+特定 target 的 Conversation Definition、projection helper 与最终 view data 留在所属 target 包中，即使 Chat 和 Trajectory 实现平行逻辑。共享运行时辅助函数应放在职责单一、没有功能生命周期的静态包中，例如 `client/store` 或浏览器安全的 util 包。`ui-slots`、`ui-primitives` 和 `ui-dockkit` 的 `/client` 值导出是历史例外。传输层与生成的 API 组装代码可以导入运行时贡献来组装协议。功能包可以通过 `dsh.client.external` 请求 `packages/api/` 下的模块行。
 
 根据所添加的扩展查阅四篇详细参考：
 

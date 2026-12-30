@@ -1,8 +1,8 @@
 /**
  * Session Controller under non-owner callers: the Session resource kind it
  * registers and its default resolver, which supplies the identities of
- * `session/events` and `session/follow`, `session/list`, `session/search`, and
- * `session/control` called through a `global` role and filtered per Session
+ * `session/events` and `session/follow`, `session/list`, `session/searchStream`,
+ * and `session/control` called through a `global` role and filtered per Session
  * through `remoteAccess.allows()`, the caller recorded on prompt sources, and
  * `session/projections` admitted per Session through the Gateway.
  */
@@ -21,7 +21,9 @@ import TypertRegistry from '@deepseek-ai/dsh-typert-registry'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type SessionController from '../src/index.ts'
 import { ApiSessionList } from '../src/list.ts'
-import type { SessionControlFrame, SessionRequestId, SessionSearchValue } from '../src/types.ts'
+import type {
+  SessionControlFrame, SessionRequestId, SessionSearchFrame,
+} from '../src/types.ts'
 import { createSessionTestController } from './test-remote.ts'
 
 declare module '@deepseek-ai/dsh-typert-protocol' {
@@ -45,11 +47,11 @@ const READER: RemoteAccessRole<'session'> = {
 const LIST_CALLS: RemoteAccessBinding = { role: LISTER, resource: { kind: 'global' } }
 const READS_SHARED: RemoteAccessBinding = { role: READER, resource: { kind: 'session', id: SHARED } }
 const SEARCH_CALLS: RemoteAccessBinding = {
-  role: { name: 'test:session-searcher', resource: 'global', actions: ['session/search'] },
+  role: { name: 'test:session-searcher', resource: 'global', actions: ['session/searchStream'] },
   resource: { kind: 'global' },
 }
 const SEARCHES_SHARED: RemoteAccessBinding = {
-  role: { name: 'test:session-search-reader', resource: 'session', actions: ['session/search'] },
+  role: { name: 'test:session-search-reader', resource: 'session', actions: ['session/searchStream'] },
   resource: { kind: 'session', id: SHARED },
 }
 
@@ -85,7 +87,7 @@ async function harness(): Promise<{
 }> {
   const ctx = new Context()
   owned.add(ctx)
-  await ctx.plugin(TypertRegistry)
+  await ctx.use(TypertRegistry)
   await mountAgentLoopTestDependencies(ctx)
   const loop = await mountAgentLoopTestHarness(ctx)
   const shared = await loop.create(SHARED, {}, { cwd: '/tmp' })
@@ -153,7 +155,7 @@ describe('Session Controller access', () => {
     const { ctx, shared, hidden } = await harness()
     shared.inbox.append('next-turn', message('shared history'))
     hidden.inbox.append('next-turn', message('private history'))
-    await ctx.plugin(TypertGatewayService)
+    await ctx.use(TypertGatewayService)
     guestPolicy(ctx, {
       role: { name: 'test:history-reader', resource: 'session', actions: ['session/events', 'session/follow'] },
       resource: { kind: 'session', id: SHARED },
@@ -185,7 +187,7 @@ describe('Session Controller access', () => {
 
   it('lets a global role call session/list and lists only the Sessions a Session role admits', async () => {
     const { ctx, as } = await harness()
-    await ctx.plugin(TypertGatewayService)
+    await ctx.use(TypertGatewayService)
     const held = guestPolicy(ctx, LIST_CALLS, READS_SHARED)
     const rows = async (): Promise<SessionId[]> => {
       const value = await guestCall(ctx, 'list', { _request: {} }) as { readonly items: readonly { readonly sessionId: SessionId }[] }
@@ -204,20 +206,32 @@ describe('Session Controller access', () => {
     expect(owner.items.map(item => item.sessionId).sort()).toEqual([PRIVATE, SHARED].sort())
   })
 
-  it('returns a non-owner only the session/search hits whose Session a Session role admits', async () => {
+  it('streams a non-owner only the session/searchStream hits whose Session a Session role admits', async () => {
     const { ctx, as } = await harness()
-    await ctx.plugin(TypertGatewayService)
     guestPolicy(ctx, SEARCH_CALLS, SEARCHES_SHARED)
-    const hits: SessionSearchValue = {
-      items: [{ sessionId: PRIVATE, snippet: 'private hit' }, { sessionId: SHARED, snippet: 'shared hit' }],
-      hasMore: true,
+    const frames: SessionSearchFrame[] = [
+      { type: 'matches', items: [{ sessionId: PRIVATE, field: 'title', snippet: 'private hit', highlights: [] }] },
+      {
+        type: 'matches',
+        items: [
+          { sessionId: PRIVATE, field: 'response', snippet: 'private body', highlights: [] },
+          { sessionId: SHARED, field: 'response', snippet: 'shared hit', highlights: [] },
+        ],
+      },
+      { type: 'done', hasMore: true, available: true, complete: false, progress: { state: 'failed' } },
+    ]
+    vi.spyOn(ApiSessionList.prototype, 'searchStream').mockImplementation(async function* () { yield* frames })
+    const read = async (principal: Principal): Promise<SessionSearchFrame[]> => {
+      const received: SessionSearchFrame[] = []
+      const stream = as(principal, 'searchStream').sessionController.searchStream({ query: 'hit' }, new AbortController().signal)
+      for await (const frame of stream) received.push(frame)
+      return received
     }
-    vi.spyOn(ApiSessionList.prototype, 'search').mockResolvedValue(hits)
-    await expect(guestCall(ctx, 'search', { request: { query: 'hit' } })).resolves.toEqual({
-      items: [{ sessionId: SHARED, snippet: 'shared hit' }],
-      hasMore: true,
-    })
-    await expect(as(OWNER, 'search').sessionController.search({ query: 'hit' }, new AbortController().signal)).resolves.toEqual(hits)
+    await expect(read(GUEST)).resolves.toEqual([
+      { type: 'matches', items: [{ sessionId: SHARED, field: 'response', snippet: 'shared hit', highlights: [] }] },
+      { type: 'done', hasMore: true, available: true, complete: false, progress: { state: 'failed' } },
+    ])
+    await expect(read(OWNER)).resolves.toEqual(frames)
   })
 
   it('filters session/control baselines and projection frames for a non-owner', async () => {
@@ -259,11 +273,11 @@ describe('Session Controller access', () => {
       mode: 'queue',
       content: [{ type: 'text', text: `from ${principal.kind}` }],
     }, signal)
-    await expect(prompt(GUEST, 'guest-1')).resolves.toEqual({ accepted: true })
-    await expect(prompt(OWNER, 'owner-1')).resolves.toEqual({ accepted: true })
-    // The durable Inbox splice records each accepted message with its source. This
+    await expect(prompt(GUEST, 'guest-1')).resolves.toMatchObject({ accepted: true })
+    await expect(prompt(OWNER, 'owner-1')).resolves.toMatchObject({ accepted: true })
+    // Durable inbox admission/splice records each accepted message with its source. This
     // harness routes no model, so each prompt's Turn fails and returns it, logging
-    // the same source again; the first insertion of each is the acceptance.
+    // the same source again; the first record of each is the acceptance.
     const logged = shared.session.snapshotEvents()
       .flatMap(event => event.type === 'agent/inbox/spliced' ? event.data.inserted.map(item => item.source) : [])
       .filter((source, index, all) => all.findIndex(other => JSON.stringify(other) === JSON.stringify(source)) === index)
@@ -275,7 +289,7 @@ describe('Session Controller access', () => {
 
   it('keeps gateway permission checks while allowing an image referenced only by another Session', async () => {
     const { ctx, hidden } = await harness()
-    await ctx.plugin(TypertGatewayService)
+    await ctx.use(TypertGatewayService)
     const bindings = guestPolicy(ctx)
     const ref = {
       attachmentId: brandString<AttachmentId>(`sha256:${'ab'.repeat(32)}`),
@@ -303,7 +317,7 @@ describe('Session Controller access', () => {
 
   it('lets a non-owner read projections only in a Session its Session role names', async () => {
     const { ctx } = await harness()
-    await ctx.plugin(TypertGatewayService)
+    await ctx.use(TypertGatewayService)
     guestPolicy(ctx, READS_SHARED)
     const projections = (sessionId: SessionId): Promise<unknown> => guestCall(ctx, 'projections', { request: { sessionId } })
     await expect(projections(SHARED)).resolves.toMatchObject({ kind: 'sequenced' })

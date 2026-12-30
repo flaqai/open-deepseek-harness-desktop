@@ -13,7 +13,7 @@ const workspaceId = WorkspaceId('workspace')
 
 async function bench() {
   const ctx = new Context()
-  await ctx.plugin(SlotRegistry).await()
+  await ctx.use(SlotRegistry).await()
   let provider: ResourceProvider<'selectionchat'> | undefined
   const resource = (): ResourceProvider<'selectionchat'> => {
     if (provider === undefined) throw new Error('missing side chat provider')

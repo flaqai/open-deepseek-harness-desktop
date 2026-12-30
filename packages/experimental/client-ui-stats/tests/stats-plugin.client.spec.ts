@@ -2,8 +2,7 @@ import { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it, vi } from 'vitest'
 import type { AttachmentId, ImageAttachmentRef } from '@deepseek-ai/dsh-attachment/types'
 import { brandString } from '@deepseek-ai/dsh-brand'
-import type { LlmAttemptId } from '@deepseek-ai/dsh-llm/types'
-import type { StreamChunk } from '@deepseek-ai/dsh-llm'
+import type { LlmAttemptId, StreamChunk } from '@deepseek-ai/dsh-llm/types'
 import type {
   AssistantLiveChunkEvent, SessionEventLike, SessionEventLikeEntry,
   SessionLiveEventEntry, SessionTransientEventEntry,
@@ -148,7 +147,7 @@ interface PluginBench {
 /** Mount the browser plugin on a real Cordis context with stub services. */
 async function mountPlugin(): Promise<PluginBench> {
   const ctx = new Context()
-  await ctx.plugin(SlotRegistry).await()
+  await ctx.use(SlotRegistry).await()
   const events: ConversationNodeDefinition[] = []
   const views: ConversationViewDefinition[] = []
   let snapshot: StatsSnapshot | undefined
@@ -224,7 +223,7 @@ async function mountPlugin(): Promise<PluginBench> {
     name: 'root',
     children: { 'conversation.view': { kind: 'list', scope: 'session' } },
   } as never, () => null)
-  const fiber = ctx.plugin({ inject: [...clientInject], apply: clientApply })
+  const fiber = ctx.use({ inject: [...clientInject], apply: clientApply })
   await fiber.await()
   return {
     ctx,

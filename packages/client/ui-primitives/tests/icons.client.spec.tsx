@@ -301,6 +301,7 @@ describe('product icon set', () => {
       [primitives.PermissionIconWorkspaceWriteRegular, primitives.PermissionIconWorkspaceWriteMedium],
       [primitives.PermissionIconFullAccessRegular, primitives.PermissionIconFullAccessMedium],
       [primitives.PermissionIconAutoReviewRegular, primitives.PermissionIconAutoReviewMedium],
+      [primitives.PermissionIconAutoReviewOffRegular, primitives.PermissionIconAutoReviewOffMedium],
     ] as const
     for (const [Regular, Medium] of pairs) {
       const regular = render(<Regular />)
@@ -312,6 +313,15 @@ describe('product icon set', () => {
     }
   })
 
+  it('gives each slashed auto-review shield its own clip', () => {
+    const view = render(<><primitives.PermissionIconAutoReviewOffRegular /><primitives.PermissionIconAutoReviewOffRegular /></>)
+    const ids = [...view.container.querySelectorAll('clipPath')].map(clip => clip.id)
+    expect(new Set(ids).size).toBe(2)
+    expect([...view.container.querySelectorAll('[clip-path]')].map(path => path.getAttribute('clip-path')))
+      .toEqual(ids.map(id => `url(#${id})`))
+    view.unmount()
+  })
+
   it('exports both weights for every reference kind', () => {
     for (const kind of ['session', 'file', 'folder'] as const) {
       const regular = render(<primitives.ReferenceIconRegular kind={kind} />)
@@ -321,6 +331,21 @@ describe('product icon set', () => {
       expect(medium.container.querySelector('svg')?.getAttribute('stroke-width')).toBe('1.3')
       medium.unmount()
     }
+  })
+
+  it('draws a browser-tab reference as a distinct glyph in both weights', () => {
+    const regular = render(<primitives.ReferenceIconRegular kind="browser-tab" size={12} className="tab-ref" />)
+    const tab = regular.container.querySelector('svg')
+    expect(tab?.getAttribute('stroke-width')).toBe('1')
+    expect(tab?.getAttribute('width')).toBe('12')
+    expect(tab?.getAttribute('class')).toBe('tab-ref')
+    const file = render(<primitives.ReferenceIconRegular kind="file" size={12} />)
+    expect(tab?.innerHTML).not.toBe(file.container.querySelector('svg')?.innerHTML)
+    regular.unmount()
+    file.unmount()
+    const medium = render(<primitives.ReferenceIconMedium kind="browser-tab" />)
+    expect(medium.container.querySelector('svg')?.getAttribute('stroke-width')).toBe('1.3')
+    medium.unmount()
   })
 
   it('each glyph defaults to its own drawn size, not one set-wide default', () => {

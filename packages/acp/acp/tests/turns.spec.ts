@@ -18,7 +18,7 @@ import {
 } from './harness.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
 
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     'test': { kind: 'test' } & ContextFormed
   }
@@ -39,7 +39,7 @@ function messageText(harness: BridgeHarness): string {
 
 async function installDelegationTool(ctx: BridgeHarness['ctx']): Promise<() => boolean> {
   await mountWorkingDirectoryFixture(ctx)
-  await ctx.plugin(SubagentRuntime)
+  await ctx.use(SubagentRuntime)
   ctx.subagents.registerProvider({
     name: 'local-test', capabilities: NO_START_CAPABILITIES, inheritsParentContext: false,
     continuable: true,

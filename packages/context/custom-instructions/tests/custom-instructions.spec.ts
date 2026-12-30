@@ -25,11 +25,11 @@ describe('custom instructions', () => {
       workspaces: { [workspaceId]: { activeVersion: 'p1', versions: [{ id: 'p1', text: 'Project.', createdAt: 2 }] } },
       diagnosticExport: { preference: 'ask' },
     })
-    await ctx.plugin(SessionStore)
-    await ctx.plugin(MemorySessionDataService)
-    await ctx.plugin(SessionProjectionRegistry)
-    await ctx.plugin(SystemPrompt, { includeHarnessIdentity: false })
-    await ctx.plugin(AgentRegistry)
+    await ctx.use(SessionStore)
+    await ctx.use(MemorySessionDataService)
+    await ctx.use(SessionProjectionRegistry)
+    await ctx.use(SystemPrompt, { includeHarnessIdentity: false })
+    await ctx.use(AgentRegistry)
     ctx.provide('workspaceRegistry', {
       list: () => [{ id: 'other', sessionIds: [] }, { id: workspaceId, sessionIds: ['owned'] }],
     } as never)

@@ -627,15 +627,17 @@ describe('profile composition inspection', () => {
   })
 
   it.each([
-    ['@deepseek-ai/dsh-agent', 'agentCarrier'],
-    ['@deepseek-ai/dsh-subagent', 'parentAgentOptionsForDelegation'],
-  ] as const)('disables only proven imports of removed %s exports', (sdk, removed) => {
+    ['@deepseek-ai/dsh-agent', 'agentCarrier', '0.4.0-alpha.1'],
+    ['@deepseek-ai/dsh-subagent', 'parentAgentOptionsForDelegation', '0.4.0-alpha.1'],
+    ['@deepseek-ai/dsh-agent', 'agentCarrier', '0.4.1-alpha.1'],
+    ['@deepseek-ai/dsh-subagent', 'parentAgentOptionsForDelegation', '0.4.1-alpha.1'],
+  ] as const)('disables only proven imports from %s of removed %s on %s', (sdk, removed, version) => {
     const { anchor } = stageHarness()
     const manifest = JSON.parse(readFileSync(anchor, 'utf8')) as { dependencies: Record<string, string> }
     const sdkDir = join(dirname(anchor), 'node_modules', sdk)
-    manifest.dependencies[sdk] = '0.4.0-alpha.1'
+    manifest.dependencies[sdk] = version
     writeManifest(anchor, manifest)
-    writeManifest(join(sdkDir, 'package.json'), { name: sdk, version: '0.4.0-alpha.1', exports: './index.js' })
+    writeManifest(join(sdkDir, 'package.json'), { name: sdk, version, exports: './index.js' })
     writeFileSync(join(sdkDir, 'index.js'), 'export const available = true\n')
     const home = temporaryDirectory('dsh-retired-api-')
     const profileDir = resolveProfileDir('web', home)

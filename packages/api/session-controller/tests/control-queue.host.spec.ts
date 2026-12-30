@@ -13,7 +13,7 @@ import {
 } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { brandString } from '@deepseek-ai/dsh-brand'
 
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     'fixture': { kind: 'fixture' } & ContextFormed
   }
@@ -121,6 +121,7 @@ describe('Session control Inbox projection', () => {
         changes: [
           { key: 'modelSelection', val: { lastUsed: null, next: null } },
           { key: 'inbox', val: { 'next-turn': [{ id: pending.id }], 'next-step': [] } },
+          { key: 'admitting', val: { admitting: [], settled: [] } },
         ],
       },
     })

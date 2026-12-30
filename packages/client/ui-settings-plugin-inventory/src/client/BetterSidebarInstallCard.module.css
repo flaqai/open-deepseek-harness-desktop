@@ -7,7 +7,7 @@
   box-sizing: border-box;
   padding: 22px;
   border: 0.5px solid var(--dsw-alias-border-l2);
-  border-radius: 16px;
+  border-radius: var(--dsw-radius-xl);
   background: var(--dsw-alias-bg-base);
   box-shadow: 0 12px 36px rgb(17 24 39 / 12%);
   color: var(--dsw-alias-label-primary);

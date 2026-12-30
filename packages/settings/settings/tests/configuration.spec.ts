@@ -492,18 +492,18 @@ it('maps legacy preset choices and external-tool connections into the declarativ
   const { ctx, home, profile, start } = await fixture({ presetRegistry: true })
   await ctx.fiber.dispose()
   const legacy = join(home, 'settings.yaml')
-  const source = 'agent-presets:\n  default: ptc\n  modeSelectionEnabled: false\n  externalTools:\n    codex: true\n    claudeCode: false\n'
+  const source = 'agent-presets:\n  default: ptc\n  legacyEnabled: true\n  externalTools:\n    codex: true\n    claudeCode: false\n'
   writeFileSync(legacy, source)
   const restored = await start()
   await vi.waitFor(() => {
     expect(restored.settings.describe().find(row => row.ns === 'agent-preset-registry')?.value).toMatchObject({
-      selectedDefault: 'ptc', modeSelectionEnabled: false, externalTools: { codex: true, claudeCode: false },
+      selectedDefault: 'ptc', legacyEnabled: true, externalTools: { codex: true, claudeCode: false },
     })
   })
   expect(readFileSync(legacy, 'utf8')).toBe(source)
   expect(parse(readFileSync(profile.patchPath, 'utf8'))).toContainEqual({
     id: 'agent-preset-registry', name: 'cordis:preset-probe',
-    config: { default: 'standard', selectedDefault: 'ptc', modeSelectionEnabled: false, externalTools: { codex: true, claudeCode: false } },
+    config: { default: 'standard', selectedDefault: 'ptc', legacyEnabled: true, externalTools: { codex: true, claudeCode: false } },
   })
 })
 

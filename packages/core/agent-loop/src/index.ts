@@ -6,10 +6,9 @@
  */
 import type { Volatile } from '@deepseek-ai/cosmokit'
 
-import { Context, FiberState, Service } from '@deepseek-ai/cordis'
+import { Context, Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type {
-  Agent,
   AgentFactory,
   AgentHandle,
   AgentOptions,
@@ -19,23 +18,20 @@ import type {
   ModelSelectionProjectionState,
 } from '@deepseek-ai/dsh-agent'
 import { modelSelectionProjectionDefinition } from '@deepseek-ai/dsh-agent'
-import type { Session, SessionHeader, SessionId } from '@deepseek-ai/dsh-session'
+import type { Session, SessionId } from '@deepseek-ai/dsh-session'
 import type { SessionData } from '@deepseek-ai/dsh-session-data'
 import { SessionPreparation } from '@deepseek-ai/dsh-session-store'
 import type {} from '@deepseek-ai/dsh-system-prompt'
 import type {} from '@deepseek-ai/dsh-tools'
 import type { ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
 import { ReactLoopAgent } from './agent.ts'
-import { inboxProjectionDefinition, type InboxProjectionState } from './inbox.ts'
+import {
+  admittingProjectionDefinition,
+  inboxProjectionDefinition,
+  type InboxProjectionState,
+} from './inbox.ts'
 import { DEFAULT_MAX_PARALLEL_TOOL_CALLS } from './constants.ts'
 import type {} from './runtime-context.ts'
-
-/** Fiber states that cannot own or serve a new lifecycle. */
-const INACTIVE_STATES: ReadonlySet<FiberState> = new Set([
-  FiberState.UNLOADING,
-  FiberState.DISPOSED,
-  FiberState.FAILED,
-])
 
 /** Re-throw one collected failure as itself, or several as one `AggregateError`. */
 function throwCollectedFailures(failures: readonly unknown[], message: string): void {
@@ -58,7 +54,7 @@ class FactoryOwnership {
   }
 
   isActive(): boolean {
-    return this.accepting && !INACTIVE_STATES.has(this.fiber.state)
+    return this.accepting && this.fiber.isLive
   }
 
   /** Track one live agent's shared teardown until it has run. */
@@ -205,6 +201,7 @@ export class AgentLoop extends Service {
     ctx.effect(() => () => ownership.dispose(), 'agentLoop.transactions()')
     this.modelProjectionHandle = await ctx.sessionProjections.register(modelSelectionProjectionDefinition)
     this.inboxProjectionHandle = await ctx.sessionProjections.register(inboxProjectionDefinition)
+    await ctx.sessionProjections.register(admittingProjectionDefinition)
     ctx.effect(() => ctx.agents.setFactory(this.factory), 'agentLoop.setFactory()')
     ctx.systemPrompt.variable('provider', context => context.modelSelection?.provider ?? context.agent?.options.provider)
     ctx.systemPrompt.variable('model', context => context.modelSelection?.model ?? context.agent?.options.model)
@@ -212,7 +209,7 @@ export class AgentLoop extends Service {
 
   /**
    * Own initialization and teardown from an acquired Session to a published Agent.
-   * Registers factory teardown and caller cancellation before constructing the scope.
+   * Registers caller cancellation and factory ownership before constructing the scope.
    * Failed initialization drains cleanup while retaining stored events and inbox input.
    * @param ownerCtx - caller context that owns the Agent lifecycle.
    * @param options - acquired Session and its data, loop options, start source, setup, and cancellation.
@@ -227,14 +224,13 @@ export class AgentLoop extends Service {
     const loopCtx = this.runtime.ctx
 
     // The caller's signal governs creation. Owner disposal and factory
-    // shutdown can end the Agent's lifetime both during and after creation.
+    // shutdown can end the Agent's lifetime both during and after creation;
+    // factory shutdown reaches this controller through the tracked `teardown`.
     const abort = new AbortController()
     const onCallerAbort = (): void => {
       abort.abort(creationAborted(id, callerSignal?.reason))
     }
-    const onFactoryTeardown = (): void => { abort.abort(this.ownership.signal.reason) }
     callerSignal?.addEventListener('abort', onCallerAbort, { once: true })
-    this.ownership.signal.addEventListener('abort', onFactoryTeardown, { once: true })
 
     let machine: ReactLoopAgent | undefined
     let detachSession: (() => void) | undefined
@@ -251,7 +247,6 @@ export class AgentLoop extends Service {
         ? `agent "${id}" lifecycle disposed`
         : 'agent loop is not active'))
       callerSignal?.removeEventListener('abort', onCallerAbort)
-      this.ownership.signal.removeEventListener('abort', onFactoryTeardown)
       // Teardown failures are collected, never swallowed: registry, scope,
       // and ownership cleanup always run to quiescence, then the memoized
       // disposal rejects with what failed so every racing owner observes it.
@@ -311,7 +306,7 @@ export class AgentLoop extends Service {
     const untrack = this.ownership.track(dispose)
     try {
       assertAgentOptions(agentOptions)
-      ownerCtx.fiber.assertActive()
+      ownerCtx.fiber.assertLive()
       if (!this.ownership.isActive()) throw new Error('agent loop is not active')
       if (callerSignal?.aborted) throw creationAborted(id, callerSignal.reason)
       const lastTurn = loopCtx.agents.turnBoundaryOf(session).lastTurn
@@ -328,7 +323,7 @@ export class AgentLoop extends Service {
         machineReady.resolve()
         // Adopt the scope on its original fiber so it cannot unload before teardown.
         // A loop already unloading during minting owns the provisional scope itself.
-        if (!INACTIVE_STATES.has(loopCtx.fiber.state)) {
+        if (loopCtx.fiber.isLive) {
           unfollowScope = loopCtx.effect(function* () {
             yield created.scope.rawDispose
             yield () => teardown()
@@ -347,7 +342,6 @@ export class AgentLoop extends Service {
       machineReady.resolve()
       untrack()
       callerSignal?.removeEventListener('abort', onCallerAbort)
-      this.ownership.signal.removeEventListener('abort', onFactoryTeardown)
       await closeWriter(loopCtx, data)
       throw error
     }
@@ -405,20 +399,6 @@ export class AgentLoop extends Service {
       })
       throw error
     }
-  }
-
-  /**
-   * Create an agent and session under one caller-supplied identity, owned by
-   * the accessing fiber. Delegates to `ctx.agents.create()`. When a persistence
-   * backend is mounted, the session's durable identity is stored
-   * before publication.
-   * @param id - shared agent/session identity.
-   * @param options - concrete loop options.
-   * @param meta - optional fresh-session workspace metadata.
-   * @returns the published running agent.
-   */
-  async create(id: SessionId, options: AgentOptions = {}, meta: Pick<SessionHeader, 'cwd'> = {}): Promise<Agent> {
-    return (await this.ctx.agents.create({ sessionId: id, agentOptions: options, meta })).agent
   }
 
   /** Forward caller, owner and factory cancellation until the data service hands over a writer. */

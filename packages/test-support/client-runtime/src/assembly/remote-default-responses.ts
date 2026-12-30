@@ -53,10 +53,10 @@ export const remoteDefaultResponses: RemoteTable = {
     // ui-settings-account refreshes details after a stored-grant snapshot.
     'account/getProfile': ok(null),
     'account/getBalance': ok(null),
-    // ui-settings-account bonus notice read and acknowledgement at signing in.
-    'account/getNotifications': ok(null),
-    'account/getNotificationContent': ok(null),
-    'account/reportNotificationEvent': ok(true),
+    // ui-account-notifications notice read and acknowledgement at signing in.
+    'accountNotifications/getNotifications': ok(null),
+    'accountNotifications/getNotificationContent': ok(null),
+    'accountNotifications/reportNotificationEvent': ok(true),
   },
   // Stream endpoints the roster opens later than boot; declared so a spec that forgets the script gets a stream miss.
   streams: [

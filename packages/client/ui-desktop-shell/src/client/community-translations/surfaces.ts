@@ -97,7 +97,10 @@ function surface(locale: keyof typeof COMMUNITY_TRANSLATIONS, extra: SurfaceExtr
       password: extra.pdf[5], workerFailed: extra.pdf[6], unsupported: extra.pdf[7], retry: extra.pdf[8],
     },
     documentHtml: { title: extra.html[0], frame: extra.html[1], loading: extra.html[2], failed: extra.html[3] },
-    sidebarCodePreview: { title: extra.code[0], copy: extra.code[1], copied: extra.code[2] },
+    sidebarCodePreview: {
+      title: extra.code[0], copy: extra.code[1], copied: extra.code[2],
+      ...(locale === 'ko' ? { failed: '코드 뷰어를 불러올 수 없습니다' } : {}),
+    },
     sidebarImage: {
       ...zoom,
       title: extra.image[0], preview: extra.image[1], loading: extra.image[2], failed: extra.image[3],

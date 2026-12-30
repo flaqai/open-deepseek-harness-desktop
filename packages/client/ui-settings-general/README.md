@@ -54,11 +54,11 @@ The current release version appears at the bottom of General Settings in Web and
 
 **Share usage statistics** in the data group is off by default on Desktop and Web. It follows the active profile’s `product-analytics.enabled` value. The switch is hidden when the Host provides no analytics service and disabled for read-only settings. Changing it does not affect session feedback.
 
-The Coding Tools switch controls the shared `ui-settings.enabled` preference described by [ui-settings](../ui-settings/README.md#use-this-package). It is available in both Web and desktop, follows accepted changes immediately, and disables duplicate input while a write settles. A failed write displays localized retry guidance. When usage statistics are enabled, a change made with this switch reports `code_work_view_toggle` with the new value through the optional [product analytics](../product-analytics/README.md) service, timestamped at the click. Only a write that changes a known value and leaves the preference at the requested value reports; requesting the current value, an unknown previous value, a failed write, and preference updates made elsewhere report nothing.
+The Coding Tools switch leaves session mode choices unchanged. It controls the shared `ui-settings.enabled` preference described by [ui-settings](../ui-settings/README.md#use-this-package). It is available in both Web and desktop, follows accepted changes immediately, and disables duplicate input while a write settles. A failed write displays localized retry guidance. When usage statistics are enabled, a change made with this switch reports `code_work_view_toggle` with the new value through the optional [product analytics](../product-analytics/README.md) service, timestamped at the click. Only a write that changes a known value and leaves the preference at the requested value reports; requesting the current value, an unknown previous value, a failed write, and preference updates made elsewhere report nothing.
 
 The General page renders the `settings.general.group` list with shared headings, theme-aware cards, and spacing. Group registrations supply a unique `id`, localized `label` (a string or locale-following function), and ascending `order`. Empty group outlets and empty child item outlets hide their cards without preventing later contributions; conditional rows leave no empty separators. Each feature owns its row copy, controls, and settings writes.
 
-For a group component that directly renders its child item outlet, the page draws a divider on each item registration’s final DOM root and removes it from the last non-empty registration. A `null` registration adds no divider. Plugins own the layout and separators inside a registration, including multiple Fragment roots; use element roots for automatic dividers, not plain text or portal-only output.
+For a group component that directly renders its child item outlet, the page draws one divider between two adjacent item registrations and removes the bottom border of each registration’s final DOM root. A `null` registration adds no divider. Plugins own the layout and separators inside a registration, including multiple Fragment roots; use element roots for automatic dividers, not plain text or portal-only output.
 
 Register into an existing group’s item slot to choose its location:
 
@@ -115,7 +115,11 @@ On a loopback browser, the shell renders **Open configuration file** only when t
 
 The onboarding ledger projects in ascending order and mounts exactly one step at a time. Registrants own durable completion, capability readiness, copy, mutations, and their visible wrapper, so independently registered flows cannot stack and the shell does not become a second configuration fact source. Visible steps own their dialog chrome and app-root `inert` lifecycle.
 
-Access: the settings shell and the `settings.open` shortcut are registered only while the current Peer may call `settings/describe`. The owner always has access.
+### Opening Settings from another plugin
+
+Client plugins use the shared `settingsNavigation` service from ui-settings. Call `open({ section })` with a `settings.section` id, or `open({ sectionId, subsectionId })` to target a subsection. An unknown id opens the default section.
+
+Only Peers with `settings/describe` access have the settings shell and the `settings.open` shortcut. Publishing a navigation request cannot bypass this check. The owner always has access.
 
 -----
 

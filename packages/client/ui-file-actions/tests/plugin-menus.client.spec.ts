@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** File-operation contributions survive removal of application-opening providers. */
-import type { SessionId } from '@deepseek-ai/dsh-session'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
 import { MenuRegistry } from '@deepseek-ai/dsh-client-ui-context-menu/src/client/registry.ts'
 import { SlotTestRuntime } from '@deepseek-ai/dsh-client-test-runtime'
@@ -22,14 +22,14 @@ it('contributes file and image operations without open-in-app and withdraws them
   ctx.provide('contextMenus', { register: registry.register.bind(registry), notify } as never)
   const registerLocale = vi.fn(() => () => {})
   ctx.provide('locale', { register: registerLocale, bind: () => (key: string) => key } as never)
-  const readBytes = vi.fn(async () => ({ ok: true as const, value: { data: [1, 2, 3] } }))
+  const readBytes = vi.fn(async () => ({ ok: true as const, value: { data: new Blob([Uint8Array.of(1, 2, 3)]) } }))
   const workspaceFiles = {
     stat: async () => ({ ok: true, value: { absolutePath: '/workspace/image.png' } }),
     readBytes,
   }
   const desktopFiles = { open: vi.fn() }
   runtime.remote.provideNamespaces({ workspaceFiles, desktopFiles })
-  const fiber = ctx.plugin({ apply })
+  const fiber = ctx.use({ apply })
   await fiber.await()
   try {
     await vi.waitFor(() => { expect(registerLocale).toHaveBeenCalledOnce() })
@@ -43,7 +43,9 @@ it('contributes file and image operations without open-in-app and withdraws them
     ])
     expect(file.source.getSnapshot().find(action => action.id.endsWith('/download'))?.disabled).toBe(false)
     const save = vi.spyOn(ctx.fileActions, 'save').mockImplementation(async (source: FileActionSource) => {
-      await source.read!(new AbortController().signal)
+      const file = await source.read!(new AbortController().signal)
+      expect(file.type).toBe('text/plain')
+      expect(Array.from(new Uint8Array(await file.arrayBuffer()))).toEqual([1, 2, 3])
       return { status: 'requested' }
     })
     const downloading = registry.resolve({ kind: 'file', value: { sessionId: brandString<SessionId>('files'), path: 'report.txt' } })
@@ -52,7 +54,13 @@ it('contributes file and image operations without open-in-app and withdraws them
     downloading.select('file-actions.file/download')
     await vi.waitFor(() => { expect(notify).toHaveBeenCalledWith('menu.downloadStarted', true, undefined) })
     expect(save).toHaveBeenCalledOnce()
-    expect(readBytes).toHaveBeenCalledWith(brandString<SessionId>('files'), 'report.txt', {}, expect.any(AbortSignal))
+    expect(readBytes).toHaveBeenCalledWith(brandString<SessionId>('files'), { path: 'report.txt' }, {}, expect.any(AbortSignal))
+    const remoteDownloading = registry.resolve({ kind: 'file', value: { sessionId: brandString<SessionId>('files'), hostId: 'dev-01', path: '/srv/report.txt' } })
+    await remoteDownloading.ready
+    remoteDownloading.select('file-actions.file/download')
+    await vi.waitFor(() => { expect(readBytes).toHaveBeenCalledTimes(2) })
+    expect(readBytes).toHaveBeenLastCalledWith(brandString<SessionId>('files'), { hostId: 'dev-01', path: '/srv/report.txt' }, {}, expect.any(AbortSignal))
+    remoteDownloading.dispose()
     save.mockRestore()
     const image = registry.resolve({ kind: 'image', value: { url: 'https://example.com/image.png' } })
     await image.ready

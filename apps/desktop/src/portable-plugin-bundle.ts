@@ -311,6 +311,7 @@ export async function preparePortablePluginBundle(
       ...(process.env.HTTP_PROXY === undefined ? {} : { HTTP_PROXY: process.env.HTTP_PROXY }),
       ...(process.env.HTTPS_PROXY === undefined ? {} : { HTTPS_PROXY: process.env.HTTPS_PROXY }),
       ...(process.env.ALL_PROXY === undefined ? {} : { ALL_PROXY: process.env.ALL_PROXY }),
+      ...(process.env.NO_PROXY === undefined ? {} : { NO_PROXY: process.env.NO_PROXY }),
       ...(process.env.npm_config_registry === undefined ? {} : { npm_config_registry: process.env.npm_config_registry }),
       HOME: preparation,
       USERPROFILE: preparation,

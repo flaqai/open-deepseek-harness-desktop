@@ -17,7 +17,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
 import type { MessageId } from '@deepseek-ai/dsh-api-remotes/client'
 import type { MessageFeedbackItem, MessageFeedbackVersion } from '@deepseek-ai/dsh-message-feedback/types'
-import type { CommandDecoration } from '@deepseek-ai/dsh-client-ui-commands/client'
+import type { CommandDecoration } from '@deepseek-ai/dsh-client-commands/client'
 import type { FeedbackDialogInjected, MessageFeedbackInjected } from '../src/client/slots.ts'
 import { apply, inject } from '../src/client/index.ts'
 import { apply as nodeApply } from '../src/index.ts'
@@ -75,7 +75,7 @@ async function bench(options: { recordResult?: unknown; recordCarrier?: unknown 
     using: async (_target: unknown, _options: unknown, operation: (reference: unknown) => Promise<unknown>) =>
       await operation({ binding: { ctx: { remote: { messageFeedback } } } }),
   })
-  await ctx.plugin(SlotRegistry).await()
+  await ctx.use(SlotRegistry).await()
   ctx.slots.register({
     name: 'root',
     children: {
@@ -91,7 +91,7 @@ async function bench(options: { recordResult?: unknown; recordCarrier?: unknown 
       return () => { decorations.delete(decoration.name) }
     },
   })
-  const fiber = ctx.plugin({ inject: [...inject], apply })
+  const fiber = ctx.use({ inject: [...inject], apply })
   return {
     ctx,
     fiber,
@@ -327,7 +327,7 @@ describe('ui-message-feedback browser plugin', () => {
     await b.fiber.await()
     await b.fiber.dispose()
 
-    const reloaded = b.ctx.plugin({ inject: [...inject], apply })
+    const reloaded = b.ctx.use({ inject: [...inject], apply })
     await reloaded.await()
 
     expect(b.ctx.slots.entries('conversation.chat.assistant-actions')).toHaveLength(1)

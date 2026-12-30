@@ -104,7 +104,7 @@ export async function scopedAgent(ctx: Context, session: Session, options: Agent
     whenIdle: () => Promise.resolve(),
   }
   // A scope inherits the dependency API of the plugin that mints it.
-  await ctx.plugin(Object.assign((inner: Context) => { scoped = createScope(inner, value).ctx }, { inject: ['tools'] }))
+  await ctx.use(Object.assign((inner: Context) => { scoped = createScope(inner, value).ctx }, { inject: ['tools'] }))
   return value
 }
 
@@ -137,20 +137,37 @@ export async function mountAgentLoopTestDependencies(
   ctx: Context,
   options: AgentLoopTestDependenciesOptions = {},
 ): Promise<void> {
-  await ctx.plugin(LlmRuntime)
-  await ctx.plugin(SessionStore)
-  await ctx.plugin(PersistedSessionDataService)
-  await ctx.plugin(SessionProjectionRegistry)
-  await ctx.plugin(SystemPrompt, options.systemPrompt ?? {})
+  await ctx.use(LlmRuntime)
+  await ctx.use(SessionStore)
+  await ctx.use(PersistedSessionDataService)
+  await ctx.use(SessionProjectionRegistry)
+  await ctx.use(SystemPrompt, options.systemPrompt ?? {})
   if (options.workingDirectory) {
-    if (ctx.get('fs') === undefined) await ctx.plugin(FsLocal)
-    await ctx.plugin(WorkingDirectory)
-    await ctx.plugin(WorkingDirectoryContext)
+    if (ctx.get('fs') === undefined) await ctx.use(FsLocal)
+    await ctx.use(WorkingDirectory)
+    await ctx.use(WorkingDirectoryContext)
   }
-  await ctx.plugin(ToolRuntime)
-  if (options.tools?.mode === 'ptc') await ctx.plugin(PtcToolRegistry, { ...options.tools.maxParallelSubCalls !== undefined ? { maxParallelSubCalls: options.tools.maxParallelSubCalls } : {} })
-  else await ctx.plugin(NativeToolRegistry)
-  await ctx.plugin(AgentRegistry)
+  await ctx.use(ToolRuntime)
+  if (options.tools?.mode === 'ptc') await ctx.use(PtcToolRegistry, { ...options.tools.maxParallelSubCalls !== undefined ? { maxParallelSubCalls: options.tools.maxParallelSubCalls } : {} })
+  else await ctx.use(NativeToolRegistry)
+  await ctx.use(AgentRegistry)
+}
+
+/**
+ * Create a production Agent that the test context disposes on unload.
+ * @param ctx - test context with the Agent registry and loop mounted.
+ * @param sessionId - shared Agent and Session identity.
+ * @param agentOptions - loop options for this Agent.
+ * @param meta - optional initial working directory.
+ * @returns the published Agent.
+ */
+export async function createTestAgent(
+  ctx: Context,
+  sessionId: SessionId,
+  agentOptions: AgentOptions = {},
+  meta: Pick<SessionHeader, 'cwd'> = {},
+): Promise<Agent> {
+  return (await ctx.agents.create({ sessionId, agentOptions, meta })).agent
 }
 
 /**
@@ -162,9 +179,9 @@ export async function mountAgentLoopTestDependencies(
  * @returns a driver that creates production Agents and claims their real Inbox.
  */
 export async function mountAgentLoopTestHarness(ctx: Context): Promise<AgentLoopTestHarness> {
-  await ctx.plugin(AgentLoop, {})
+  await ctx.use(AgentLoop, {})
   return {
-    create: async (id, options = {}, meta = {}) => ctx.agentLoop.create(id, options, meta),
+    create: (id, options, meta) => createTestAgent(ctx, id, options, meta),
     claim: (agent, target, turn) => (agent.inbox as DriverInbox).claim(target, turn),
   }
 }

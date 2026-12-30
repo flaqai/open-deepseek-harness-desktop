@@ -916,7 +916,7 @@ function removedSdkExport(
       && realpathSync(dirname(path)) !== realpathSync(dir)) return undefined
     if (resolvedPath !== undefined && realpathSync(resolvedPath) !== realpathSync(path)) return undefined
     const manifest = readPackageManifest(join(dir, 'package.json'))
-    if (manifest.name === specifier && manifest.version === '0.4.0-alpha.1') return retired
+    if (manifest.name === specifier && (manifest.version === '0.4.0-alpha.1' || manifest.version === '0.4.1-alpha.1')) return retired
   } catch {
     // Leave missing or nonstandard package exports to normal loader diagnostics.
   }

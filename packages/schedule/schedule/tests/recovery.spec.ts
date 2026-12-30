@@ -102,7 +102,7 @@ it.each([
   expect(await readFile(path, 'utf8')).toBe(broken)
   const repaired = encoded({ 'a-good': oldTask, 'z-broken': repairedTask })
   await writeFile(path, repaired)
-  await ctx.plugin(ScheduleService)
+  await ctx.use(ScheduleService)
   expect(taskTable(ctx).get(brandString<ScheduleId>('a-good'))).toMatchObject({ status: 'active', record: oldTask.record })
   // A delivered one-shot rule ends; its receipt now names the Session that accepted it.
   expect(taskTable(ctx).get(brandString<ScheduleId>('z-broken'))).toMatchObject({
@@ -259,7 +259,7 @@ it('logs startup dispatch admission failure without rejecting initialized storag
   expect(vi.getTimerCount()).toBe(0)
 })
 
-it('does not start dispatch when storage opens after its owner begins unloading', async () => {
+it('does not start dispatch when disposal is requested while storage is opening', async () => {
   const { root, path } = await rootWith({ 'a-good': oldTask })
   const acquired = Promise.withResolvers<{
     ctx: Context
@@ -272,7 +272,7 @@ it('does not start dispatch when storage opens after its owner begins unloading'
     backend: new JsonStorageBackend(root), onContext: ctx => contexts.push(ctx),
     beforeService: async (ctx, facility) => {
       const launch = vi.spyOn(ctx.agents, 'withoutInitiator')
-      const install = vi.spyOn(ctx, 'plugin')
+      const install = vi.spyOn(ctx, 'use')
       const open = facility.open.bind(facility)
       vi.spyOn(facility, 'open').mockImplementationOnce(async (spec) => {
         const domain = await open(spec)

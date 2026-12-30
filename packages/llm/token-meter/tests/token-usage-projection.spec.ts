@@ -15,7 +15,7 @@ import type { CompactionId } from '@deepseek-ai/dsh-compaction/types'
 import { checkpointRowsOf, createLiveSession, MemorySessionDataService, restoreCheckpoint } from '@deepseek-ai/dsh-agent-loop-testkit'
 import type { CheckpointRows, DecodedSessionLog } from '@deepseek-ai/dsh-agent-loop-testkit'
 
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     'test': { kind: 'test' } & ContextFormed
   }
@@ -31,13 +31,13 @@ const ZERO: TokenUsageProjection = {
 async function harness(): Promise<{
   ctx: Context
   session: Session
-  meterFiber: Awaited<ReturnType<Context['plugin']>>
+  meterFiber: Awaited<ReturnType<Context['use']>>
 }> {
   const ctx = new Context()
-  await ctx.plugin(SessionStore)
-  await ctx.plugin(PersistedSessionDataService)
-  await ctx.plugin(SessionProjectionRegistry)
-  const meterFiber = await ctx.plugin(TokenMeter)
+  await ctx.use(SessionStore)
+  await ctx.use(PersistedSessionDataService)
+  await ctx.use(SessionProjectionRegistry)
+  const meterFiber = await ctx.use(TokenMeter)
   return { ctx, session: await createLiveSession(ctx, { id: brandString<SessionId>('token-usage-harness') }), meterFiber }
 }
 
@@ -45,9 +45,9 @@ async function harness(): Promise<{
 async function replayContext(): Promise<Context> {
   const replayCtx = new Context()
   onTestFinished(() => replayCtx.fiber.dispose())
-  await replayCtx.plugin(MemorySessionDataService)
-  await replayCtx.plugin(SessionProjectionRegistry)
-  await replayCtx.plugin(TokenMeter)
+  await replayCtx.use(MemorySessionDataService)
+  await replayCtx.use(SessionProjectionRegistry)
+  await replayCtx.use(TokenMeter)
   return replayCtx
 }
 
@@ -365,7 +365,7 @@ describe('tokenUsage session projection', () => {
     await meterFiber.dispose()
     expect(ctx.sessionProjections.getProjections(session).values).not.toHaveProperty('tokenUsage')
 
-    await ctx.plugin(TokenMeter)
+    await ctx.use(TokenMeter)
     expect(ctx.sessionProjections.getProjections(session).values).toHaveProperty('tokenUsage')
     // The rows sit at the log end, so the replay views them without folding.
     expect(restoreCheckpoint(await replayContext(), checkpoint, logOf(session)).snapshot.values.tokenUsage).toEqual({
@@ -515,7 +515,7 @@ describe('contextPressure session projection', () => {
     await meterFiber.dispose()
     expect(ctx.sessionProjections.getProjections(session).values).not.toHaveProperty('contextPressure')
 
-    await ctx.plugin(TokenMeter)
+    await ctx.use(TokenMeter)
     expect(ctx.sessionProjections.getProjections(session).values).toHaveProperty('contextPressure')
     // The rows sit at the log end, so the replay views them without folding.
     expect(restoreCheckpoint(await replayContext(), checkpoint, logOf(session)).snapshot.values.contextPressure).toEqual({

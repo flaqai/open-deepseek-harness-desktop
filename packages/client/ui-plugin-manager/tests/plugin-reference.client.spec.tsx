@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { ClientSessionContext, InputTriggerSource } from '@deepseek-ai/dsh-client-ui-input-trigger/client'
+import type { ClientSessionContext, InputTriggerSource } from '@deepseek-ai/dsh-client-input-trigger/client'
 import { Context } from '@deepseek-ai/cordis'
 import type { BundleInfo, RemoteFailure } from '@deepseek-ai/dsh-api-remotes/client'
 import { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
@@ -157,7 +157,7 @@ describe('plugin reference installation', () => {
     })
     const openBundle = vi.fn()
     if (navigation) ctx.provide('pluginNavigation', { openBundle })
-    const fiber = ctx.plugin({ apply: (scope) => { installPluginReference(scope, t) } })
+    const fiber = ctx.use({ apply: (scope) => { installPluginReference(scope, t) } })
     await fiber.await()
     return { ctx, fiber, remote, sources, registerRule, registerNode, openBundle, list: listMock }
   }

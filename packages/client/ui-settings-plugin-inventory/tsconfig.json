@@ -30,7 +30,7 @@
       "path": "../ui-layout"
     },
     {
-      "path": "../ui-agent-preset"
+      "path": "../ui-agent-preset/tsconfig.client.json"
     },
     {
       "path": "../../preset/agent-preset-registry"

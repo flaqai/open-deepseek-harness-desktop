@@ -107,7 +107,7 @@ await handle.agent.whenIdle()
 
 ### 持久 inbox
 
-`Agent.inbox` 暴露结构型 `Inbox` 接口。[标准 inbox 投影](../agent-loop/README.zh.md#returned-input) 维护两个队列与可恢复的领取。重建过程会拒绝不安全或越界的 splice 坐标，以及跨两个待处理队列重复的 `MessageId`，并报告出错事件的 seq。
+`Agent.inbox` 暴露结构型 `Inbox` 接口。[标准 inbox 与 admitting 投影](../agent-loop/README.zh.md#returned-input) 将待处理队列（`inbox`：`next-turn`、`next-step` 及未开启步骤的可恢复领取）与步骤准入（`admitting`：`admitting` 及最近 16 条 `committed` / `canceled` 结算滑窗 `settled`）拆开维护。重建过程会拒绝不安全或越界的 splice 坐标，以及跨两个待处理队列重复的 `MessageId`，并报告出错事件的 seq。
 
 `Inbox` 暴露待处理的 `nextTurn` 与 `nextStep` 消息，并通过 `append`、`prepend`、`replace`、`remove`、`clear` 与 `splice` 变更它们。普通删除和 `clear()` 都是持久取消。在步骤边界，循环的内部实现会通过纯删除 splice 领取待处理输入。实时通知刻意采用逐消息的最小载荷：`agent/inbox/inserted { message }`、`agent/inbox/claimed { message, turn }` 与 `agent/inbox/discarded { message }`。
 
@@ -131,7 +131,7 @@ await handle.agent.whenIdle()
 
 `AgentRegistry` 为每个实时 agent 保留一个条目，含其载体与创建者关系。生产创建与恢复通过 `create()`、`resume()` 与 `createFromData()` 进行；异步工厂使用拆分的 `enter()`/`announce()` 对，使 setup 与初始化始终受回滚保护。测试可通过 [Agent 循环测试工具包](../../test-support/agent-loop-testkit/README.zh.md)发布已构造的 Agent。创建期间请求的 detach 会等待所有已调用的异步监听器结算，且每次 detach 都绑定到确切条目，因此陈旧 disposer 无法移除之后出现的同 id 替代项。Teardown 停止并排空循环、撤销作用域、detach agent，再 detach 会话；私有清理完成后该 id 即可复用。
 
-注册表还为它发布的每个 Agent 回答 Workspace 注册表的归档准入（[接缝](../../workspace/workspace/README.zh.md)）：`workspace/session-activity` 在会话的 Agent 运行时报告 `turn` 族（等待审批或回答的回合也算），`workspace/session-stop` 以用户自己的停止方式取消该回合——`agent.cancel({ kind: 'user' })`，但不带停止按钮的 `keepInbox`，因此排队输入被丢弃并记录一次收件箱拼接，而不会在之后唤醒已归档会话。任何一步都不等待收敛；没有活 Agent 的会话没有可运行的回合。`turn` 键从 [`src/types.ts`](src/types.ts) 合并进 `SessionActivityKindMap`，渲染各族的 Client 为此导入 `@deepseek-ai/dsh-agent/types`。
+注册表还为它发布的每个 Agent 回答 Workspace 注册表的归档准入（[接缝](../../workspace/workspace/README.zh.md)）：`workspace/session-activity` 在会话的 Agent 运行时报告 `turn` 族（等待审批或回答的回合也算），`workspace/session-stop` 以用户自己的停止方式取消每个被停止会话的回合——`agent.cancel({ kind: 'user' })`，但不带停止按钮的 `keepInbox`，因此排队输入被丢弃并记录一次收件箱拼接，而不会在之后唤醒被停止的会话。任何一步都不等待收敛；没有活 Agent 的会话没有可运行的回合。`turn` 键从 [`src/types.ts`](src/types.ts) 合并进 `SessionActivityKindMap`，渲染各族的 Client 为此导入 `@deepseek-ai/dsh-agent/types`。
 
 ### 发起方作用域
 

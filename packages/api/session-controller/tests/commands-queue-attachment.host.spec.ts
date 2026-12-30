@@ -23,7 +23,7 @@ import { SessionCommandController } from '../src/commands.ts'
 import { MemorySessionDataService, unsupportedModel, createInboxStub, createLiveSession, createUnpublishedSession, registerTestAgent } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { installSessionReadTestServices } from './test-remote.ts'
 
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     'test': { kind: 'test' } & ContextFormed
   }
@@ -42,11 +42,11 @@ async function commandHarness(
   resolveAgent: ReturnType<typeof vi.fn>
 }> {
   const ctx = new Context()
-  await ctx.plugin(SessionStore)
-  await ctx.plugin(MemorySessionDataService)
-  await ctx.plugin(SessionProjectionRegistry)
-  await ctx.plugin(AgentRegistry)
-  await ctx.plugin(TypertRegistry)
+  await ctx.use(SessionStore)
+  await ctx.use(MemorySessionDataService)
+  await ctx.use(SessionProjectionRegistry)
+  await ctx.use(AgentRegistry)
+  await ctx.use(TypertRegistry)
   await installSessionReadTestServices(ctx)
   await ctx.sessionProjections.register(subagentIdentityProjectionDefinition)
   const sessionId = brandString<SessionId>('commands-session')
@@ -152,10 +152,10 @@ describe('Session queue commands', () => {
 
   it('preserves the cold Agent resolver rejection', async () => {
     const ctx = new Context()
-    await ctx.plugin(SessionStore)
-    await ctx.plugin(MemorySessionDataService)
-    await ctx.plugin(SessionProjectionRegistry)
-    await ctx.plugin(AgentRegistry)
+    await ctx.use(SessionStore)
+    await ctx.use(MemorySessionDataService)
+    await ctx.use(SessionProjectionRegistry)
+    await ctx.use(AgentRegistry)
     const error = new RemoteError('session/agent-busy', 'owned by a child', { reason: 'subagent-owned' })
     const controller = new SessionCommandController(ctx, {
       resolveAgent: () => Promise.resolve({ error }),
@@ -385,7 +385,7 @@ describe('Session attachment reads', () => {
     const { ctx, controller, agent, resolveAgent } = await commandHarness()
     const ref: ImageAttachmentRef = {
       attachmentId: brandString<AttachmentId>(`sha256:${'ab'.repeat(32)}`),
-      mediaType: 'image/png', bytes: 2, width: 1, height: 1,
+      mediaType: 'image/png', bytes: 2, width: 1, height: 1, coordinateSpace: { width: 4, height: 6 },
     }
     agent.session.append('user/message', createUserMessage({
       content: [{ type: 'image', attachment: ref }], source: { kind: 'user' },

@@ -1188,6 +1188,24 @@ test.each([['win32', 'dsh-app-cast-helper.exe'], ['darwin', 'dsh-app-cast-helper
     expect(f.specs).toEqual([{ argv: [path], cwd: dirname(path), stdio: { stdin: 'pipe', stdout: 'pipe', stderr: 'inherit' }, graceMs: 10_000 }])
   })
 
+test('falls back to the bundled Windows provider helper path when no local app-cast build exists', async () => {
+  const bundled = fileURLToPath(new URL('../../cua-windows/native/bin/win-x64/dsh-app-cast-helper.exe', import.meta.url))
+  const f = fixture()
+  f.ctx.provide('cuaAppCastHelperPath', bundled)
+  vi.mocked(existsSync).mockImplementation(candidate => candidate === bundled)
+  await f.next()
+  await f.access('42')()
+  await f.state('streaming')
+  expect(f.specs).toEqual([{ argv: [bundled], cwd: dirname(bundled), stdio: { stdin: 'pipe', stdout: 'pipe', stderr: 'inherit' }, graceMs: 10_000 }])
+  vi.mocked(existsSync).mockReturnValue(false)
+  const missing = fixture()
+  missing.ctx.provide('cuaAppCastHelperPath', bundled)
+  await missing.next()
+  await missing.access('43')()
+  const [failed] = await missing.until(states => states[0]?.status === 'failed')
+  expect(failed?.failure?.code).toBe('capture-unavailable')
+})
+
 test('the Computer Use helper starts the capture helper as its companion over a socket the Host listens on', async () => {
   const f = fixture()
   vi.mocked(existsSync).mockReturnValue(false)
@@ -1362,7 +1380,7 @@ test('the Loader composition rejects unsupported display before starting a helpe
   const ctx = new Context()
   cleanup.push(() => ctx.fiber.dispose())
   ctx.baseUrl = new URL('./fixtures/', import.meta.url).href
-  await ctx.plugin(Loader)
+  await ctx.use(Loader)
   Object.assign(ctx.loader.builtins, { include: Include, 'app-cast': AppCast })
   const spawn = vi.fn<SubprocessRuntime['spawn']>()
   ctx.provide('subprocess', { spawn } as Pick<SubprocessRuntime, 'spawn'> as SubprocessRuntime)

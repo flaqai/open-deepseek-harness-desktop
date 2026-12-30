@@ -115,7 +115,7 @@ export function safeModeOverlays(isolated: boolean): PatchOptions[] {
     'schedule', 'ui-schedule', 'remote-connection', 'ui-cua', 'cua-runtime',
     'desktop-product-telemetry', 'product-analytics', 'session-log-deepseek', 'session-telemetry-otel',
   ]
-  if (isolated) disabled.push('preset-chat', 'preset-standard', 'preset-minimal', 'preset-ptc', 'preset-cordis',
+  if (isolated) disabled.push('preset-chat', 'preset-standard', 'preset-minimal', 'preset-ptc',
     'terminal-controller', 'ui-sidebar-terminal')
   return [
     ...disabled.map(id => ({ id, disabled: true })),

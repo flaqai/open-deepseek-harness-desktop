@@ -11,11 +11,11 @@ export interface DocumentTextPage {
 
 /**
  * Ordinary file contents, or a request for the selected renderer to load its content.
- * Byte arrays are transient UI input, never persisted layout or Session data.
+ * Blobs are transient UI input, never persisted layout or Session data.
  */
 export type DocumentContent =
   | { readonly kind: 'text'; readonly text: string; readonly pages: readonly DocumentTextPage[]; readonly eof: boolean }
-  | { readonly kind: 'bytes'; readonly data: Uint8Array<ArrayBuffer> }
+  | { readonly kind: 'bytes'; readonly data: Blob }
   | {
     readonly kind: 'renderer'
     /** Changes on reload or implementation replacement; retained contents belong to one revision. */
@@ -80,6 +80,8 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
       owner: {
         /** Absolute path in the file's execution environment; native actions must verify a Host mapping. */
         readonly absolutePath: string
+        /** Non-local execution host identifier; absent for the local filesystem. */
+        readonly hostId?: string
       }
     }
     /**
@@ -92,6 +94,8 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
       owner: {
         /** Absolute path in the file's execution environment; native actions must verify a Host mapping. */
         readonly absolutePath: string
+        /** Non-local execution host identifier; absent for the local filesystem. */
+        readonly hostId?: string
       }
     }
     /** Renderer-specific controls before the document toolbar's reload button. */

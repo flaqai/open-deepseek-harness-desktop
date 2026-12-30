@@ -6,8 +6,8 @@
   en: af2e4e5296596e8f
   zh: 70c0b5ac93209d00
 /deepseek-ai-dsh-web-app:
-  en: b5b68e867677a559
-  zh: c553cf231b4548e0
+  en: 5bca39ba2c4200ee
+  zh: 2fba6b879ca68d6a
 /deepseek-ai-dsh-web-app/summary:
   en: 1e3789b56502997e
   zh: 8ca12d4f9b04ac43
@@ -15,14 +15,14 @@
   en: d152484eb41ac6b4
   zh: 09388d293f9be9cb
 /deepseek-ai-dsh-web-app/use-this-package:
-  en: 1f69a4c52a27e7e5
-  zh: e4431a252fb86f7c
+  en: 2555f89a7edbaee5
+  zh: e4882d66c4aa7c9f
 /deepseek-ai-dsh-web-app/use-this-package/starting-the-web-gui:
   en: 532eb3f4c02ae3f0
   zh: 1ce281f677ec29c7
 /deepseek-ai-dsh-web-app/use-this-package/configuration:
-  en: 89bdba7e5393af2a
-  zh: 742bcc5e02c6b44a
+  en: 0eba1389b8cd5913
+  zh: ced136c7fcd42f10
 /deepseek-ai-dsh-web-app/use-this-package/listening-trust-and-public-deployments:
   en: d740bac72710544c
   zh: 40508e8b99bb46bd
@@ -30,11 +30,11 @@
   en: df205a26b6d49168
   zh: e46ed7cf9e06248a
 /deepseek-ai-dsh-web-app/use-this-package/per-session-agent-setup:
-  en: d231037c0d8ba41d
-  zh: e4aa05851bfaaf77
+  en: c24789acc995380a
+  zh: 74159d008c2252e2
 /deepseek-ai-dsh-web-app/understand-the-implementation:
-  en: 2019e7a57976ce17
-  zh: 56b1e23a0ff7c991
+  en: cc08b597c579c7c8
+  zh: 08a54ca9b35f73a7
 /deepseek-ai-dsh-web-app/understand-the-implementation/patch-semantics:
   en: 546fd6fbac5ad310
   zh: ef224714fbb1e466
@@ -45,8 +45,8 @@
   en: 8b6d31063782fffa
   zh: 832c964efa15efa4
 /deepseek-ai-dsh-web-app/understand-the-implementation/source-map:
-  en: c8f7a172ebe23419
-  zh: 4f020a2efc6a2d9a
+  en: 343b6dd6781605f4
+  zh: 1db9c2f7d53ffc90
 /deepseek-ai-dsh-web-app/further-exploration:
   en: f81694f7424e2988
   zh: 6643f9227039e228
@@ -57,26 +57,26 @@
   en: 276322084b9659d1
   zh: 759aae367669520a
 /deepseek-ai-dsh-web-app/model-experience/dsh-documentation-skill/what-the-model-sees:
-  en: 5424de598384be21
-  zh: b218ac12f252e6a6
+  en: b2bf6a6171645ced
+  zh: a06e07dc9bca344f
 /deepseek-ai-dsh-web-app/model-experience/dsh-documentation-skill/token-effect:
   en: a639f2167f49dd3d
   zh: 7b627d16829f1c75
 /deepseek-ai-dsh-web-app/model-experience/dsh-documentation-skill/kv-cache-effect:
   en: f4c47481baa2ab03
   zh: 31360e2558fca7f5
-/deepseek-ai-dsh-web-app/model-experience/creator-persona:
-  en: da4ec024b0def1bd
-  zh: 79dc1eae53f87aa5
-/deepseek-ai-dsh-web-app/model-experience/creator-persona/what-the-model-sees:
-  en: e0605965a933e81f
-  zh: 75473753ced8658b
-/deepseek-ai-dsh-web-app/model-experience/creator-persona/token-effect:
-  en: ba18342fd9e04f77
-  zh: 8d7a8af6f07becb0
-/deepseek-ai-dsh-web-app/model-experience/creator-persona/kv-cache-effect:
-  en: d0825b48e8703dcd
-  zh: 4afb139ba7da5bbe
+/deepseek-ai-dsh-web-app/model-experience/agent-mode-tools:
+  en: 10bb71db036017bd
+  zh: 78e1838da0dbeed5
+/deepseek-ai-dsh-web-app/model-experience/agent-mode-tools/what-the-model-sees:
+  en: 3ac657d47f57c9b1
+  zh: b1c75e3899e6aa51
+/deepseek-ai-dsh-web-app/model-experience/agent-mode-tools/token-effect:
+  en: b8fa6ae1a8176c4a
+  zh: 17f25bcbde9da1ed
+/deepseek-ai-dsh-web-app/model-experience/agent-mode-tools/kv-cache-effect:
+  en: 26da00570b2e8a6b
+  zh: 2b8d71f8e6568d1b
 /deepseek-ai-dsh-web-app/model-experience/web-runtime-variable:
   en: 623bf8a0bf05599d
   zh: 398ded2e7b20c1ea

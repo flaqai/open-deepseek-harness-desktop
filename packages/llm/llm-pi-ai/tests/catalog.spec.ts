@@ -20,7 +20,7 @@ import { assemble } from './assemble.ts'
 import { memoryAuth } from './auth-double.ts'
 import { closeMockServers, mockServer, textEvents } from './mock-server.ts'
 
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     'test': { kind: 'test' } & ContextFormed
   }
@@ -43,7 +43,7 @@ afterEach(async () => {
 /** The dormant composition with Loader-managed live Config. */
 async function bootWithSettings(config: LlmPiAi.Options): Promise<Context> {
   const ctx = new Context()
-  await ctx.plugin(LlmRuntime)
+  await ctx.use(LlmRuntime)
   configurations.set(ctx, await liveConfig(ctx, LlmPiAi, config))
   return ctx
 }
@@ -66,8 +66,8 @@ function gateway(baseURL: string, overrides: Record<string, unknown> = {}): LlmP
 
 async function harness(config: LlmPiAi.Options): Promise<Context> {
   const ctx = new Context()
-  await ctx.plugin(LlmRuntime)
-  await ctx.plugin(LlmPiAi, config)
+  await ctx.use(LlmRuntime)
+  await ctx.use(LlmPiAi, config)
   return ctx
 }
 

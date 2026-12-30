@@ -8,7 +8,7 @@
 
 左侧工作区浏览区域在对话仍打开时发生故障，会显示局部重试入口，不重启 Harness 或清空历史。桌面端把有限长度、脱敏后的工作区前端错误及可取得的堆栈写入 `harness.log`。仅监听当前选中 Harness 的主框架，排除其他控制台输出及内嵌框架，并限制重复错误的记录频率。这些记录用于后续诊断，不能据此确认此前未记录故障的原因。
 
-本工作区使用 Harness 0.4.0-alpha.1 和开发版 Desktop 0.4.0-alpha.1，以及外部 Node 24.22.3。Electron 固定为 44.11.5，electron-builder 固定为 26.17.0，pnpm 固定为 11.28.5。macOS 安装版要求 macOS 13.5 或更高版本；这是内置 Node 二进制的最低要求，不能只根据 Electron 推断系统兼容性。
+本工作区使用 Harness 0.4.1-alpha.1 和开发版 Desktop 0.4.1-alpha.1，以及外部 Node 24.22.3。Electron 固定为 44.11.5，electron-builder 固定为 26.17.0，pnpm 固定为 11.28.5。macOS 安装版要求 macOS 13.5 或更高版本；这是内置 Node 二进制的最低要求，不能只根据 Electron 推断系统兼容性。
 
 托管 Python 运行时采用 Astral 20261021 构建的 CPython 3.12.15，保留 cp312 wheel 包 ABI。独立 Node 更新包含 [CVE-2026-111497 修复](https://nodejs.org/en/blog/release/v24.22.3)；Electron 则链接 Chromium 的 Brotli，不能只凭其显示的 Node 版本判断解码库补丁状态。Pillow 12.3.0 仍携带独立构建、尚未验证包含该修复的 Brotli 库，更新 CPython 不会替换它。Office 原生依赖也需单独核验供应方修复。这些源码更新不代表新安装包已验收，也不会修复已经安装的副本。用户选择的自定义解释器保持不变。
 
@@ -148,7 +148,7 @@ Windows 辅助卸载向导默认保留本地配置和数据。用户可以主动
 开发与打包脚本会从 Desktop 和 Web 各自的应用目录执行。每个 Unix 打包命令都会把明确的平台与架构同时传给运行时和 Codex 准备步骤，使 macOS Apple 芯片、macOS Intel、Linux x64、Windows x64 与 Windows ARM64 的 staging 相互独立。
 
 <a id="custom-application-icons"></a>
-schema 4 seed 状态会分别记录已经评估的安装包预设版本，以及从实体安装包读取的实际版本。只有这些字段与 Profile 声明及实体包一致时，启动才会跳过包管理。受管升级仅覆盖内置清单列出的精确历史版本。桌面端预装用于手机访问的 `dsh-pocket`。Agents Anywhere 2.0.2 的兼容范围尚未包括 Harness 0.4.0-alpha.1，归档暂作为手动安装资源保留。已有插件记录和 Pocket 设置会保留。启用 Agents Anywhere 前请更新到兼容版本。已有的 `dsh-skill-picker` 安装也仍保留在用户 Profile 中，但不再作为内置预设自动安装或管理。
+schema 4 seed 状态会分别记录已经评估的安装包预设版本，以及从实体安装包读取的实际版本。只有这些字段与 Profile 声明及实体包一致时，启动才会跳过包管理。受管升级仅覆盖内置清单列出的精确历史版本。桌面端预装用于手机访问的 `dsh-pocket`。Agents Anywhere 2.0.2 的兼容范围尚未包括 Harness 0.4.1-alpha.1，归档暂作为手动安装资源保留。已有插件记录和 Pocket 设置会保留。启用 Agents Anywhere 前请更新到兼容版本。已有的 `dsh-skill-picker` 安装也仍保留在用户 Profile 中，但不再作为内置预设自动安装或管理。
 
 ## 自定义应用图标
 
@@ -244,7 +244,7 @@ DEB 与 RPM 文件写入 `.artifacts/desktop-linux/`。与 macOS 相同，它们
 <a id="nas-runtime-mode"></a>
 ## 从 NAS 预览版升级
 
-社区桌面版 0.4.0-alpha.1 启动本机 Harness。旧 NAS 上的会话、工作区和配置仍留在原服务器，桌面启动不读取旧配对凭据。升级前可从旧版导出会话并备份工作区。官方远程访问继续通过本机 Harness 提供。
+社区桌面版 0.4.1-alpha.1 启动本机 Harness。旧 NAS 上的会话、工作区和配置仍留在原服务器，桌面启动不读取旧配对凭据。升级前可从旧版导出会话并备份工作区。官方远程访问继续通过本机 Harness 提供。
 
 macOS 和 Windows 默认开启官方电脑操作。可在 **插件 → 内置插件配置 → 电脑操作** 关闭。明确关闭的设置保持有效。升级后若旧驱动缺失，启动器会沿用内置后端的设置，并保留原驱动配置。若当前 Profile 已启用 Cua Driver，请先在插件页禁用该后端，再启用内置后端并重新授权。需要切回时，先关闭内置后端，再重新启用原来的 Cua Driver 条目。Linux 继续使用现有外部后端设置。`dsh --profile cua-mcp` 按需启动独立的 stdio 服务，默认由 MCP 客户端转发授权请求。
 

@@ -16,11 +16,10 @@
 .header {
   display: flex;
   align-items: center;
-  min-width: 0;
-}
-
-.header[data-has-accessory] {
+  -webkit-user-select: none;
+  user-select: none;
   gap: 8px;
+  min-width: 0;
 }
 
 .header[data-has-accessory] .row {
@@ -35,12 +34,36 @@
   align-items: center;
   height: calc(24px + var(--dsh-content-font-delta, 0px));
   min-width: 0;
+  -webkit-user-select: text;
+  user-select: text;
   color: var(--dsw-alias-label-tertiary);
   transition: color 100ms ease;
 }
 
 .row[data-expandable] {
   cursor: pointer;
+}
+
+/* The blank part of this header line belongs to the title row: a
+   pseudo-element of the row covers the header beneath all of the header's
+   content, so pointing at the blank part hovers and clicks the row itself, and
+   every hover rule of the row and of its callers applies there. The row stays
+   unpositioned so that the header, not the row's overflow clip, contains the
+   pseudo-element; the isolated header keeps it above the header's background. */
+.header[data-blank-expands] {
+  position: relative;
+  isolation: isolate;
+}
+
+.header[data-blank-expands] > .row {
+  position: static;
+}
+
+.header[data-blank-expands] > .row::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
 }
 
 @media (hover: hover) {

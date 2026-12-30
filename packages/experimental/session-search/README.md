@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Register five experimental read-only tools globally to search earlier sessions. The content index opens on the first search and is shared by all Agents. The bundle ships switched off in Web and Desktop and is hidden from the default plugin lists.
+Give agents five read-only tools to search and read earlier sessions in the current workspace. Search uses the Host's session search index. Web and Desktop include this experimental plugin and leave it off by default.
 
 ## Table of Contents
 
@@ -25,11 +25,13 @@ Register five experimental read-only tools globally to search earlier sessions. 
 <a id="use-this-package"></a>
 ## Use this package
 
-In **Plugins → Add plugin**, enter `@deepseek-ai/dsh-experimental-session-search`, choose **Install**, then **Enable now**. DSH uses the shipped copy without downloading another one. Alternatively, add the name to `dsh.profile.bundles` in the target [profile](../../boot/app-boot/README.md#profiles)'s `package.json`. HMR applies the selection live when enabled; otherwise restart the application. The enabled bundle appears in Plugins; switching it off removes its profile layer and hides its card again. A separately installed profile dependency remains listed while disabled.
+In **Plugins**, expand **Experimental**, select **Session search**, and choose **Enable**. DSH uses the shipped copy without a download. **Disable** removes the profile layer and leaves the plugin listed under **Experimental**.
+
+To enable the bundle through a [profile](../../boot/app-boot/README.md#profiles), add `@deepseek-ai/dsh-experimental-session-search` to `dsh.profile.bundles` in the profile's `package.json`. If HMR is off, restart the application to apply changes.
 
 With HMR enabled, switching the bundle on or off registers or removes the five session search tools in the running Host. The built-in `chat` preset excludes these tools. In the other built-in presets, including `minimal`, the change takes effect on the next model request.
 
-This bundle enables Agent search tools. Sidebar search keeps its existing behavior.
+This bundle enables Agent search tools. The sidebar searches the same index without it.
 
 -----
 
@@ -41,7 +43,7 @@ This bundle enables Agent search tools. Sidebar search keeps its existing behavi
 
 [`cordis.patch.yml`](cordis.patch.yml) inserts the Host group `optional-session-search`, which registers the tools in the global tool layer. Later profile patches can override its rows by id. The [profile composer](../../boot/app-boot/README.md) owns patch ordering and errors.
 
-The group owns an isolated `sessionQuery` provider with a lazy `:memory:` index, released when the bundle is switched off. The host's metadata service keeps `openAt: never`.
+The group mounts only the tools. They search through the Host's `ctx.sessionSearch` and read traces and events through the Host's `ctx.sessionQuery`, so switching the bundle off releases no index.
 
 </details>
 
@@ -67,7 +69,7 @@ The layer adds no request content directly; the capability implementation owns c
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- The bundle keeps one in-memory index after the first search. The index is rebuilt after restarting the application or switching the bundle off and on. Search remains restricted to authorized workspaces.
+- Search remains restricted to authorized workspaces.
 
 -----
 

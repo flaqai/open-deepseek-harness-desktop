@@ -16,8 +16,8 @@ export interface Config {
   default?: string
   /** User-selected default; edited through Settings. */
   selectedDefault: Volatile<string | undefined>
-  /** Whether new-session surfaces expose preset selection and the saved default applies. */
-  modeSelectionEnabled: Volatile<boolean>
+  /** Include legacy presets in the new-session choices. */
+  legacyEnabled: Volatile<boolean>
   /** Host-connected products projected into complete presets at turn boundaries. */
   externalTools: Volatile<ExternalToolSettings | undefined>
 }

@@ -62,6 +62,13 @@ it.each([true, false])('applies only model preferences to private configuration 
   const entries = composeEntries([profile.layers.flatMap(layer => layer.patches), profile.patches, safeModeOverlays(isolated)])
   const active = entries.filter(row => !row.disabled).map(row => row.id)
   expect(active).toContain('preset-desktop-repair')
+  const repair = entries.find(row => row.id === 'preset-desktop-repair')
+  expect(repair?.config).toMatchObject({
+    plugins: [
+      { id: 'persona' },
+      { id: 'tool-registry-native', config: { allow: ['desktop_recovery'] } },
+    ],
+  })
   expect(active.includes('preset-standard')).toBe(!isolated)
   for (const id of ['user-plugin', 'schedule', 'ui-schedule', 'remote-connection', 'cua-runtime']) expect(active).not.toContain(id)
   for (const id of ['product-analytics', 'desktop-product-telemetry', 'session-log-deepseek', 'session-telemetry-otel']) {

@@ -880,7 +880,7 @@ describe('plugin registration', () => {
   it('registers the tail entry and fiber disposal removes it', async () => {
     const ctx = new Context()
     ctx.provide('contextMenus', { register: () => () => {}, open: vi.fn() } as never)
-    await ctx.plugin(SlotRegistry).await()
+    await ctx.use(SlotRegistry).await()
     new UiConversation(ctx, { binding: () => undefined } as never)
     // The owning view's child declaration, stood up by a bench root entry.
     ctx.slots.register({
@@ -905,9 +905,9 @@ describe('plugin registration', () => {
     } as never)
     ctx.provide('remote:session', session as never)
     ctx.provide('configForms', { developerTools: { enabled: createSnapshotStore(true) }, get: () => stubConfigForm().scope } as never)
-    await ctx.plugin({ inject: localeInject, apply: applyLocale }).await()
+    await ctx.use({ inject: localeInject, apply: applyLocale }).await()
 
-    const fiber = ctx.plugin({ inject: [...inject], apply })
+    const fiber = ctx.use({ inject: [...inject], apply })
     await fiber.await()
     const [entry] = ctx.slots.entries('conversation.chat.turnTail')
     expect(entry).toBeDefined()
@@ -1047,6 +1047,22 @@ describe('presented files', () => {
     // The closing reply at seq 2 shares the step that called present, and no later step wrote text.
     expect(selectDeliverables(tailOwner(deliverablesOf(value), 2))?.presented)
       .toMatchObject([{ path: 'report.docx', seq: 3, index: 0, description: 'Final report' }])
+  })
+
+  it('addresses the presented file menu on the execution host', () => {
+    const value = assembler([
+      at(1, 'turn/start', { turn: 1 }),
+      at(2, 'deliverables/presented', { turn: 1, callId: 'remote', files: [file('report.docx')] }),
+    ])
+    const owner = tailOwner(deliverablesOf(value), 3, vi.fn())
+    const props = {
+      ...openProps(),
+      useProjection: (key: string) => key === 'workingDirectoryHost' ? { id: 'build', cwd: '/remote' } : undefined,
+    }
+    const view = render(<Deliverables {...props} matched={selectDeliverables(owner)!} openFile={owner.openFile}
+      sessionId={brandString<SessionId>('child-session')} t={makeTranslate(en)} />)
+    fireEvent.contextMenu(view.getByRole('button', { name: 'Preview report.docx in sidebar' }))
+    expect(props.openMenu.mock.calls[0]?.[0]).toMatchObject({ kind: 'file', value: { path: '/remote/report.docx', hostId: 'build' } })
   })
 
   it('uses the viewed fork Session in every open action and expands all delivered files', () => {

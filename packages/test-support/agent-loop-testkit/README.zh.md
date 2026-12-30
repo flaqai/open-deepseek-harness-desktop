@@ -31,6 +31,8 @@ kind: "package-library"
 
 ### 驱动生产 Agent
 
+测试已挂载 AgentLoop 时，可用 `createTestAgent(ctx, sessionId, agentOptions?, meta?)` 创建由测试上下文持有的 Agent。需要提前释放句柄时，直接调用 `ctx.agents.create()`。
+
 当测试覆盖持久 Inbox 事件、投影恢复或校验、实时 Inbox 通知，或 loop 驱动的认领策略时，使用 `mountAgentLoopTestHarness()`。应在挂载先决依赖后、创建 Agent 前挂载所有对加载顺序敏感的消费方。上下文拥有 loop 以及该 harness 返回的每个 Agent。
 
 ```ts
@@ -63,7 +65,7 @@ import { Context } from '@deepseek-ai/cordis'
 import { MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
 
 const ctx = new Context()
-await ctx.plugin(MemorySessionDataService)
+await ctx.use(MemorySessionDataService)
 ```
 
 ### 准备 Session fixture
@@ -85,12 +87,12 @@ import SessionStore from '@deepseek-ai/dsh-session-store'
 import { createLiveSession, createUnpublishedSession, MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
 
 const ctx = new Context()
-await ctx.plugin(MemorySessionDataService)
+await ctx.use(MemorySessionDataService)
 
 const draft = await createUnpublishedSession(ctx, { id: SessionId('draft') })
 draft.append('turn/start', { turn: 1 })
 
-await ctx.plugin(SessionStore)
+await ctx.use(SessionStore)
 const live = await createLiveSession(ctx, { id: SessionId('live') })
 live.append('turn/start', { turn: 1 })
 ```

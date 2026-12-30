@@ -30,6 +30,7 @@ import {
   type Session,
   type IpcMainInvokeEvent, type MenuItemConstructorOptions, type MessageBoxOptions, type WebContents, type WebPreferences,
 } from 'electron'
+import { installationDirectoryEnvironment } from './installation-directory.ts'
 import { installConversationNavigation } from './conversation-navigation.ts'
 import { appendBundledPluginFailure, bundledPluginSeedIsSettled, seedBundledPluginsBatch, verifyBundledPluginArchive } from './bundled-plugin-seed.ts'
 import { BundledPluginStartupCooldown } from './bundled-plugin-cooldown.ts'
@@ -1901,7 +1902,9 @@ async function startApplication(): Promise<void> {
     console.warn(`desktop: login shell ${failure.shell} environment unavailable (${failure.reason}); trying inherited environment`)
   }
   let harnessEnvironment: NodeJS.ProcessEnv = {
-    ...loginShellEnvironment.environment,
+    ...Object.fromEntries(Object.entries(loginShellEnvironment.environment)
+      .filter(([key]) => key.toUpperCase() !== 'DSH_DESKTOP_INSTALLATION_DIRECTORY')),
+    ...installationDirectoryEnvironment(process.platform, app.isPackaged, process.execPath),
     DSH_HOME: dshHome,
     DSH_DESKTOP_APPLICATION_VERSION: app.getVersion(),
     DSH_DESKTOP_PNPM_VERSION: DESKTOP_PNPM_VERSION,

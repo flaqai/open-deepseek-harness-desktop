@@ -274,20 +274,20 @@ const REPAIR_REPORT_PREFIX = 'dsh: profile dependency health '
 
 const EXPERIMENTAL_CAPABILITY_RECIPES = {
   'browser-use-playwright-visible': {
-    packageSpec: '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp@0.4.0-alpha.1',
-    dependencies: ['@deepseek-ai/dsh-browser-use@0.4.0-alpha.1'],
+    packageSpec: '@deepseek-ai/dsh-experimental-browser-use-playwright-mcp@0.4.1-alpha.1',
+    dependencies: ['@deepseek-ai/dsh-browser-use@0.4.1-alpha.1'],
   },
   'browser-use-devtools-visible': {
-    packageSpec: '@deepseek-ai/dsh-experimental-browser-use-chrome-devtools-mcp@0.4.0-alpha.1',
-    dependencies: ['@deepseek-ai/dsh-browser-use@0.4.0-alpha.1'],
+    packageSpec: '@deepseek-ai/dsh-experimental-browser-use-chrome-devtools-mcp@0.4.1-alpha.1',
+    dependencies: ['@deepseek-ai/dsh-browser-use@0.4.1-alpha.1'],
   },
   'computer-use-native': {
-    packageSpec: '@deepseek-ai/dsh-experimental-computer-use-cua-driver-native@0.4.0-alpha.1',
-    dependencies: ['@deepseek-ai/dsh-computer-use@0.4.0-alpha.1'],
+    packageSpec: '@deepseek-ai/dsh-experimental-computer-use-cua-driver-native@0.4.1-alpha.1',
+    dependencies: ['@deepseek-ai/dsh-computer-use@0.4.1-alpha.1'],
   },
   'computer-use-mcp': {
-    packageSpec: '@deepseek-ai/dsh-experimental-computer-use-cua-driver-mcp@0.4.0-alpha.1',
-    dependencies: ['@deepseek-ai/dsh-computer-use@0.4.0-alpha.1'],
+    packageSpec: '@deepseek-ai/dsh-experimental-computer-use-cua-driver-mcp@0.4.1-alpha.1',
+    dependencies: ['@deepseek-ai/dsh-computer-use@0.4.1-alpha.1'],
   },
 } as const satisfies Record<ExperimentalCapabilityRecipe, {
   readonly packageSpec: string
@@ -590,7 +590,7 @@ export class PluginInventoryGateway extends TypertRemoteService {
     }, 'pluginInventory.installProgressFiles()')
     ctx.inject(['agentPresets'], (presetCtx) => {
       const dispose = presetCtx.agentPresets.registerExternalToolProjector((agent, tool) => {
-        const fiber = agent.ctx.plugin(ToolSubagent, EXTERNAL_TOOL_CONFIGS[tool])
+        const fiber = agent.ctx.use(ToolSubagent, EXTERNAL_TOOL_CONFIGS[tool])
         return () => fiber.dispose()
       })
       presetCtx.effect(() => dispose, 'pluginInventory.externalToolProjector()')

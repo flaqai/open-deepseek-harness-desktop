@@ -6,15 +6,21 @@ import { resolvePwshPath } from './packages/shell/pwsh-local/src/resolve.ts'
 import { defineConfig } from 'vitest/config'
 import { standardDecoratorPlugin, vitestExecArgv } from './vitest.shared.ts'
 import { sourceRemotePlugin } from './scripts/vitest-source-remote.ts'
+import { ciResultsReporters } from './scripts/ci-results/vitest-reporter.ts'
 import { COVERAGE_EXEMPT_ENV, coverageExemptHeavySuites } from './scripts/coverage-exempt.ts'
 import { COVERAGE_PARTITION_MODE_ENV, COVERAGE_TEST_TIMEOUT_ENV, coverageTestTimeoutOptions } from './scripts/coverage-partitions.ts'
 import { LOCAL_TEST_PARALLELISM_CAP, defaultParallelism } from './scripts/parallelism.ts'
+
+const coverageThresholds = { perFile: true, statements: 100, branches: 100, functions: 100, lines: 100 }
 
 // Prints exact `path:line:col` records for every uncovered statement, branch
 // path, and function when a file misses the per-file 100% gate — the built-in
 // threshold ERRORs name only the file. Absolute path because istanbul-reports
 // require()s custom reporters (which is also why the reporter is CJS).
-const uncoveredLocationsReporter = fileURLToPath(new URL('./scripts/coverage-uncovered-locations.cjs', import.meta.url))
+const uncoveredLocationsReporter: [string, object] = [
+  fileURLToPath(new URL('./scripts/coverage-uncovered-locations.cjs', import.meta.url)),
+  { thresholds: coverageThresholds },
+]
 
 // Resolution facade shared by every plugin instance below: tsconfig.base.json
 // has no include, which vite-tsconfig-paths treats as match-all, so its paths
@@ -192,11 +198,19 @@ if (coveragePartitionRaw !== undefined && coveragePartitionRaw !== '' && coverag
 }
 const coveragePartitionMode = coveragePartitionRaw === '1'
 
+// Merging coverage replays recorded runs, whose cases the shards already reported.
+const mergesReports = process.argv.some(arg => arg.startsWith('--merge-reports'))
+const resultsScope = process.argv.some(arg => arg.startsWith('--coverage')) ? 'coverage' : 'unit'
+
 // Lanes on shared hosts raise the per-test, hook, and expect.poll defaults
 // together through DSH_COVERAGE_TEST_TIMEOUT_MS; it lands in each inline
 // project below because CLI flags do not reach them (coverageTestTimeoutOptions
 // owns the rule and its reach).
 const laneTestBudget = coverageTestTimeoutOptions(process.env[COVERAGE_TEST_TIMEOUT_ENV])
+// A case or suite may still opt out with retry: 0. Local runs expose the first failure.
+const ciCaseRetry = process.env.CI === 'true'
+  ? { runner: fileURLToPath(new URL('./scripts/ci-results/spec-runner.ts', import.meta.url)) }
+  : {}
 // Outside CI, forks follow the local worker budget; CI keeps Vitest's own default for its runner.
 const localWorkerBudget = process.env.CI === 'true' ? {} : { maxWorkers: defaultParallelism(process.env, undefined, LOCAL_TEST_PARALLELISM_CAP) }
 
@@ -282,6 +296,7 @@ export default defineConfig({
   resolve: { alias: testingAliases },
   test: {
     ...localWorkerBudget,
+    ...mergesReports ? {} : ciResultsReporters(resultsScope),
     setupFiles: [
       './scripts/test-proxy-environment.ts', './scripts/test-dom-environment.ts', './scripts/test-official-listing-guard.ts',
     ],
@@ -302,6 +317,7 @@ export default defineConfig({
           // Linux, and Windows. Forked workers avoid that shared thread path.
           pool: 'forks',
           ...laneTestBudget,
+          ...ciCaseRetry,
           setupFiles: [
             './scripts/test-proxy-environment.ts', './scripts/test-dom-environment.ts', './scripts/test-official-listing-guard.ts',
           ],
@@ -322,6 +338,7 @@ export default defineConfig({
           execArgv: [...vitestExecArgv, '--experimental-vm-modules'],
           pool: 'forks',
           ...laneTestBudget,
+          ...ciCaseRetry,
           setupFiles: [
             './scripts/test-proxy-environment.ts', './scripts/test-dom-environment.ts', './scripts/test-official-listing-guard.ts',
           ],
@@ -370,16 +387,16 @@ export default defineConfig({
         'packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx',
         'packages/client/ui-renderer/src/client/*',
         // Session object internals retain the runtime GUI debt exemption; the
-        // assistant-stream reconciler, Controller entry, transport, Agent scope,
-        // and adapters stay gated.
-        'packages/api/session-controller/src/client/sessions/!(assistant-stream).ts',
+        // assistant-stream fold, pure inbox-display reconciler, Controller entry,
+        // transport, Agent scope, and adapters stay gated.
+        'packages/api/session-controller/src/client/sessions/!(assistant-stream|inbox-display).ts',
         'packages/api/session-controller/src/client/ordered-baseline.ts',
         'packages/api/session-controller/src/client/time-zone.ts',
         // Keep the browser conversation tree under its existing GUI debt
         // exemption while gating the newly stateful Host half and vocabulary.
         'packages/client/ui-conversation/src/client/*',
         // Chat presentation and assembly retain the same GUI debt exemption;
-        // package wiring and the new approval-detail adapter remain gated.
+        // package wiring and the approval-detail adapter remain gated.
         'packages/client/ui-chat/src/client/chat/!(ApprovalCommand).{ts,tsx}',
         'packages/client/ui-chat/src/client/conversation-nodes/*',
         'packages/client/ui-chat/src/client/details/*',
@@ -483,10 +500,10 @@ export default defineConfig({
         'packages/client/ui-model-selection/src/client/directory.ts',
         'packages/client/ui-model-selection/src/client/index.ts',
         'packages/client/ui-model-selection/src/client/service.ts',
-        'packages/client/ui-input-trigger/src/client/controller.ts',
-        'packages/client/ui-input-trigger/src/client/service.ts',
-        'packages/client/ui-input-trigger/src/core/menu.ts',
-        'packages/client/ui-input-trigger/src/core/detect.ts',
+        'packages/client/input-trigger/src/client/controller.ts',
+        'packages/client/input-trigger/src/client/service.ts',
+        'packages/client/input-trigger/src/core/menu.ts',
+        'packages/client/input-trigger/src/core/detect.ts',
         'packages/client/ui-sidebar/src/client/index.ts',
         'packages/client/ui-skill/src/client/index.ts',
         'packages/client/ui-workspace/src/client/index.ts',
@@ -515,15 +532,7 @@ export default defineConfig({
       // Per-file so a well-covered big file can't subsidize a bare one.
       // Every v8 ignore comment must carry a reason — see the testing policy
       // (docs/testing.md).
-      thresholds: coveragePartitionMode
-        ? undefined
-        : {
-            perFile: true,
-            statements: 100,
-            branches: 100,
-            functions: 100,
-            lines: 100,
-          },
+      thresholds: coveragePartitionMode ? undefined : coverageThresholds,
       reporter: coveragePartitionMode
         ? []
         : process.env.CI

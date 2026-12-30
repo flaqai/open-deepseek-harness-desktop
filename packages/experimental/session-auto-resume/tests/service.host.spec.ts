@@ -207,7 +207,7 @@ describe('disposal', () => {
     contexts.push(run.ctx)
     await vi.waitFor(() => { expect(held?.mock.calls).toHaveLength(1) })
     const stopping = run.fiber.dispose()
-    await vi.waitFor(() => { expect(run.fiber.uid).toBeNull() })
+    await vi.waitFor(() => { expect(run.fiber.isDisposed).toBe(true) })
     opened.resolve(undefined)
     await stopping
     await vi.waitFor(async () => {
@@ -223,7 +223,7 @@ describe('disposal', () => {
     await run.fiber.dispose()
     // Another registration of the same key at a different version is refused.
     await run.ctx.sessionProjections.register({ ...turnProjection, stateVersion: 99 })
-    const fiber = run.ctx.plugin(SessionAutoResumeService, DEFAULT_CONFIG)
+    const fiber = run.ctx.use(SessionAutoResumeService, DEFAULT_CONFIG)
     await expect(fiber.await()).rejects.toThrow(/stateVersion/u)
     // The domain was never opened, so it opens again.
     const domain = await run.ctx.storageDomain.open(autoResumeDomain)
@@ -253,7 +253,7 @@ describe('disposal', () => {
     const run = await start({})
     await run.fiber.dispose()
     const held = await run.ctx.storageDomain.open(autoResumeDomain)
-    const fiber = run.ctx.plugin(SessionAutoResumeService, DEFAULT_CONFIG)
+    const fiber = run.ctx.use(SessionAutoResumeService, DEFAULT_CONFIG)
     await expect(fiber.await()).rejects.toThrow(/already open/u)
     await held.close()
   })

@@ -10,7 +10,7 @@ Pull-request checks queued independent jobs behind serialization introduced for 
 
 ## Decision
 
-The planned peak in [ci-workflow.spec.ts](../../../../scripts/ci-workflow.spec.ts) rises from seventeen to twenty-one worker jobs. That ceiling counts the two publisher smokes, both compatibility legs, and the Windows build running beside the Windows publisher smoke in the existing phase model.
+The planned peak in [ci-workflow.spec.ts](../../../../scripts/ci-workflow.spec.ts) rises from seventeen to twenty-two worker jobs. Twenty-one of them count the two publisher smokes, both compatibility legs, and the Windows build running beside the Windows publisher smoke in the existing phase model. The twenty-second is the third benchmark job, which checks the macOS and Windows layouts of the [transcript restyle benchmark](../testing/2026-12-26-transcript-restyle-counts.md) on a standard hosted runner. It runs only after the build, when the build job has released its runner, and shortens the longest Linux job by the 200 seconds those layouts take.
 
 Concurrency-only serialization is removed from [ci.yml](../../../../.github/workflows/ci.yml) and [ci-windows.yml](../../../../.github/workflows/ci-windows.yml):
 
@@ -20,6 +20,8 @@ Concurrency-only serialization is removed from [ci.yml](../../../../.github/work
 
 Keep dependencies that transfer artifacts or determine the verdict. Linux consumers need the [build output](../../../../docs/development.md#typescript-project-layout), Python builds need the plan and SDK wheel, and coverage reports need their shards. The Windows verdict waits for the publisher, build, coverage shards, coverage report and native tests. The [compiler decision](2026-11-28-typescript-7-native-compiler.md) describes the cost of the second type check. [Benchmark requirements](../../../../benchmarks/AGENTS.md) apply independently of the worker ceiling.
 
+The peak covers full validation. [Draft pull requests](../../../../docs/development.md) defer coverage, web snapshots and Windows diagnostics to reduce repeated work. Benchmarks and Python checks retain early feedback on performance and runtime packaging. GitHub can count skipped jobs as successful, so draft verdicts never use the required Linux or Windows check names. A retry can include only failed jobs and their dependents. The attempt number permits deferred work but cannot establish that every job ran. The ready event therefore starts both full workflows even after a draft rerun. Converting back to draft leaves the current run alone to avoid repeating unchanged work.
+
 ## Alternatives considered
 
 **Keep the serial edges and only raise the guard.** Rejected because the guard is inert at runtime; the queued jobs would still wait for independent jobs to finish.
@@ -28,8 +30,10 @@ Keep dependencies that transfer artifacts or determine the verdict. Linux consum
 
 **Raise the GitHub or Blacksmith runner-concurrency allocation.** Not repository state, and it does not remove dependencies that hide independent work. It remains a separate operator action for pool saturation.
 
-**Drop the ceiling guard.** Rejected because it bounds shared-runner load and makes the workflow topology reviewable; twenty-one is the new planned maximum.
+**Drop the ceiling guard.** Rejected because it bounds shared-runner load and makes the workflow topology reviewable; twenty-two is the planned maximum.
 
 ## Consequences
 
-Independent publish, compatibility, build, and Windows jobs start together, so the check list no longer waits on concurrency-only dependencies. The stated maximum active worker jobs rises to twenty-one, and further additions must update the spec formula and shared-resource rationale. Necessary queues remain for artifact consumers, Python plan and wheel stages, coverage reports, and required verdicts. Queueing caused by actual runner availability is not changed by repository workflow edits.
+The upstream optional Session upgrade report does not run in the community workflows. Use `pnpm run session:upgrades verify` locally to check the catalog.
+
+Independent publish, compatibility, build, and Windows jobs start together, so the check list no longer waits on concurrency-only dependencies. The stated maximum active worker jobs rises to twenty-two, and further additions must update the spec formula and shared-resource rationale. Necessary queues remain for artifact consumers, Python plan and wheel stages, coverage reports, and required verdicts. Queueing caused by actual runner availability is not changed by repository workflow edits.

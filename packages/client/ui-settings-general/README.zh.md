@@ -54,11 +54,11 @@ Web 与桌面端的通用设置底部显示当前发布版本，使用构建注�
 
 桌面端和 Web 的数据分组均默认关闭**分享产品使用统计**。开关跟随当前 Profile 的 `product-analytics.enabled` 值。Host 未提供统计服务时隐藏该开关，设置只读时禁用。切换开关不影响会话反馈。
 
-代码工作工具开关控制 [ui-settings](../ui-settings/README.zh.md#use-this-package) 定义的共享偏好 `ui-settings.enabled`。Web 和桌面端均提供此开关，立即跟随已接受的变更，并在写入完成前禁用重复输入。写入失败时显示本地化的重试提示。开启产品使用统计后，通过此开关做出的变更会经可选的[产品埋点](../product-analytics/README.zh.md)服务报告携带新值的 `code_work_view_toggle`，时间戳取点击时刻。只有改变已知值、且写入后偏好等于所请求值的写入才会报告；请求当前值、原值未知、写入失败以及在其他位置修改偏好均不报告。
+「显示代码工作视图」不影响会话模式的选择。该开关控制 [ui-settings](../ui-settings/README.zh.md#use-this-package) 定义的共享偏好 `ui-settings.enabled`。Web 和桌面端均提供此开关，立即跟随已接受的变更，并在写入完成前禁用重复输入。写入失败时显示本地化的重试提示。开启产品使用统计后，通过此开关做出的变更会经可选的[产品埋点](../product-analytics/README.zh.md)服务报告携带新值的 `code_work_view_toggle`，时间戳取点击时刻。只有改变已知值、且写入后偏好等于所请求值的写入才会报告；请求当前值、原值未知、写入失败以及在其他位置修改偏好均不报告。
 
 「通用」页面渲染 `settings.general.group` 列表，并统一提供标题、适配主题的卡片和间距。分组注册项提供唯一的 `id`、本地化的 `label`（字符串或跟随语言的函数）以及升序排列的 `order`。分组 outlet 或设置行子 outlet 为空时隐藏卡片，但不阻止后续贡献；条件渲染的空行不留下分隔线。每项功能拥有自己的设置行文案、控件和设置写入。
 
-分组组件直接渲染设置行子 outlet 时，页面在每个设置行注册项的最后一个 DOM 根元素上绘制分割线，并清除最后一个非空注册项的底线。返回 `null` 的注册项不产生分割线。插件负责同一注册项内部的布局和分割线，包括 Fragment 的多个根元素；需要自动分割线时应返回元素根节点，而不是纯文本或仅有 portal 的内容。
+分组组件直接渲染设置行子 outlet 时，页面在相邻两个设置行注册项之间绘制一条分割线，并清除每个注册项最后一个 DOM 根元素自带的底线。返回 `null` 的注册项不产生分割线。插件负责同一注册项内部的布局和分割线，包括 Fragment 的多个根元素；需要自动分割线时应返回元素根节点，而不是纯文本或仅有 portal 的内容。
 
 注册到已有分组的设置行 slot 即可选择位置：
 
@@ -115,7 +115,11 @@ ctx.slots.inject('settings.general.group.acme.item', () => ctx.slots.register({
 
 引导账本按升序投影，每次只挂载一个步骤。注册方持有持久化完成状态、能力就绪状态、文案、变更操作与可见包装，因此独立注册的流程无法堆叠，外壳也不会成为第二个配置事实来源。可见步骤自行持有弹窗框架与应用根节点 `inert` 生命周期。
 
-访问控制：设置外壳与 `settings.open` 快捷键只在当前 Peer 可以调用 `settings/describe` 时注册。owner 始终有权限。
+### 从其他插件打开设置
+
+Client 插件使用 ui-settings 提供的共享服务 `settingsNavigation`。调用 `open({ section })` 打开指定的 `settings.section` 分区，也可调用 `open({ sectionId, subsectionId })` 定位到子分区。未知 id 会打开默认分区。
+
+仅当当前 Peer 可以调用 `settings/describe` 时，才注册设置外壳与 `settings.open` 快捷键。导航请求无法绕过权限检查。owner 始终有权限。
 
 -----
 

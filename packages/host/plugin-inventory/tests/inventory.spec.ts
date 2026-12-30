@@ -96,11 +96,11 @@ async function harness(baseUrl?: string): Promise<{
   const ctx = new Context()
   contexts.push(ctx)
   if (baseUrl !== undefined) ctx.baseUrl = baseUrl
-  await ctx.plugin(Loader)
-  await ctx.plugin(StubSubprocessRuntime)
+  await ctx.use(Loader)
+  await ctx.use(StubSubprocessRuntime)
   ctx.loader.builtins.active = activePlugin
   ctx.loader.builtins.pending = pendingPlugin
-  await ctx.plugin(PluginInventoryGateway)
+  await ctx.use(PluginInventoryGateway)
   const inventory = ctx.get('pluginInventory') as PluginInventoryGateway
   return { ctx, inventory, subprocess: ctx.subprocess as StubSubprocessRuntime }
 }
@@ -164,7 +164,7 @@ describe('PluginInventoryGateway', () => {
       expect(readPluginMeta('local-plugin/feature', baseUrl)).toBeUndefined()
     }
     const { ctx, inventory } = await harness(baseUrl)
-    await ctx.plugin(PluginPackages, mode === 'runtime' ? { resolution } : {})
+    await ctx.use(PluginPackages, mode === 'runtime' ? { resolution } : {})
     await ctx.loader.create({ name: 'local-plugin/feature', disabled: true })
     const read = vi.spyOn(ctx.pluginPackages, 'metaOf')
     expect(inventory.quarantineNotice()).toEqual([])
@@ -202,7 +202,7 @@ describe('PluginInventoryGateway', () => {
       expect(readPluginMeta('local-plugin/feature', baseUrl)).toBeUndefined()
     }
     const { ctx, inventory } = await harness(baseUrl)
-    await ctx.plugin(PluginPackages, mode === 'runtime' ? { resolution } : {})
+    await ctx.use(PluginPackages, mode === 'runtime' ? { resolution } : {})
     ctx.provide('agentPresets', {
       compositionInventory: async () => [{
         id: 'local', isDefault: true,
@@ -359,16 +359,16 @@ describe('PluginInventoryGateway', () => {
         return () => { unregister(); dispose() }
       }
     }
-    await ctx.plugin(MemorySessionDataService)
-    await ctx.plugin(SessionProjectionRegistry)
+    await ctx.use(MemorySessionDataService)
+    await ctx.use(SessionProjectionRegistry)
     ctx.provide('agents', { list: () => [] } as never)
-    const presetFiber = ctx.plugin(TestAgentPresetRegistry, { default: 'standard' })
+    const presetFiber = ctx.use(TestAgentPresetRegistry, { default: 'standard' })
     await presetFiber.await()
     await vi.waitFor(() => { expect(projectors).toHaveLength(1) })
     const projector = projectors[0]!
     const agentContext = new Context()
     contexts.push(agentContext)
-    const plugin = vi.spyOn(agentContext, 'plugin')
+    const plugin = vi.spyOn(agentContext, 'use')
     const agent = { ctx: agentContext } as Parameters<ExternalToolProjector>[0]
     for (const tool of ['codex', 'claude-code'] as const) {
       const unmount = projector(agent, tool)
@@ -736,7 +736,7 @@ describe('PluginInventoryGateway', () => {
       writeFileSync(join(dir, 'index.js'), '')
     }
     const { ctx, inventory, subprocess } = await harness(baseUrl)
-    await ctx.plugin(PluginPackages)
+    await ctx.use(PluginPackages)
     expect((await inventory.externalTools()).preinstalledBrowserBackends).toContain('playwright')
     inventory.startInstall({ profile: 'web', packageSpec: `@deepseek-ai/dsh-experimental-browser-use-playwright-mcp@${getDshRuntimeVersion()}`,
       experimentalCapability: 'browser-use-playwright-visible' })

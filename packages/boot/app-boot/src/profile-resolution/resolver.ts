@@ -6,6 +6,7 @@ import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { getEnvironmentData, setEnvironmentData } from 'node:worker_threads'
 import type { ModuleLoaderV1, ModuleLoaderV2, ResolveResult } from '@deepseek-ai/cordis-plugin-loader'
+import { aliasCordisRequest, cordisPackageAlias } from '@deepseek-ai/dsh-official-bundles'
 import { imports as resolvePackageImports, type Package as ResolvePackageManifest } from 'resolve.exports'
 import { INSTALLATION_OWNED_CORE_PACKAGES } from '../installation-owned-core.ts'
 import type { RuntimeResolutionEntry, RuntimeResolution } from '../profile.ts'
@@ -53,11 +54,18 @@ type EsmResolve = (
  * answered below the interception layer. `interception` answers at the interception layer from the
  * entry's declaring manifest; `after` anchors Node's chain above the layer for a CommonJS subpath the
  * entry lacks. `native-after-interception` resumes Node's chain from `parent`: the interception layer for a
- * name without an entry, or the layer above it after an `interception` subpath miss.
+ * name without an entry, or the layer above it after an `interception` subpath miss. A routed `request` replaces
+ * the requested specifier when the entry or binding holds the other name of an aliased Cordis package pair, so
+ * Node looks up the name that the declaring manifest installed.
  */
 type ResolutionRoute =
-  | { readonly kind: 'interception'; readonly entry: RuntimeResolutionEntry; readonly after: string }
-  | { readonly kind: 'native-after-interception'; readonly parent: string }
+  | {
+    readonly kind: 'interception'
+    readonly entry: RuntimeResolutionEntry
+    readonly after: string
+    readonly request?: string
+  }
+  | { readonly kind: 'native-after-interception'; readonly parent: string; readonly request?: string }
   | { readonly kind: 'native'; readonly packageDir?: string }
 
 interface ResolutionRouteState {
@@ -70,7 +78,7 @@ interface ResolutionRouteState {
 interface CommonJsLookup {
   readonly cacheable: boolean
   resolveNative(searchPaths: readonly string[]): string
-  resolveEntry(entry: RuntimeResolutionEntry, after: string): string
+  resolveEntry(entry: RuntimeResolutionEntry, after: string, request: string): string
 }
 
 /** The lookup positions that one interception layer fixes on an importer's ancestor chain. */
@@ -170,6 +178,39 @@ export function barePackageName(request: string): string | undefined {
   if (first < 0) return
   const second = request.indexOf('/', first + 1)
   return second < 0 ? request : request.slice(0, second)
+}
+
+/**
+ * The entry answering a bare request: the entry of its own name, else the entry of the other name of its aliased
+ * Cordis package pair, whose name Node then looks up in place of the requested one.
+ */
+function findEntry(
+  request: string, name: string, resolution: CompiledResolution,
+): { target: CompiledEntry | undefined; routed: { request?: string } } {
+  const own = resolution.entries.get(name)
+  if (own !== undefined) return { target: own, routed: {} }
+  const alias = cordisPackageAlias(name)
+  const target = alias === undefined ? undefined : resolution.entries.get(alias)
+  return target === undefined ? { target, routed: {} } : { target, routed: { request: aliasCordisRequest(request) as string } }
+}
+
+/**
+ * A physical copy of the other name of an aliased Cordis package pair at the first of `searchPaths` holding one, for a
+ * request whose own name has no copy there. Node then looks up the other name from the importer, so both names load
+ * the copy nearest to the importer.
+ */
+function aliasedLocalCandidate(
+  request: string, name: string, parent: string, searchPaths: readonly string[], flavor: 'esm' | 'cjs',
+): ResolutionRouteState | undefined {
+  const alias = cordisPackageAlias(name)
+  if (alias === undefined) return undefined
+  for (const searchPath of searchPaths) {
+    const candidate = localPackageCandidate(searchPath, alias, flavor)
+    if (candidate === undefined) continue
+    const route = { kind: 'native-after-interception' as const, parent, request: aliasCordisRequest(request) as string }
+    return { route, packageDir: candidate }
+  }
+  return undefined
 }
 
 /** The JavaScript and native real paths of an existing directory; none for a directory that no longer exists. */
@@ -495,9 +536,22 @@ class ResolutionRouter {
         rejected.push(`profile resolution: replacing ${JSON.stringify(name)} requires a process restart`)
       }
     }
+    // A request without an entry or local copy of its own name is answered by those of the other name of its aliased
+    // pair, so a successor that gives that name its own entry or local copy changes which package the name loads.
+    for (const [name, next] of entries) {
+      if (this.current.entries.has(name)) continue
+      const alias = cordisPackageAlias(name)
+      const current = alias === undefined ? undefined : this.current.entries.get(alias)
+      if (current !== undefined && current.realDir !== canonicalPath(next.packageDir)) {
+        rejected.push(`profile resolution: replacing ${JSON.stringify(name)} requires a process restart`)
+      }
+    }
     const localPackageNames = new Set(successor.localPackageNames)
     for (const name of localPackageNames) {
-      if (!this.current.localPackageNames.has(name) && this.current.entries.has(name)) {
+      if (this.current.localPackageNames.has(name)) continue
+      const alias = cordisPackageAlias(name)
+      if (this.current.entries.has(name)
+        || (alias !== undefined && (this.current.entries.has(alias) || this.current.localPackageNames.has(alias)))) {
         rejected.push(`profile resolution: overriding ${JSON.stringify(name)} locally requires a process restart`)
       }
     }
@@ -588,9 +642,9 @@ class ResolutionRouter {
 
     if (layer.kind === 'linked') return this.routeLinked(request, name, parent, resolution, flavor, cjs)
 
-    const target = resolution.entries.get(name)
+    const { target, routed } = findEntry(request, name, resolution)
     if (target?.scope === 'installation' && INSTALLATION_OWNED_CORE_PACKAGES.has(name)) {
-      const state: ResolutionRouteState = { route: { kind: 'interception', entry: target, after: layer.after } }
+      const state: ResolutionRouteState = { route: { kind: 'interception', entry: target, after: layer.after, ...routed } }
       if (memo) requests.set(request, state)
       return state
     }
@@ -601,6 +655,13 @@ class ResolutionRouter {
       localSearchPaths.push(searchPath)
       const candidate = localPackageCandidate(searchPath, name, flavor)
       if (candidate !== undefined) candidates.push(candidate)
+    }
+    if (candidates.length === 0) {
+      const aliased = aliasedLocalCandidate(request, name, parent, localSearchPaths, flavor)
+      if (aliased !== undefined) {
+        if (memo) requests.set(request, aliased)
+        return aliased
+      }
     }
     if (candidates.length > 0) {
       if (cjs !== undefined) {
@@ -634,7 +695,7 @@ class ResolutionRouter {
 
     const route: ResolutionRoute = target !== undefined
       && (target.scope === 'installation' || layer.active)
-      ? { kind: 'interception', entry: target, after: layer.after }
+      ? { kind: 'interception', entry: target, after: layer.after, ...routed }
       : { kind: 'native-after-interception', parent: layer.nativeAfter }
     const state: ResolutionRouteState = { route }
     if (route.kind === 'interception' && memo) requests.set(request, state)
@@ -645,19 +706,33 @@ class ResolutionRouter {
     request: string, name: string, parent: string, resolution: CompiledResolution,
     flavor: 'esm' | 'cjs', cjs: CommonJsLookup | undefined,
   ): ResolutionRouteState {
-    const target = resolution.entries.get(name)
-    if (target === undefined) return { route: { kind: 'native' } }
+    const { target, routed } = findEntry(request, name, resolution)
+    const alias = cordisPackageAlias(name)
+    if (target === undefined && alias === undefined) return { route: { kind: 'native' } }
     const ancestors = this.nodeModulePaths(dirname(parent))
     const ancestorSet = new Set(ancestors)
     const searchPaths = flavor === 'esm' ? ancestors : createRequire(parent).resolve.paths(name) as string[]
+    if (target === undefined) {
+      // Without an entry, the nearest physical copy of either name answers the request.
+      for (const searchPath of searchPaths) {
+        if (localPackageCandidate(searchPath, name, flavor) !== undefined) break
+        const aliased = aliasedLocalCandidate(request, name, parent, [searchPath], flavor)
+        if (aliased !== undefined) return aliased
+      }
+      return { route: { kind: 'native' } }
+    }
     for (const searchPath of searchPaths) {
       const directory = dirname(searchPath)
-      if (ancestorSet.has(searchPath) && readPeerNames(directory).has(name)) {
-        const route: ResolutionRoute = { kind: 'interception', entry: target, after: join(dirname(directory), 'package.json') }
+      const peers = ancestorSet.has(searchPath) ? readPeerNames(directory) : undefined
+      if (peers !== undefined && (peers.has(name) || (alias !== undefined && peers.has(alias)))) {
+        const route: ResolutionRoute = {
+          kind: 'interception', entry: target, after: join(dirname(directory), 'package.json'), ...routed,
+        }
         if (cjs === undefined) return { route }
+        const entryRequest = routed.request ?? request
         try {
-          const resolved = cjs.resolveEntry(target, route.after)
-          if (localCandidateOwnsResolution(target.packageDir, resolved, request, name)) {
+          const resolved = cjs.resolveEntry(target, route.after, entryRequest)
+          if (localCandidateOwnsResolution(target.packageDir, resolved, entryRequest, target.name)) {
             return { route, packageDir: target.packageDir, cjs: resolved }
           }
         } catch (error) {
@@ -667,7 +742,11 @@ class ResolutionRouter {
         continue
       }
       const candidate = localPackageCandidate(searchPath, name, flavor)
-      if (candidate === undefined) continue
+      if (candidate === undefined) {
+        const aliased = aliasedLocalCandidate(request, name, parent, [searchPath], flavor)
+        if (aliased !== undefined) return aliased
+        continue
+      }
       if (cjs === undefined) return { route: { kind: 'native', packageDir: candidate }, packageDir: candidate }
       try {
         const resolved = cjs.resolveNative([searchPath])
@@ -705,16 +784,24 @@ class ResolutionRouter {
     const name = barePackageName(request)
     const { layer, parent } = parentRoutes
     if (name === undefined || layer.kind !== 'profile' || !resolution.profile.includes(parent)) return undefined
-    const bundleDir = resolution.bundlePlugins.get(name)
+    // A row naming the other name of an aliased pair resolves as the name the bundle declared.
+    const alias = resolution.bundlePlugins.has(name) ? undefined : cordisPackageAlias(name)
+    const bundleDir = resolution.bundlePlugins.get(alias ?? name)
     if (bundleDir === undefined) return undefined
+    const bundleRequest = alias === undefined ? request : aliasCordisRequest(request) as string
     // The row resolves again as an import of the bundle it is bound to. The importer is the bundle's real manifest:
     // the source launcher maps a workspace package to its sources only for an importer outside node_modules.
     const bundle = join(canonicalPath(bundleDir), 'package.json')
-    const imported = this.routeUrl(request, pathToFileURL(bundle).href)
+    const imported = this.routeUrl(bundleRequest, pathToFileURL(bundle).href)
     // Where the bundle's own import continues natively, Node continues from the bundle, not from the profile directory.
-    const state: ResolutionRouteState = imported === undefined || imported.route.kind === 'native'
-      ? { route: { kind: 'native-after-interception', parent: bundle } }
-      : imported
+    let state: ResolutionRouteState
+    if (imported === undefined || imported.route.kind === 'native') {
+      state = { route: { kind: 'native-after-interception', parent: bundle, ...alias === undefined ? {} : { request: bundleRequest } } }
+    } else if (alias === undefined || imported.route.request !== undefined) {
+      state = imported
+    } else {
+      state = { route: { ...imported.route, request: bundleRequest } }
+    }
     parentRoutes.requests.set(request, state)
     return state
   }
@@ -760,7 +847,9 @@ class ResolutionRouter {
     } catch {
       return undefined
     }
-    const found = nativePackageDir(parent, name)
+    const found = nativePackageDir(parent, state?.route.kind === 'native-after-interception' && state.route.request !== undefined
+      ? barePackageName(state.route.request) as string
+      : name)
     if (state !== undefined && found !== undefined) state.packageDir = found
     return found
   }
@@ -903,13 +992,14 @@ export function installRuntimeInterception(
         return result
       }
       const routedParent = pathToFileURL(route.kind === 'interception' ? route.entry.declarer : route.parent).href
+      const routedRequest = route.request ?? request
       const previous = delegatedEsm
-      delegatedEsm = { parent: routedParent, request }
+      delegatedEsm = { parent: routedParent, request: routedRequest }
       const restoreImporter = (error: unknown): never => throwWithImporter(error, routedParent, parent)
       try {
         let result: ResolveResult | Promise<ResolveResult>
         try {
-          result = native(request, routedParent, attributes)
+          result = native(routedRequest, routedParent, attributes)
         } catch (error) {
           return restoreImporter(error)
         }
@@ -985,15 +1075,16 @@ export function installRuntimeInterception(
     parent: CommonJsParent, main: boolean, options?: CommonJsOptions,
   ): string => {
     const anchor = routed.kind === 'interception' ? routed.entry.declarer : routed.parent
+    const routedRequest = routed.request ?? request
     const synthetic = new cjs(anchor)
     // Late parent assignment preserves Node's require stack without publishing this routing anchor in parent.children.
     synthetic.parent = parent
     synthetic.filename = anchor
     synthetic.paths = routed.kind === 'interception'
-      ? packageSearchPaths(routed.entry, request, cjs)
+      ? packageSearchPaths(routed.entry, routedRequest, cjs)
       : cjs._nodeModulePaths(dirname(anchor))
     try {
-      return originalFilename.call(cjs, request, synthetic, main, options)
+      return originalFilename.call(cjs, routedRequest, synthetic, main, options)
     } catch (error) {
       return throwWithoutCjsAnchor(error, anchor)
     }
@@ -1013,15 +1104,15 @@ export function installRuntimeInterception(
     target: { specifier: string; parentURL: string }, conditions: Iterable<string>,
   ): string => {
     const state = router.routeUrl(target.specifier, target.parentURL)
-    const resolveFrom = (parentURL: string): string => fileURLToPath(esmDefaultResolve(
-      target.specifier, { parentURL, conditions: [...conditions] },
+    const resolveFrom = (parentURL: string, specifier = target.specifier): string => fileURLToPath(esmDefaultResolve(
+      specifier, { parentURL, conditions: [...conditions] },
     ).url)
     /* v8 ignore next -- the target manifest was found inside the established profile scope */
     if (state === undefined) return resolveFrom(target.parentURL)
     if (state.route.kind === 'native') return resolveFrom(target.parentURL)
     const route = state.route
-    if (route.kind === 'native-after-interception') return resolveFrom(pathToFileURL(route.parent).href)
-    return resolveFrom(pathToFileURL(route.entry.declarer).href)
+    if (route.kind === 'native-after-interception') return resolveFrom(pathToFileURL(route.parent).href, route.request)
+    return resolveFrom(pathToFileURL(route.entry.declarer).href, route.request)
   }
   const wrappedFilename: CommonJsModule['_resolveFilename'] = (request, parent, main, options) => {
     if (delegatedCjs || !parent?.filename || options?.paths !== undefined) {
@@ -1033,10 +1124,10 @@ export function installRuntimeInterception(
     const state = router.routePath(request, parentFilename, {
       cacheable,
       resolveNative: searchPaths => resolveNativeCjs(request, searchPaths, parent, parentFilename, main, options?.conditions),
-      resolveEntry: (entry, after) => {
+      resolveEntry: (entry, after, entryRequest) => {
         delegatedCjs++
         try {
-          return resolveRoutedCjs(request, { kind: 'interception', entry, after }, parent, main, routedOptions)
+          return resolveRoutedCjs(entryRequest, { kind: 'interception', entry, after }, parent, main, routedOptions)
         } finally {
           delegatedCjs--
         }

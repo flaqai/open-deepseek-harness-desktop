@@ -25,11 +25,10 @@ async function reachable(scaffold: WebScaffold, agent: Agent): Promise<string[]>
 
 // This fixture exercises the macOS provider’s permission setup.
 it.skipIf(process.platform !== 'darwin').each([
-  { selectedDefault: undefined, codingTools: false, script: false },
-  { selectedDefault: undefined, codingTools: true, script: false },
-  { selectedDefault: 'minimal', codingTools: true, script: false },
-  { selectedDefault: undefined, codingTools: true, script: true },
-] as const)('preserves Coding Tools=$codingTools and default=$selectedDefault and Script=$script across CUA toggles', async ({ selectedDefault, codingTools, script }) => {
+  { selectedDefault: 'ptc', codingTools: false },
+  { selectedDefault: undefined, codingTools: true },
+  { selectedDefault: 'chat', codingTools: true },
+] as const)('preserves Coding Tools=$codingTools and default=$selectedDefault across CUA toggles', async ({ selectedDefault, codingTools }) => {
   const directory = await mkdtemp(join(tmpdir(), 'cua-optin-web-'))
   let ownedScaffold: WebScaffold | undefined
   let browser: Browser | undefined
@@ -37,13 +36,11 @@ it.skipIf(process.platform !== 'darwin').each([
     const patch = join(directory, 'native-fixture.yml')
     // Permission inspection fails against this non-helper executable; activation still permits dismissing setup.
     await writeFile(patch, JSON.stringify([{ id: 'cua-macos', config: { helperPath: process.execPath } }]))
-    // Explicit one-shot profiles retain their execution mode across bundle activation.
+    // Explicit runtime configuration overrides survive bundle activation.
     const defaults = join(directory, 'ptc-defaults')
     await mkdir(defaults)
     await writeFile(join(defaults, 'package.json'), JSON.stringify({ name: 'cua-ptc-defaults', version: '1.0.0', dsh: { bundle: { patch: 'cordis.patch.yml' } } }))
-    await writeFile(join(defaults, 'cordis.patch.yml'), script
-      ? '- id: ptc-runtime\n  config:\n    executionMode: vm-script\n    scriptPersistence: false\n'
-      : '- id: ptc-runtime\n  config:\n    executionMode: per-call\n')
+    await writeFile(join(defaults, 'cordis.patch.yml'), '- id: ptc-runtime\n  config:\n    timeoutMs: 90000\n')
     const harnessHome = join(directory, 'home')
     const scaffold = ownedScaffold = await launchWebScaffold({
       profile: { packages: [{ dir: defaults, enabled: true }] },
@@ -75,7 +72,7 @@ it.skipIf(process.platform !== 'darwin').each([
     expect(originalRuntimeFiber).toBeDefined()
     const originalRuntime = scaffold.ctx.ptcRuntime
     expect(scaffold.ctx.agentPresets.defaultId).toBe(initialDefault)
-    expect(originalRuntime.programFormat).toBe(script ? 'script' : 'function-body')
+    expect(originalRuntime.programFormat).toBe('scoped-repl')
     expect(scaffold.ctx.get('computerUse')).toBeUndefined()
     const profileManifest = () => readProfileManifest('scaffold', join(scaffold.harnessHome, 'profiles/scaffold'))
     const initialManifest = profileManifest()
@@ -97,8 +94,8 @@ it.skipIf(process.platform !== 'darwin').each([
     expect(profileManifest()).toEqual(initialManifest)
     const hero = itemDetail.locator(':scope > div').first()
     expect(await hero.getByText('实验性', { exact: true }).count()).toBe(0)
-    expect(await hero.textContent()).not.toContain('将 PTC 模式改为可持久化')
-    expect(await hero.textContent()).not.toContain('请切换到 PTC 模式')
+    expect(await hero.textContent()).not.toContain('将智能体模式改为可持久化')
+    expect(await hero.textContent()).not.toContain('请切换到智能体模式')
     expect(await hero.textContent()).toContain('允许智能体直接操作电脑上的应用程序。')
     expect(await hero.textContent()).not.toContain('helper')
     expect(await hero.textContent()).not.toContain('Swift')
@@ -106,15 +103,15 @@ it.skipIf(process.platform !== 'darwin').each([
     expect(scaffold.ctx.agents.get(originalAgent.id) === originalAgent).toBe(true)
     expect(scaffold.ctx.agents.get(ptcAgent.id) === ptcAgent).toBe(true)
     expect(scaffold.ctx.agentPresets.composedPreset(originalAgent.ctx)).toBe(initialDefault)
-    expect((await reachable(scaffold, originalAgent)).includes('cua')).toBe(false)
-    expect((await reachable(scaffold, originalAgent)).includes('cua_run_code')).toBe(true)
+    expect((await reachable(scaffold, originalAgent)).includes('cua')).toBe(initialDefault === 'ptc')
+    expect((await reachable(scaffold, originalAgent)).includes('cua_run_code')).toBe(initialDefault === 'standard')
     expect((await reachable(scaffold, ptcAgent)).includes('cua_run_code')).toBe(false)
     expect((await reachable(scaffold, ptcAgent)).includes('cua')).toBe(true)
     expect((await scaffold.ctx.systemPrompt.assemble({ scope: ptcAgent })).tools.map(tool => tool.name)).toEqual(['run_code'])
-    for (const preset of ['ptc', 'standard', 'ptc', initialDefault]) {
+    for (const preset of ['ptc', 'standard', 'minimal', 'ptc', initialDefault]) {
       await scaffold.ctx.agentPresets.select(originalAgent, preset)
       expect((await reachable(scaffold, originalAgent)).includes('cua')).toBe(preset === 'ptc')
-      expect((await reachable(scaffold, originalAgent)).includes('cua_run_code')).toBe(preset !== 'ptc')
+      expect((await reachable(scaffold, originalAgent)).includes('cua_run_code')).toBe(preset === 'standard')
     }
     const child = await scaffold.ctx.agents.create({
       sessionId: brandString<SessionId>('cua-child'),
@@ -125,7 +122,8 @@ it.skipIf(process.platform !== 'darwin').each([
     expect(scaffold.ctx.tools.getAll(child.agent).some(tool => tool.name === 'cua')).toBe(false)
     expect(scaffold.ctx.agentPresets.defaultId).toBe(initialDefault)
     expect(runtimeFiber() === originalRuntimeFiber).toBe(true)
-    expect(scaffold.ctx.ptcRuntime.programFormat).toBe(script ? 'script' : 'function-body')
+    expect(scaffold.ctx.ptcRuntime.programFormat).toBe('scoped-repl')
+    expect(scaffold.ctx.ptcRuntime.resolve({ program: '1', bindings: [] }).timeoutMs).toBe(90_000)
     await setup.waitFor()
     expect(await setup.getByText('“自动电脑操作”已开启，但暂时无法检查系统权限。请前往插件详情页查看详情并重试。', { exact: true }).count()).toBe(1)
     await setup.getByRole('button', { name: '稍后', exact: true }).click()
@@ -133,12 +131,11 @@ it.skipIf(process.platform !== 'darwin').each([
     const saved = await readFile(settingsPath, 'utf8')
     expect(parseEntryYaml(saved)).toContainEqual(expect.objectContaining({ id: 'ui-cua', config: expect.objectContaining({ enabled: true }) as object }))
     expect(scaffold.ctx.settings.describe().find(row => row.ns === 'ui-settings')?.value).toMatchObject({ enabled: codingTools })
-    expect(saved).not.toContain('executionMode:')
     if (selectedDefault === undefined) {
       expect(parseEntryYaml(saved)).not.toEqual(expect.arrayContaining([expect.objectContaining({ id: 'agent-preset-registry' })]))
     } else {
       expect(parseEntryYaml(saved)).toEqual(expect.arrayContaining([
-        expect.objectContaining({ id: 'agent-preset-registry', config: { default: 'standard', selectedDefault } }),
+        expect.objectContaining({ id: 'agent-preset-registry', config: { default: 'standard', legacyEnabled: true, selectedDefault } }),
       ]))
     }
     const freshDefault = (await scaffold.ctx.agents.create({
@@ -146,8 +143,8 @@ it.skipIf(process.platform !== 'darwin').each([
       setup: async (ctx) => { await scaffold.ctx.agentPresets.mount(ctx) },
     })).agent
     expect(scaffold.ctx.agentPresets.composedPreset(freshDefault.ctx)).toBe(initialDefault)
-    expect((await reachable(scaffold, freshDefault)).includes('cua')).toBe(false)
-    expect((await reachable(scaffold, freshDefault)).includes('cua_run_code')).toBe(true)
+    expect((await reachable(scaffold, freshDefault)).includes('cua')).toBe(initialDefault === 'ptc')
+    expect((await reachable(scaffold, freshDefault)).includes('cua_run_code')).toBe(initialDefault === 'standard')
     const fresh = (await scaffold.ctx.agents.create({
       sessionId: brandString<SessionId>('cua-new-ptc'),
       setup: async (ctx) => { await scaffold.ctx.agentPresets.mount(ctx, 'ptc') },
@@ -158,13 +155,11 @@ it.skipIf(process.platform !== 'darwin').each([
     const preview = detail.getByRole('img', { name: '允许智能体直接操作电脑上的应用程序。' })
     await preview.waitFor()
     const stage = preview.locator('..')
-    const corners = await stage.evaluate((element) => {
-      const style = getComputedStyle(element)
-      return { radius: style.borderRadius, expected: style.getPropertyValue('--dsw-radius-xl').trim() }
-    })
-    expect(corners.radius).toBe(corners.expected)
+    const radius = await stage.evaluate(element => (s => s.borderRadius.replace(/\d+(?:\.\d+)?px/g, v => `${Math.round(parseFloat(v) / Number(s.getPropertyValue('--dsw-corner-radius-scale') || 1) * 100) / 100}px`))(getComputedStyle(element)))
+    expect(radius).toBe('14px')
     const guidance = plugins.locator('[data-cua-guidance]')
     await guidance.getByText(/请确保目标应用允许自动化操作，并注意操作风险/).waitFor()
+    await guidance.getByText(/操作已授权的应用.*建议使用智能体模式.*设置 → 会话模式/).waitFor()
     expect(await guidance.textContent()).not.toContain('helperPath')
     expect(await detail.textContent()).not.toContain('PTC')
     toggle = detailToggle

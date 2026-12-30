@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
-import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { createTestAgent, mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
 import type { SessionId, Session, SessionEvent } from '@deepseek-ai/dsh-session'
 import SubagentRuntime from '../src/index.ts'
 import * as SubagentSpawn from '@deepseek-ai/dsh-subagent-spawn-in-process'
@@ -17,12 +17,12 @@ it.each([false, true])('settles an activation after factory unload with queue-cl
   const flushing = Promise.withResolvers<undefined>()
   try {
     await mountAgentLoopTestDependencies(ctx)
-    const loop = await ctx.plugin(AgentLoop, {})
+    const loop = await ctx.use(AgentLoop, {})
     await mountWorkingDirectoryFixture(ctx)
-    await ctx.plugin(SubagentRuntime)
-    await ctx.plugin(SubagentSpawn, { providerName: 'spawn' })
+    await ctx.use(SubagentRuntime)
+    await ctx.use(SubagentSpawn, { providerName: 'spawn' })
     ctx.llm.registerAdapter(['mock'], new MockAdapter([textResponse('answer')]))
-    const parent = await ctx.agentLoop.create(brandString<SessionId>('factory-unload-parent'), { provider: 'mock', model: 'mock' })
+    const parent = await createTestAgent(ctx, brandString<SessionId>('factory-unload-parent'), { provider: 'mock', model: 'mock' })
     ctx.on('session/flush', async (session) => {
       if (session.header.origin !== 'subagent') return
       flushing.resolve(undefined)

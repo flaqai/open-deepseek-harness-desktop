@@ -49,7 +49,7 @@ describe('HTML registration', () => {
       bind: () => (key: keyof typeof en) => en[key],
       register: (name: string, value: unknown) => { dictionaries.set(name, value); return () => { dictionaries.delete(name) } },
     } as never)
-    const fiber = ctx.plugin({ inject: ['configForms'], apply })
+    const fiber = ctx.use({ inject: ['configForms'], apply })
     dispose = async () => { await fiber.dispose() }
     await fiber.await()
     expect(registry.candidates('INDEX.HTM').map(entry => entry.id)).toEqual([HTML_BODY_ID])
@@ -63,12 +63,14 @@ describe('HTML registration', () => {
     expect(typeof injected?.readRelated).toBe('function')
     const signal = new AbortController().signal
     await injected?.readRelated('dsh-resource://file/session/explicit-session/sub/index.html', '../app.js', signal)
-    expect(readRelated).toHaveBeenLastCalledWith('explicit-session', '../app.js', { baseFile: 'sub/index.html' }, signal)
+    expect(readRelated).toHaveBeenLastCalledWith('explicit-session', { path: '../app.js' }, { baseFile: 'sub/index.html' }, signal)
     await injected?.readRelated(sessionFileAddress('absolute-session', '/workspace/index.html'), './app.js', signal)
-    expect(readRelated).toHaveBeenLastCalledWith('absolute-session', './app.js', { baseFile: '/workspace/index.html' }, signal)
+    expect(readRelated).toHaveBeenLastCalledWith('absolute-session', { path: './app.js' }, { baseFile: '/workspace/index.html' }, signal)
+    await injected?.readRelated(sessionFileAddress('remote-session', '/srv/app/index.html', 'dev-01'), './app.js', signal)
+    expect(readRelated).toHaveBeenLastCalledWith('remote-session', { hostId: 'dev-01', path: './app.js' }, { baseFile: '/srv/app/index.html' }, signal)
     expect(() => injected?.readRelated('dsh-resource://file/absolute/workspace/index.html', './app.js', signal))
       .toThrow('not a session file address')
-    expect(readRelated).toHaveBeenCalledTimes(2)
+    expect(readRelated).toHaveBeenCalledTimes(3)
     await dispose()
     expect(registry.getSnapshot()).toEqual([])
     expect(bodies.size).toBe(0)

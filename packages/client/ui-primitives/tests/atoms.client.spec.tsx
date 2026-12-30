@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { createRef, useState } from 'react'
+import { createRef, useLayoutEffect, useState } from 'react'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { Button, ConnectionIndicator, Input, Menu, MenuItemButton, Modal, Pill } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, ConnectionIndicator, Input, Menu, MenuItemButton, Modal, Pill, RiskConfirmation } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { POINTER_GRACE_MS } from '../src/client/pointer-grace.ts'
 import { focusWithoutRing } from '../src/client/focus.ts'
 import buttonCss from '../src/client/Button.module.css'
@@ -471,6 +471,63 @@ describe('Menu', () => {
     expect(document.activeElement).toBe(trigger)
   })
 
+  describe('with autoFocus rows that arrive after the menu opens', () => {
+    const loading = [{ id: 'loading', label: 'Loading', disabled: true }]
+    const loaded = [{ id: 'bash', label: 'bash' }, { id: 'zsh', label: 'zsh' }]
+    /** `onLoaded` runs in the commit that adds the rows, before the menu's own focus effect. */
+    function LateRows({ rows, onLoaded, ignoreClose = false }: {
+      readonly rows: typeof loading | typeof loaded
+      readonly onLoaded?: () => void
+      readonly ignoreClose?: boolean
+    }) {
+      const [open, setOpen] = useState(false)
+      useLayoutEffect(() => { if (rows === loaded) onLoaded?.() }, [rows])
+      return <Menu open={open} autoFocus items={rows} onClose={() => { if (!ignoreClose) setOpen(false) }}
+        anchor={<button type="button" onClick={() => { setOpen(true) }}>shells</button>} />
+    }
+    const openMenu = (): HTMLElement => {
+      const trigger = screen.getByRole('button', { name: 'shells' })
+      act(() => { trigger.focus() })
+      fireEvent.click(trigger)
+      return trigger
+    }
+
+    it('focuses the first row when the rows arrive', () => {
+      const { rerender } = render(<LateRows rows={loading} />)
+      const trigger = openMenu()
+      expect(document.activeElement).toBe(trigger)
+      rerender(<LateRows rows={loaded} />)
+      expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'bash' }))
+    })
+
+    it.each([
+      { name: 'Escape', init: { key: 'Escape' } },
+      { name: 'Shift+Tab', init: { key: 'Tab', shiftKey: true } },
+    ])('keeps focus on the trigger when $name closes the menu before the rows take focus, then focuses them on reopening', ({ init }) => {
+      // Testing Library's fireEvent would flush the pending focus effect before the key.
+      const press = (): void => {
+        document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true }))
+      }
+      const { rerender } = render(<LateRows rows={loading} onLoaded={press} />)
+      const trigger = openMenu()
+      rerender(<LateRows rows={loaded} onLoaded={press} />)
+      expect(screen.queryByRole('menu')).toBeNull()
+      expect(document.activeElement).toBe(trigger)
+
+      openMenu()
+      expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'bash' }))
+    })
+
+    it('focuses late rows when the owner keeps the menu open after Escape', () => {
+      const { rerender } = render(<LateRows rows={loading} ignoreClose />)
+      const trigger = openMenu()
+      fireEvent.keyDown(trigger, { key: 'Escape' })
+      expect(document.activeElement).toBe(trigger)
+      rerender(<LateRows rows={loaded} ignoreClose />)
+      expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'bash' }))
+    })
+  })
+
   it('walks the list with the arrows without autoFocus, wrapping at both ends', () => {
     const onClose = vi.fn()
     const rows = [
@@ -920,6 +977,61 @@ describe('Modal', () => {
     expect((screen.getByRole('dialog').previousElementSibling as HTMLElement).style.backdropFilter).toBe('none')
     expect(screen.getByText('Custom body')).toBeDefined()
     expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('renders RiskConfirmation optional middle content and remember checkbox without unlocking confirm', () => {
+    const onConfirm = vi.fn()
+    const onCancel = vi.fn()
+    const onAck = vi.fn()
+    const onRemember = vi.fn()
+    const view = render(
+      <RiskConfirmation
+        open
+        title="Enable mode?"
+        description="Runs without a sandbox."
+        acknowledgeLabel="I understand"
+        remember={{ label: 'Don’t ask again', checked: false, onChange: onRemember }}
+        cancelLabel="Cancel"
+        closeLabel="Close"
+        confirmLabel="Enable"
+        acknowledged={false}
+        onAcknowledgedChange={onAck}
+        onCancel={onCancel}
+        onConfirm={onConfirm}
+      >
+        <div data-testid="middle-slot">Custom detail</div>
+      </RiskConfirmation>,
+    )
+    expect(screen.getByTestId('middle-slot').textContent).toBe('Custom detail')
+    const confirm = screen.getByRole<HTMLButtonElement>('button', { name: 'Enable' })
+    expect(confirm.disabled).toBe(true)
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Don’t ask again' }))
+    expect(onRemember).toHaveBeenCalledExactlyOnceWith(true)
+    expect(confirm.disabled).toBe(true)
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'I understand' }))
+    expect(onAck).toHaveBeenCalledExactlyOnceWith(true)
+
+    view.rerender(
+      <RiskConfirmation
+        open
+        title="Enable mode?"
+        description="Runs without a sandbox."
+        acknowledgeLabel="I understand"
+        cancelLabel="Cancel"
+        closeLabel="Close"
+        confirmLabel="Enable"
+        acknowledged
+        onAcknowledgedChange={onAck}
+        onCancel={onCancel}
+        onConfirm={onConfirm}
+      />,
+    )
+    expect(screen.queryByRole('checkbox', { name: 'Don’t ask again' })).toBeNull()
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Enable' }).disabled).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Enable' }))
+    expect(onConfirm).toHaveBeenCalledOnce()
   })
 })
 

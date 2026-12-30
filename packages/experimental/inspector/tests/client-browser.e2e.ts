@@ -119,9 +119,9 @@ describe.skipIf(!built)('Inspector built Client in Chromium', () => {
   it('preserves Chrome node identities across recursive and shallower Cordis expansion', async (test) => {
     const host = new Context()
     test.onTestFinished(async () => { await host.fiber.dispose() })
-    const outer = await host.plugin({
+    const outer = await host.use({
       name: 'browser-tree-outer',
-      apply(ctx: Context) { ctx.plugin({ name: 'browser-tree-inner', apply() {} }) },
+      apply(ctx: Context) { ctx.use({ name: 'browser-tree-inner', apply() {} }) },
     })
     inspector = await startInspector({ port: 0, captureFetch: false, startupTimeoutMs: test.task.timeout })
     const stopObserving = publishCordisTree(host, inspector.source, { maxNodes: 100, maxBytes: 64 * 1024 })
@@ -139,7 +139,7 @@ describe.skipIf(!built)('Inspector built Client in Chromium', () => {
       const model = SDK.TargetManager.TargetManager.instance().models(SDK.DOMModel.DOMModel)[0]
       const host = model.existingDocument().children()[0]
       const root = host.children()[0]
-      const outer = root.children().find(node => node.getAttribute('uid') === ${JSON.stringify(String(outer.uid))})
+      const outer = root.children().find(node => node.getAttribute('uid') === ${JSON.stringify(String(outer.id))})
       const before = outer.children()
       await host.getSubtree(100, true)
       const owned = outer.children()?.[0]

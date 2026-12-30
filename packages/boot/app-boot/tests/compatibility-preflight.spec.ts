@@ -62,7 +62,7 @@ export function apply() { record('apply:${name}') }
   async function run(patches: PatchOptions[], packages = false): Promise<string[]> {
     ctx = await boot('preflight', configPath, patches, async (host) => {
       host.provide('profileContext', profile)
-      if (packages) await host.plugin(PluginPackages)
+      if (packages) await host.use(PluginPackages)
       host.logger.exporter({ levels: { default: 3 }, export(message) {
         if (message.type === 'warn' || message.type === 'error') warnings.push(String(message.args[0]))
       } })
@@ -260,6 +260,27 @@ describe('manifest resolution', () => {
     expect(rows[0]?.disabled).toBeUndefined()
   })
 
+  it.each(['@deepseek-ai/cordis-plugin-include', '@cordisjs/include'])(
+    'checks the rows that an Include row named %s reaches',
+    (name) => {
+      const f = fixture()
+      f.plugin('denied-plugin', { peer: '^9.0.0' })
+      const list = join(f.dir, 'denied.cordis.yml')
+      writeFileSync(list, JSON.stringify([{ id: 'denied', name: 'denied-plugin' }]))
+      const rows = prepareProfileEntries(context(f), [{ id: 'row', name, config: { path: pathToFileURL(list).href } }],
+        pathToFileURL(f.dir).href + '/')
+      expect(rows[0]?.disabled).toBe(true)
+    },
+  )
+
+  it.each(['@deepseek-ai/cordis-plugin-group', '@cordisjs/group'])('checks the rows of a group row named %s', (name) => {
+    const f = fixture()
+    f.plugin('denied-plugin', { peer: '^9.0.0' })
+    const rows = prepareProfileEntries(context(f), [{ id: 'row', name, config: [{ id: 'denied', name: 'denied-plugin' }] }],
+      pathToFileURL(f.dir).href + '/')
+    expect((rows[0]?.config as { disabled?: boolean }[])[0]?.disabled).toBe(true)
+  })
+
   it('leaves an Include whose file is not an entry list undecided', () => {
     const f = fixture()
     const mapping = join(f.dir, 'mapping.cordis.yml')
@@ -356,7 +377,7 @@ describe('manifest resolution', () => {
     const provider = { id: registry.id + '-provider', name: '@deepseek-ai/dsh-experimental-computer-use-cua-driver-' + backend }
     const insert = [official, registry, provider]
     f.plugin(registry.name)
-    await ctx.plugin(PluginPackages)
+    await ctx.use(PluginPackages)
     // The test runner can expose every workspace through NODE_PATH.
     const resolve = ctx.pluginPackages.packageOf.bind(ctx.pluginPackages)
     const lookup = vi.spyOn(ctx.pluginPackages, 'packageOf')
@@ -480,7 +501,7 @@ export function apply() {
       const context: ProfileContext = { ...f.profile, name: 'web', dir: profileDir, installAnchor }
       const ctx = await boot('dsh', join(profileDir, 'cordis.yml'), patches(), async (host) => {
         host.provide('profileContext', context)
-        await host.plugin(PluginPackages, { resolution })
+        await host.use(PluginPackages, { resolution })
       })
       return { ctx, computed }
     }

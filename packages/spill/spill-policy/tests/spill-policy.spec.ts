@@ -38,7 +38,7 @@ import SandboxPolicy from '@deepseek-ai/dsh-sandbox-policy'
 import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
 import SessionProjections from '@deepseek-ai/dsh-session-projection'
 
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     'test': { kind: 'test' } & ContextFormed
   }
@@ -46,21 +46,20 @@ declare module '@deepseek-ai/dsh-llm' {
 
 /** Node runtime program formats each `run_code` case runs under; `complete` renders a statement producing the program value. */
 const PTC_MODES = [
-  { mode: 'per-call', config: { executionMode: 'per-call' }, complete: (expression: string) => `return ${expression}` },
-  { mode: 'scoped REPL', config: { executionMode: 'persistent-in-memory', replScoped: true }, complete: (expression: string) => expression },
+  { mode: 'scoped REPL', config: {}, complete: (expression: string) => expression },
 ] as const satisfies readonly { mode: string; config: NodeRuntimeConfig; complete: (expression: string) => string }[]
 type PtcMode = typeof PTC_MODES[number]
 
 async function mountRuntime(ctx: Context, mode: PtcMode, config: NodeRuntimeConfig = {}): Promise<void> {
   onTestFinished(async () => { await ctx.fiber.dispose() })
-  if (!ctx.get('sessions')) await ctx.plugin(SessionStore)
+  if (!ctx.get('sessions')) await ctx.use(SessionStore)
   provideWorkingDirectoryFixture(ctx)
-  if (!ctx.get('fs')) await ctx.plugin(FileSystem)
-  if (!ctx.get('subprocess')) await ctx.plugin(Subprocess)
-  if (!ctx.get('sandbox')) await ctx.plugin(Sandbox, {})
-  if (!ctx.get('sessionProjections')) await ctx.plugin(SessionProjections)
-  if (!ctx.get('sandboxPolicy')) await ctx.plugin(SandboxPolicy, { mode: 'danger-full-access' })
-  await ctx.plugin(NodeRuntime, { ...mode.config, ...config })
+  if (!ctx.get('fs')) await ctx.use(FileSystem)
+  if (!ctx.get('subprocess')) await ctx.use(Subprocess)
+  if (!ctx.get('sandbox')) await ctx.use(Sandbox, {})
+  if (!ctx.get('sessionProjections')) await ctx.use(SessionProjections)
+  if (!ctx.get('sandboxPolicy')) await ctx.use(SandboxPolicy, { mode: 'danger-full-access' })
+  await ctx.use(NodeRuntime, { ...mode.config, ...config })
 }
 
 async function observedAgent(ctx: Context, id: string, observe: (type: string, data: unknown) => void) {
@@ -115,20 +114,20 @@ async function setup(
   config: SpillPolicy.Config,
   withSpill = true,
   beforePolicy?: (ctx: Context) => void,
-): Promise<{ ctx: Context; spill?: StubStore; fiber: Awaited<ReturnType<Context['plugin']>> }> {
+): Promise<{ ctx: Context; spill?: StubStore; fiber: Awaited<ReturnType<Context['use']>> }> {
   const ctx = new Context()
-  await ctx.plugin(PersistedSessionDataService)
-  await ctx.plugin(SessionProjections)
-  await ctx.plugin(SystemPrompt)
-  await ctx.plugin(ToolRuntime)
-  await ctx.plugin(NativeToolRegistry)
+  await ctx.use(PersistedSessionDataService)
+  await ctx.use(SessionProjections)
+  await ctx.use(SystemPrompt)
+  await ctx.use(ToolRuntime)
+  await ctx.use(NativeToolRegistry)
   let spill: StubStore | undefined
   if (withSpill) {
-    await ctx.plugin(StubStore)
+    await ctx.use(StubStore)
     spill = ctx.spillStore as StubStore
   }
   beforePolicy?.(ctx)
-  const fiber = await ctx.plugin(SpillPolicy, config)
+  const fiber = await ctx.use(SpillPolicy, config)
   return { ctx, fiber, ...spill ? { spill } : {} }
 }
 
@@ -238,13 +237,13 @@ describe('oversized plain-text replacement', () => {
 describe.each(PTC_MODES)('outer PTC mode failure capture ($mode)', (mode) => {
   it('spills a failure after output truncation through the ordinary outer-result policy', async () => {
     const ctx = new Context()
-    await ctx.plugin(PersistedSessionDataService)
-    await ctx.plugin(SessionProjections)
-    await ctx.plugin(SystemPrompt)
-    await ctx.plugin(ToolRuntime)
-    await ctx.plugin(PtcToolRegistry)
-    await ctx.plugin(StubStore)
-    await ctx.plugin(SpillPolicy, { maxInlineTokens: 64 })
+    await ctx.use(PersistedSessionDataService)
+    await ctx.use(SessionProjections)
+    await ctx.use(SystemPrompt)
+    await ctx.use(ToolRuntime)
+    await ctx.use(PtcToolRegistry)
+    await ctx.use(StubStore)
+    await ctx.use(SpillPolicy, { maxInlineTokens: 64 })
     await mountRuntime(ctx, mode, { maxOutputBytes: 500 })
     const events: unknown[] = []
     const agent = await observedAgent(ctx, 'code-spill', (_type: string, data: unknown) => { events.push(data) })
@@ -286,13 +285,13 @@ describe.each(PTC_MODES)('the durable dispatch-log arm ($mode)', (mode) => {
   /** Boot code mode + the policy + the Node runtime; run one program via the real bridge. */
   async function runCodeWith(program: string, maxInlineTokens: number, extraTools: ToolDefinition[] = []) {
     const ctx = new Context()
-    await ctx.plugin(PersistedSessionDataService)
-    await ctx.plugin(SessionProjections)
-    await ctx.plugin(SystemPrompt)
-    await ctx.plugin(ToolRuntime)
-    await ctx.plugin(PtcToolRegistry)
-    await ctx.plugin(StubStore)
-    await ctx.plugin(SpillPolicy, { maxInlineTokens })
+    await ctx.use(PersistedSessionDataService)
+    await ctx.use(SessionProjections)
+    await ctx.use(SystemPrompt)
+    await ctx.use(ToolRuntime)
+    await ctx.use(PtcToolRegistry)
+    await ctx.use(StubStore)
+    await ctx.use(SpillPolicy, { maxInlineTokens })
     await mountRuntime(ctx, mode)
     const events: { type: string; data: unknown }[] = []
     const agent = await observedAgent(ctx, 'dispatch-spill', (type: string, data: unknown) => { events.push({ type, data }) })
@@ -360,13 +359,13 @@ describe.each(PTC_MODES)('the durable dispatch-log arm ($mode)', (mode) => {
 
   it('a slow spill backend never delays the program value or a later dispatch slot', async () => {
     const ctx = new Context()
-    await ctx.plugin(PersistedSessionDataService)
-    await ctx.plugin(SessionProjections)
-    await ctx.plugin(SystemPrompt)
-    await ctx.plugin(ToolRuntime)
-    await ctx.plugin(PtcToolRegistry)
-    await ctx.plugin(StubStore)
-    await ctx.plugin(SpillPolicy, { maxInlineTokens: 40 })
+    await ctx.use(PersistedSessionDataService)
+    await ctx.use(SessionProjections)
+    await ctx.use(SystemPrompt)
+    await ctx.use(ToolRuntime)
+    await ctx.use(PtcToolRegistry)
+    await ctx.use(StubStore)
+    await ctx.use(SpillPolicy, { maxInlineTokens: 40 })
     await mountRuntime(ctx, mode)
     const saveStarted = Promise.withResolvers<undefined>()
     const saveGate = Promise.withResolvers<undefined>()
@@ -416,13 +415,13 @@ describe.each(PTC_MODES)('the durable dispatch-log arm ($mode)', (mode) => {
 
   it('a sustained slow backend backpressures the run instead of accumulating unbounded log tasks', async () => {
     const ctx = new Context()
-    await ctx.plugin(PersistedSessionDataService)
-    await ctx.plugin(SessionProjections)
-    await ctx.plugin(SystemPrompt)
-    await ctx.plugin(ToolRuntime)
-    await ctx.plugin(PtcToolRegistry, { maxParallelSubCalls: 1 })
-    await ctx.plugin(StubStore)
-    await ctx.plugin(SpillPolicy, { maxInlineTokens: 40 })
+    await ctx.use(PersistedSessionDataService)
+    await ctx.use(SessionProjections)
+    await ctx.use(SystemPrompt)
+    await ctx.use(ToolRuntime)
+    await ctx.use(PtcToolRegistry, { maxParallelSubCalls: 1 })
+    await ctx.use(StubStore)
+    await ctx.use(SpillPolicy, { maxInlineTokens: 40 })
     await mountRuntime(ctx, mode)
     const secondSaveStarted = Promise.withResolvers<undefined>()
     const thirdStarted = Promise.withResolvers<undefined>()
@@ -486,13 +485,13 @@ describe.each(PTC_MODES)('the durable dispatch-log arm ($mode)', (mode) => {
 
   it('a saveText failure keeps the complete content in the durable log (best-effort)', async () => {
     const ctx = new Context()
-    await ctx.plugin(PersistedSessionDataService)
-    await ctx.plugin(SessionProjections)
-    await ctx.plugin(SystemPrompt)
-    await ctx.plugin(ToolRuntime)
-    await ctx.plugin(PtcToolRegistry)
-    await ctx.plugin(StubStore)
-    await ctx.plugin(SpillPolicy, { maxInlineTokens: 40 })
+    await ctx.use(PersistedSessionDataService)
+    await ctx.use(SessionProjections)
+    await ctx.use(SystemPrompt)
+    await ctx.use(ToolRuntime)
+    await ctx.use(PtcToolRegistry)
+    await ctx.use(StubStore)
+    await ctx.use(SpillPolicy, { maxInlineTokens: 40 })
     await mountRuntime(ctx, mode)
     ;(ctx.spillStore as StubStore).fail = true
     const warn = vi.spyOn(ctx.logger, 'warn').mockImplementation(() => {})

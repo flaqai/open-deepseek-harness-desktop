@@ -13,19 +13,19 @@ describe('native desktop welcome', () => {
   it.each([undefined, false, true])('reads the actual optional analytics RPC policy: %s', async (enabled) => {
     const ctx = new Context()
     onTestFinished(() => ctx.fiber.dispose())
-    await ctx.plugin((owner) => {
+    await ctx.use((owner) => {
       new ConnectionAuthentication(owner)
       new HostConnectionService(owner, [])
     }).await()
-    await ctx.plugin(TypertRegistry).await()
-    await ctx.plugin(RemoteAccess).await()
-    await ctx.plugin(Gateway).await()
+    await ctx.use(TypertRegistry).await()
+    await ctx.use(RemoteAccess).await()
+    await ctx.use(Gateway).await()
     if (enabled !== undefined) {
       // Generated exports are unknown; the real registry validates this package boundary.
       ctx.typert.register(analyticsContribution as TypertContribution)
       ctx.provide('deepseekAccount', { getDeviceIdentity: async () => undefined } as never)
       ctx.provide('productTelemetry', { emit: () => {} } as never)
-      await ctx.plugin(Analytics, { enabled }).await()
+      await ctx.use(Analytics, { enabled }).await()
     }
     const connection = ctx.connection as HostConnectionService
     const shared = connection.createSharedFetchHandler('/api')

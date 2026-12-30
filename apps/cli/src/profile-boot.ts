@@ -16,7 +16,7 @@ import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync }
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { FiberState, type Context } from '@deepseek-ai/cordis'
+import type { Context } from '@deepseek-ai/cordis'
 import type { PatchOptions } from '@deepseek-ai/cordis-plugin-include'
 import type { EntryOptions } from '@deepseek-ai/cordis-plugin-loader'
 import {
@@ -795,7 +795,7 @@ async function runProfileAttempt(options: RunProfileOptions): Promise<{ ctx: Con
       // Before any config-tree entry mounts, so plugins resolve all launch-time
       // environment values from the same immutable launch-environment snapshot.
       hostCtx.provide(DSH_LAUNCH_ENVIRONMENT_KEY, options.environment)
-      await hostCtx.plugin(PluginPackages, {
+      await hostCtx.use(PluginPackages, {
         resolution: composed.resolution,
       })
       // The command line and bounded exit request are launcher facts available
@@ -833,7 +833,7 @@ async function runProfileAttempt(options: RunProfileOptions): Promise<{ ctx: Con
     process.stderr.write(`${NAME}: diagnostic mode active for profile ${JSON.stringify(options.profile)}\n`)
   }
   if (!signalShutdown.signal.aborted
-    && ctx.fiber.state === FiberState.ACTIVE
+    && ctx.fiber.isReady
     && ctx.get('loader') !== undefined) {
     appReady.commit()
   }

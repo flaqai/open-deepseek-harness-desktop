@@ -574,7 +574,7 @@ describe('runtime resolution', { concurrent: false }, () => {
         name: 'web', dir: f.profile.dir, patchPath: f.profile.patchPath, installAnchor: f.installAnchor,
         cwd: f.root, home: f.root, startedBundles: [], overlays: [], telemetryDisabledEnv: undefined,
       })
-      await ctx.plugin(PluginPackages, { resolution: await resolutionOf(f) })
+      await ctx.use(PluginPackages, { resolution: await resolutionOf(f) })
       const parent = pathToFileURL(join(f.profile.dir, 'entry.mjs')).href
       expect(ctx.pluginPackages.packageOf(name, parent)?.dir).toBe(f.installed)
       expect(prepareProfileEntries(ctx, [{ id: 'session-projection', name }], parent)[0]?.disabled).toBeUndefined()

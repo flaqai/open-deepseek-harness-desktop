@@ -28,9 +28,11 @@ export class SettingsNavigation extends Service {
    *
    * @param request - Settings section and optional subsection to open.
    */
-  open(request: Omit<SettingsNavigationRequest, 'revision'>): void {
+  open(request: Omit<SettingsNavigationRequest, 'revision'> | { readonly section: string }): void {
     this.revision += 1
-    this.request = { ...request, revision: this.revision }
+    // Official clients use section. Desktop plugins can also target a subsection.
+    const target = 'section' in request ? { sectionId: request.section } : request
+    this.request = { ...target, revision: this.revision }
     for (const listener of this.listeners) listener()
   }
 

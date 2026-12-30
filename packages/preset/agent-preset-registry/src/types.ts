@@ -5,9 +5,8 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 export type BuiltInPresetCopyKey =
   | 'presetStandardName' | 'presetStandardDescription'
   | 'presetChatName' | 'presetChatDescription'
-  | 'presetPtcName' | 'presetPtcDescription'
+  | 'presetAgentName' | 'presetAgentDescription'
   | 'presetMinimalName' | 'presetMinimalDescription'
-  | 'presetCordisName' | 'presetCordisDescription'
 
 /** Preset roster fields needed to resolve display copy. */
 export interface PresetDisplaySource {
@@ -31,6 +30,8 @@ export interface PresetDisplayText {
  * One declared preset as a client reads it.
  */
 export interface AgentPresetRow {
+  /** The available custom preset omits the native computer tool. This hint never grants access. */
+  readonly missingCua?: true
   /** Stable identifier; also the label's fallback. */
   readonly id: string
   /** Whether a session naming no preset composes this one. */
@@ -45,8 +46,14 @@ export interface AgentPresetRow {
 
 /** The roster one deployment currently supplies. */
 export interface AgentPresetRoster {
-  /** Every current declaration, including activation failures. */
+  /** Selectable declarations, including activation failures for Settings diagnostics. */
   readonly presets: readonly AgentPresetRow[]
+  /** Current switch value, omitted when no legacy declaration is installed. */
+  readonly legacyEnabled?: boolean
+  /** Recorded ids governed by the switch, including historical selections. */
+  readonly legacyIds?: readonly string[]
+  /** Effective display metadata keyed by recorded ids absent from the picker. */
+  readonly unavailable?: Readonly<Record<string, PresetDisplaySource>>
 }
 
 /** One preset's declared composition, rendered for reading. */
@@ -65,7 +72,7 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
   interface RemoteErrorDetailsMap {
     /** The request omitted a preset and the deployment has no default. */
     'agent-preset/no-default': { readonly available: readonly string[] }
-    /** No declaration supplies the requested identity. */
+    /** No declaration supplies the resolved preset id. */
     'agent-preset/not-found': { readonly agentPreset: string; readonly available: readonly string[] }
     /** The id is unusable, already taken, or its composition cannot be installed. */
     'agent-preset/invalid': { readonly agentPreset: string; readonly reason: string }

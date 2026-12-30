@@ -8,7 +8,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { bindSnapshotSelector, makeTranslate, responsiveHooks, themeHooks } from '@deepseek-ai/dsh-client-test-runtime'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { EMPTY_CHAT_SNAPSHOT } from '@deepseek-ai/dsh-client-ui-chat/client'
-import type { SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
+import { EMPTY_INBOX_DISPLAY, type SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { ConversationSnapshot, ConversationViewSnapshotMap, PartialAssistant } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ConversationHeaderMenuContribution } from '@deepseek-ai/dsh-client-ui-conversation/client'
@@ -67,7 +67,7 @@ function snapshot(partial: PartialAssistant | null = null): ConversationSnapshot
 
 function sessionSnapshot(running = false): SessionSnapshot {
   return {
-    sessionId: SID, pendingSubmissions: [], running, subagent: null,
+    sessionId: SID, inbox: EMPTY_INBOX_DISPLAY, running, subagent: null,
     removed: false, openState: 'open', openError: null, hasMore: false,
     loadingOlder: false, historyWasPartial: false, historyLoadStatus: 'idle', promptError: null, blank: false, lastAgentError: null,
     promptAttempted: true, awaitingFirstTurn: false,

@@ -31,8 +31,8 @@ async function harness(): Promise<Context> {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-pi-login-'))
   dirs.push(dir)
   const ctx = new Context()
-  await ctx.plugin(LocalCredentialProvider, { path: join(dir, '.credentials.yaml'), watch: false })
-  await ctx.plugin(AuthorizationService)
+  await ctx.use(LocalCredentialProvider, { path: join(dir, '.credentials.yaml'), watch: false })
+  await ctx.use(AuthorizationService)
   registerPiAiFlows(ctx, { credentials: credentialStoreFrom(ctx), authContext: authContextFrom(ctx) })
   return ctx
 }
@@ -133,6 +133,12 @@ describe('pi-ai login flows', () => {
       { type: 'auth_url', url: 'https://auth.example/start', instructions: 'Approve in the tab' },
       { type: 'auth_url', url: 'https://auth.example/plain' },
       { type: 'device_code', userCode: 'WXYZ-1234', verificationUri: 'https://device.example' },
+      {
+        type: 'device_code',
+        userCode: 'WXYZ-1234',
+        verificationUri: 'https://device.example',
+        verificationUriComplete: 'https://device.example/?user_code=WXYZ-1234',
+      },
       { type: 'progress', message: 'Exchanging the code' },
       // pi-ai's event union is open; an unrecognised member must still show
       // the human that something is happening.
@@ -152,6 +158,11 @@ describe('pi-ai login flows', () => {
       {
         message: 'Enter this code on the verification page to finish signing in.',
         url: 'https://device.example',
+        code: 'WXYZ-1234',
+      },
+      {
+        message: 'Enter this code on the verification page to finish signing in.',
+        url: 'https://device.example/?user_code=WXYZ-1234',
         code: 'WXYZ-1234',
       },
       { message: 'Exchanging the code' },

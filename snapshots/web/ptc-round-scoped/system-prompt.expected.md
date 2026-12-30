@@ -181,6 +181,24 @@ tools.bash: (args: {
 }>
 ```
 
+Available `run_code` tool `cordis_inspect`:
+
+Inspect runtime APIs before writing or configuring plugins. Omit query to discover providers, methods, and input schemas; then query an exact entry from that directory. Read-only: cannot invoke business Service methods or modify the runtime. Client queries require a connected page.
+```ts
+tools.cordis_inspect: (args: {
+  query?: {
+    /** Provider platform. */
+    platform: "host" | "client";
+    /** Provider ID from the directory. */
+    provider: string;
+    /** Method name from the directory. */
+    method: string;
+    /** Arguments matching the method's input schema. */
+    input?: JsonValue;
+  };
+}) => Promise<JsonValue>
+```
+
 Available `run_code` tool `create_goal`:
 
 Create a persisted goal that keeps this session working across automatic continuation rounds. Use it when the direct human request is a long-running objective, even if the user did not say "goal"; not for single-turn work.
@@ -1584,14 +1602,14 @@ tools.subagent: (args: {
 
 Available `run_code` tool `subagent_fork`:
 
-Delegate a task to a subagent that inherits this conversation: a child agent seeded with all completed turns so far (it does not see the current in-flight turn). Use this when the subtask builds on this conversation's context — a follow-up analysis, a review, a continuation — without consuming this conversation's context for the work itself. You receive its result, not its intermediate steps. This tool starts an independently managed subagent and immediately returns its name. If you are still online when it finishes, the runtime automatically delivers its completion notice. The notice includes the final answer unless the child sent you a message just before finishing. Use `send_message` to steer it while running or continue its conversation after it finishes.
+Delegate a task to a subagent that inherits this conversation through the last completed step, including earlier tool results in this turn. Use it for follow-up analysis, review, or other work that needs this context. This tool starts an independently managed subagent and immediately returns its name. If you are still online when it finishes, the runtime automatically delivers its completion notice. The notice includes the final answer unless the child sent you a message just before finishing. Use `send_message` to steer it while running or continue its conversation after it finishes.
 ```ts
 tools.subagent_fork: (args: {
   /** A short (3-5 word) description of the delegated task, for display. Use the language of the user's current request. */
   description: string;
   /** Optional short name for the subagent, unique among the subagents you create: lower-case letters, digits, and hyphens, starting with a letter, at most 32 characters; lead is reserved for the root agent. Omitted names default to agent-1, agent-2, and so on. */
   name?: string;
-  /** The task for the subagent. It already sees this conversation's completed turns, so build on them freely and state only what is new. */
+  /** The task for the subagent. Include any new instructions or context from the current step that it needs. */
   prompt: string;
 }) => Promise<{
   kind: "activation";

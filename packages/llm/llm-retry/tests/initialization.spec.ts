@@ -1,7 +1,7 @@
 /** Provider recovery overlapping retry projection registration. */
 import { Context } from '@deepseek-ai/cordis'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
-import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { createTestAgent, mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { createUserMessage, resolveRetryPolicy } from '@deepseek-ai/dsh-llm'
 import type { ResolvedRetryPolicy } from '@deepseek-ai/dsh-llm'
 import * as retry from '@deepseek-ai/dsh-llm-retry'
@@ -29,13 +29,13 @@ describe('retry activation', () => {
       await ctx.fiber.dispose()
     })
     await mountAgentLoopTestDependencies(ctx)
-    await ctx.plugin(AgentLoop, {})
+    await ctx.use(AgentLoop, {})
     const adapter = new RetryAdapter([
       [{ type: 'finish', reason: { kind: 'error', failure: { code: 'SERVER', message: 'temporary failure' } } }],
       textResponse('recovered'),
     ])
     ctx.llm.registerAdapter(['mock'], adapter)
-    const agent = await ctx.agentLoop.create(brandString<SessionId>('initial-retry'), { provider: 'mock', model: 'mock' })
+    const agent = await createTestAgent(ctx, brandString<SessionId>('initial-retry'), { provider: 'mock', model: 'mock' })
     const register = ctx.sessionProjections.register.bind(ctx.sessionProjections)
     const spy = vi.spyOn(ctx.sessionProjections, 'register').mockImplementation(async (definition) => {
       const handle = await register(definition)
@@ -46,7 +46,7 @@ describe('retry activation', () => {
       return handle
     })
     onTestFinished(() => { spy.mockRestore() })
-    const fiber = ctx.plugin(retry)
+    const fiber = ctx.use(retry)
     await registered.promise
     const recovering = Promise.withResolvers<undefined>()
     ctx.on('agent/request-finish', (_payload, next) => {

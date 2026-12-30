@@ -12,7 +12,7 @@ const HOLES = ['sidebar.brand.mark', 'sidebar.brand.name', 'conversation.hero.br
 
 async function bench() {
   const ctx = new Context()
-  await ctx.plugin(SlotRegistry).await()
+  await ctx.use(SlotRegistry).await()
   const slots = ctx.get('slots') as SlotRegistry
   slots.register({
     name: 'root',
@@ -26,7 +26,7 @@ describe('community desktop browser-brand plugin', () => {
     expect(inject).toEqual(['slots'])
     vi.stubEnv('DSH_CLIENT_BUILD_PROFILE', 'community-desktop')
     const subject = await bench()
-    const fiber = subject.ctx.plugin({ inject: [...inject], apply })
+    const fiber = subject.ctx.use({ inject: [...inject], apply })
     await fiber.await()
     for (const hole of HOLES) expect(subject.slots.entries(hole)).toHaveLength(1)
     await fiber.dispose()
@@ -34,7 +34,7 @@ describe('community desktop browser-brand plugin', () => {
 
     vi.stubEnv('DSH_CLIENT_BUILD_PROFILE', 'official')
     const official = await bench()
-    await official.ctx.plugin({ inject: [...inject], apply }).await()
+    await official.ctx.use({ inject: [...inject], apply }).await()
     for (const hole of HOLES) expect(official.slots.entries(hole)).toHaveLength(0)
   })
 

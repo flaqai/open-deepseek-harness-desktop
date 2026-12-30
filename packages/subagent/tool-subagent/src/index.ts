@@ -108,10 +108,10 @@ export const Config: z<Config> = z.object({
 })
 
 /**
- * A fresh child needs a standalone prompt. A fork already sees completed conversation turns. Derive
+ * A fresh child needs a standalone prompt. A fork already sees completed steps. Derive
  * instructions from the provider's history setting.
  * @param inheritsConversation - whether the child's conversation is seeded
- *   with the parent's completed turns; this says nothing about tool, service,
+ *   with the parent's completed steps. This says nothing about tool, service,
  *   scope, or authority inheritance.
  * @returns the tool `description` and the `prompt` parameter description.
  */
@@ -119,14 +119,11 @@ function providerWording(inheritsConversation: boolean): { description: string; 
   if (inheritsConversation) {
     return {
       description:
-        'Delegate a task to a subagent that inherits this conversation: a child agent seeded with all '
-        + 'completed turns so far (it does not see the current in-flight turn). Use this when the subtask '
-        + 'builds on this conversation\'s context — a follow-up analysis, '
-        + 'a review, a continuation — without consuming this conversation\'s context for the work itself. '
-        + 'You receive its result, not its intermediate steps.',
+        'Delegate a task to a subagent that inherits this conversation through the last completed step, '
+        + 'including earlier tool results in this turn. '
+        + 'Use it for follow-up analysis, review, or other work that needs this context.',
       promptDescription:
-        'The task for the subagent. It already sees this conversation\'s completed turns, so build on them '
-        + 'freely and state only what is new.',
+        'The task for the subagent. Include any new instructions or context from the current step that it needs.',
     }
   }
   return {
@@ -220,7 +217,7 @@ export function apply(ctx: Context, config: Config): void {
         section: DELEGATION_SECTION,
         order: 'TOOL_SUBAGENT',
         retirement: 'The subagent delegation tools are no longer available. Their instructions no longer apply.',
-        text: available => `${config.usageHint === undefined || config.usageHint === '' ? '' : `${config.usageHint}\n\n`}Start independent delegations with ${available.map(name => `\`${name}\``).join(' or ')} together in one assistant message and continue useful work while they run. The concurrency limit of all the subagents is ${ctx.subagents.maxActiveSubagents}. When only waiting for their results remains, end your turn instead of sleeping or polling; the next result starts a new turn. Collect the subagent results required to complete the task before giving the user a final answer.\n\nBash, formatters, code generators, and scripts can overwrite concurrent edits without conflict detection; coordinate their changes explicitly. The agent integrating the work must review the final diff and run relevant tests.`,
+        text: available => `Start independent delegations with ${available.map(name => `\`${name}\``).join(' or ')} together in one assistant message and continue useful work while they run. The concurrency limit of all the subagents is ${ctx.subagents.maxActiveSubagents}. When only waiting for their results remains, end your turn instead of sleeping or polling; the next result starts a new turn. Collect the subagent results required to complete the task before giving the user a final answer.\n\nBash, formatters, code generators, and scripts can overwrite concurrent edits without conflict detection; coordinate their changes explicitly. The agent integrating the work must review the final diff and run relevant tests.`,
       },
       description: wording.description
         + ' This tool starts an independently managed subagent and immediately returns its name. If you are still online when it finishes, the runtime automatically delivers its completion notice. The notice includes the final answer unless the child sent you a message just before finishing.'
@@ -293,11 +290,11 @@ export function apply(ctx: Context, config: Config): void {
         const agentPreset = presets.resolve(args as PresetSelectionRequest)
         const modelRequest = delegationModelRequest(args as DelegationModelRequest)
         const settingsRoute = hasDelegationModelRequest(modelRequest) ? undefined : settingsDefaultRoute(subagentProvider)
+        const parentSelection = parent.model.current()
         const routes = modelSelectionEnabled && hasDelegationModelRequest(modelRequest)
-          ? ctx.get('subagentModelSelection')?.allowedRoutes()
+          ? ctx.get('subagentModelSelection')?.allowedRoutes(parentSelection)
           : undefined
         const modelSelectionPolicy = routes === undefined ? undefined : { routes }
-        const parentSelection = parent.model.current()
         const requiresRoutePreflight = hasDelegationModelRequest(modelRequest)
           || hasConfiguredLlmSelection(config.agentOptions)
           || settingsRoute !== undefined
@@ -376,6 +373,17 @@ export function apply(ctx: Context, config: Config): void {
   } else {
     // A backend fiber may activate later; a misspelled provider remains visible in this log.
     ctx.logger.info(`subagent provider "${config.provider}" not registered yet; the "${config.toolName ?? 'subagent'}" tool will register when it appears`)
+  }
+  // The shared delegation section may be rendered by any provider. Give each
+  // product its own hint and gate it on the viewing scope's exact tool.
+  const hint = config.usageHint
+  if (hint !== undefined && hint !== '') {
+    ctx.systemPrompt.section({
+      name: `tool:${toolName}:usage`,
+      order: ctx.systemPrompt.getSectionOrder('TOOL_SUBAGENT'),
+      interpolate: false,
+      text: context => mounted !== undefined && ctx.tools.getRegistration(toolName, context.scope) === mounted.definition ? hint : '',
+    })
   }
   ctx.systemPrompt.context({
     name: `tool:${toolName}:depth`,

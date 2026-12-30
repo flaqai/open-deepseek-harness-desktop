@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
-import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { createTestAgent, mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
 import * as LlmDeepSeek from '@deepseek-ai/dsh-llm-deepseek-api-key'
 import DeepSeekAuth from '@deepseek-ai/dsh-deepseek-auth'
 import type { SessionId } from '@deepseek-ai/dsh-session'
@@ -61,19 +61,19 @@ it('retries invalid DeepSeek tool arguments under the default retry codes and co
   const ctx = new Context()
   cleanups.push(() => ctx.fiber.dispose())
   await mountAgentLoopTestDependencies(ctx)
-  await ctx.plugin(DeepSeekAuth)
-  await ctx.plugin(LlmDeepSeek, {
+  await ctx.use(DeepSeekAuth)
+  await ctx.use(LlmDeepSeek, {
     baseURL: server.url,
     retryPolicy: { mode: 'normal', backoff: { initialDelayMs: 1, maxDelayMs: 1, jitterRatio: 0 } },
   })
-  await ctx.plugin(Retry)
-  await ctx.plugin(AgentLoop, {})
+  await ctx.use(Retry)
+  await ctx.use(AgentLoop, {})
   let executions = 0
   ctx.effect(() => ctx.tools.register(defineContentToolFixture({
     name: 'count', description: 'Count executions', parameters: {},
     async execute() { executions++; return [{ type: 'text', text: 'counted' }] },
   })))
-  const agent = await ctx.agentLoop.create(brandString<SessionId>('invalid-tool-arguments'), { provider: 'deepseek-official', model: 'deepseek-flash' })
+  const agent = await createTestAgent(ctx, brandString<SessionId>('invalid-tool-arguments'), { provider: 'deepseek-official', model: 'deepseek-flash' })
   agent.followup(createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: 'count once' }] }))
   await agent.whenIdle()
 

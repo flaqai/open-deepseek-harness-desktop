@@ -4,7 +4,7 @@ import { mountWorkingDirectoryFixture } from './working-directory-fixture.ts'
 import { expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
-import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { createTestAgent, mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import * as Spawn from '@deepseek-ai/dsh-subagent-spawn-in-process'
 import * as Control from '@deepseek-ai/dsh-tool-subagent-control'
@@ -17,14 +17,14 @@ it.each(['absent', 'unused'] as const)('returns the closing answer when send_mes
   const ctx = new Context()
   await mountLocalActivations(ctx)
   await mountAgentLoopTestDependencies(ctx)
-  await ctx.plugin(AgentLoop, {})
+  await ctx.use(AgentLoop, {})
   await mountWorkingDirectoryFixture(ctx)
-  await ctx.plugin(SubagentRuntime)
-  await ctx.plugin(Spawn, { providerName: 'spawn' })
-  if (availability !== 'absent') await ctx.plugin(Control)
+  await ctx.use(SubagentRuntime)
+  await ctx.use(Spawn, { providerName: 'spawn' })
+  if (availability !== 'absent') await ctx.use(Control)
   const adapter = new MockAdapter([textResponse('CHILD_RESULT_42'), textResponse('Parent received the answer.')])
   ctx.llm.registerAdapter(['mock'], adapter)
-  const parent = await ctx.agentLoop.create(brandString<SessionId>('parent'), { provider: 'mock', model: 'mock' })
+  const parent = await createTestAgent(ctx, brandString<SessionId>('parent'), { provider: 'mock', model: 'mock' })
   const activation = await ctx.subagents.startActivation({
     provider: 'spawn', label: 'Compute the answer', delivery: 'parent', signal: new AbortController().signal,
     parent, prompt: [{ type: 'text', text: 'Find the answer.' }],

@@ -3,7 +3,7 @@
   flex-direction: column;
   gap: 14px;
   border: 0.5px solid var(--dsw-alias-border-l2);
-  border-radius: 14px;
+  border-radius: var(--dsw-radius-xl);
   padding: 16px;
   background: var(--dsw-alias-bg-layer-3);
   color: var(--dsw-alias-label-primary);
@@ -21,7 +21,7 @@
   min-width: 0;
   flex: 1;
   border: 0.5px solid var(--dsw-alias-border-l2);
-  border-radius: 8px;
+  border-radius: var(--dsw-radius-sm);
   padding: 7px 10px;
   background: var(--dsw-alias-bg-layer-2);
   color: inherit;
@@ -35,7 +35,7 @@
   justify-content: space-between;
   gap: 12px;
   border: 0.5px solid var(--dsw-alias-border-l2);
-  border-radius: 10px;
+  border-radius: var(--dsw-radius-md);
   padding: 11px 12px;
   background: var(--dsw-alias-bg-layer-2);
 }

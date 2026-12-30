@@ -9,7 +9,7 @@ import { apply, inject } from '../src/client/index.ts'
 describe('custom instructions browser plugin', () => {
   it('provides the trusted editor and registers General plus full-page entry points', async () => {
     const ctx = new Context()
-    await ctx.plugin(SlotRegistry).await()
+    await ctx.use(SlotRegistry).await()
     const slots = ctx.get('slots') as SlotRegistry
     slots.register({
       name: 'root',
@@ -35,7 +35,7 @@ describe('custom instructions browser plugin', () => {
     const open = vi.fn()
     ctx.provide('settingsNavigation', { open } as never)
 
-    const fiber = ctx.plugin({ inject: [...inject], apply })
+    const fiber = ctx.use({ inject: [...inject], apply })
     await fiber.await()
     expect(slots.entries('settings.general.item')[0]?.component).toBe(CustomInstructionsRow)
     expect(slots.entries('settings.section')[0]?.component).toBe(CustomInstructionsSection)

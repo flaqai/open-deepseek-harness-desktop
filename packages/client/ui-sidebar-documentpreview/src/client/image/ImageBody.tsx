@@ -38,12 +38,12 @@ export type ImageBodyProps = DocumentPreviewProps & PropsLocale<'sidebarImage'> 
 type ImageSource =
   | {
     readonly kind: 'ready'
-    readonly data: Uint8Array<ArrayBuffer>
+    readonly data: Blob
     readonly mediaType: ImageMediaType
     readonly url: string
     readonly file: File
   }
-  | { readonly kind: 'failed'; readonly data: Uint8Array<ArrayBuffer>; readonly mediaType: ImageMediaType }
+  | { readonly kind: 'failed'; readonly data: Blob; readonly mediaType: ImageMediaType }
 
 /**
  * Resolve a supported filename to the media type assigned to its Blob.
@@ -67,7 +67,8 @@ export function ImageBody(props: ImageBodyProps): ReactNode {
   const { content, resourceAddress, t } = props
   const { tab } = props.useTabInfo()
   const preference = props.useStore(state => state.byTab[tab.id] ?? DEFAULT_ZOOM)
-  const path = useMemo(() => hostFileOf(resourceAddress).path, [resourceAddress])
+  const file = useMemo(() => hostFileOf(resourceAddress), [resourceAddress])
+  const { path } = file
   const mediaType = imageMediaType(path)
   const data = content.kind === 'bytes' ? content.data : undefined
   const [source, setSource] = useState<ImageSource>()
@@ -106,7 +107,7 @@ export function ImageBody(props: ImageBodyProps): ReactNode {
   }
   return <LoadedImage
     fileDrag={props.fileDrag}
-    contextMenuProps={getTriggerProps({ kind: 'image', value: { sessionId: props.sessionId, path, url: source.url, mediaType } })}
+    contextMenuProps={getTriggerProps({ kind: 'image', value: { ...file, url: source.url, mediaType } })}
     resourceAddress={resourceAddress}
     key={source.url}
     url={source.url}

@@ -169,14 +169,14 @@ describe('Cordis tree inspection', () => {
   it('preserves separate Fiber and Context identities in one shared snapshot model', async () => {
     const root = new Context()
     const parent = root.isolate('probe')
-    const fiber = parent.plugin({ name: 'child', apply() {} })
+    const fiber = parent.use({ name: 'child', apply() {} })
     await fiber.await()
     const collector = new CordisTreeCollector(root, { maxNodes: 100, maxBytes: 64 * 1_024 })
 
     const snapshot = collector.snapshot()
     expect(parseCordisTreeSnapshot(snapshot, 100)).toEqual(snapshot)
     const nodes = treeNodes(snapshot.root)
-    const fiberNode = nodes.find(node => node.kind === 'fiber' && node.uid === fiber.uid)
+    const fiberNode = nodes.find(node => node.kind === 'fiber' && node.uid === fiber.id)
     if (fiberNode === undefined) throw new Error('expected child Fiber node')
     expect(nodes.every(node => !('id' in node) && !('parentId' in node))).toBe(true)
     expect(() => parseCordisTreeSnapshot({
@@ -191,7 +191,7 @@ describe('Cordis tree inspection', () => {
     expect(nodes.some(node => node.kind === 'fiber' && node.uid === 0)).toBe(false)
     expect(isolateNode?.children).toContain(fiberNode)
     const retainedFiber = collector.objects.resolve(fiberNode.objectHandle)
-    expect(Reflect.get(retainedFiber ?? {}, 'uid')).toBe(fiber.uid)
+    expect(Reflect.get(retainedFiber ?? {}, 'id')).toBe(fiber.id)
     expect(Reflect.get(retainedFiber ?? {}, 'ctx') === fiber.ctx).toBe(true)
     expect(collector.objects.resolve(contextNode.objectHandle) === fiber.ctx).toBe(true)
     const identifiedFiber = collector.objects.identify(fiber)
@@ -209,7 +209,7 @@ describe('Cordis tree inspection', () => {
     const root = new Context()
     let context = root
     for (let depth = 0; depth < 102; depth++) context = context.isolate(`depth_${String(depth)}`)
-    const fiber = context.plugin({ name: 'deep-child', apply() {} })
+    const fiber = context.use({ name: 'deep-child', apply() {} })
     await fiber.await()
     const collector = new CordisTreeCollector(root, { maxNodes: 1_000, maxBytes: 1024 * 1024 })
 
@@ -223,7 +223,7 @@ describe('Cordis tree inspection', () => {
     const root = new Context()
     const parent = root.isolate('parent')
     const child = parent.isolate('child')
-    const fiber = child.plugin({ name: 'bounded-child', apply() {} })
+    const fiber = child.use({ name: 'bounded-child', apply() {} })
     await fiber.await()
     const completeCollector = new CordisTreeCollector(root, { maxNodes: 100, maxBytes: 64 * 1_024 })
     const complete = completeCollector.snapshot()
@@ -240,7 +240,7 @@ describe('Cordis tree inspection', () => {
     nodeBound.close()
 
     const directRoot = new Context()
-    const directFiber = directRoot.plugin({ name: 'direct-child', apply() {} })
+    const directFiber = directRoot.use({ name: 'direct-child', apply() {} })
     await directFiber.await()
     const fiberBound = new CordisTreeCollector(directRoot, { maxNodes: 2, maxBytes: 64 * 1_024 })
     expect(fiberBound.snapshot()).toMatchObject({ truncated: true, root: { children: [] } })
@@ -251,9 +251,9 @@ describe('Cordis tree inspection', () => {
     byteBound.close()
 
     const nestedRoot = new Context()
-    const outerFiber = nestedRoot.plugin({ name: 'outer', apply() {} })
+    const outerFiber = nestedRoot.use({ name: 'outer', apply() {} })
     await outerFiber.await()
-    const innerFiber = outerFiber.ctx.isolate('nested').plugin({ name: 'inner', apply() {} })
+    const innerFiber = outerFiber.ctx.isolate('nested').use({ name: 'inner', apply() {} })
     await innerFiber.await()
     const nestedComplete = new CordisTreeCollector(nestedRoot, { maxNodes: 100, maxBytes: 64 * 1_024 })
     const nestedBytes = jsonByteLength(nestedComplete.snapshot() as unknown as InspectorJsonValue)
@@ -262,7 +262,7 @@ describe('Cordis tree inspection', () => {
     const nestedSnapshot = nestedBound.snapshot()
     expect(nestedSnapshot.truncated).toBe(true)
     expect(treeNodes(nestedSnapshot.root)
-      .some(node => node.kind === 'fiber' && node.uid === innerFiber.uid)).toBe(false)
+      .some(node => node.kind === 'fiber' && node.uid === innerFiber.id)).toBe(false)
     nestedBound.close()
 
     const impossible = new CordisTreeCollector(root, { maxNodes: 0, maxBytes: 1 })
@@ -298,11 +298,10 @@ describe('Cordis tree inspection', () => {
 
   it('ignores disposed Fibers and non-Context listener owners while unwrapping Cordis shadows', async () => {
     const root = new Context()
-    const fiber = root.plugin({ name: 'temporarily-disposed', apply() {} })
+    const fiber = root.use({ name: 'temporarily-disposed', apply() {} })
     await fiber.await()
     const runtimeFiber = fiber.ctx.fiber
-    const uidDescriptor = Object.getOwnPropertyDescriptor(runtimeFiber, 'uid')
-    Object.defineProperty(runtimeFiber, 'uid', { ...uidDescriptor, value: null })
+    const disposed = vi.spyOn(runtimeFiber, 'isDisposed', 'get').mockReturnValue(true)
     const hooks = root.events._hooks as Record<PropertyKey, Array<{ ctx: unknown }> | undefined>
     const probe = Symbol('inspector-collector-probe')
     const empty = Symbol('inspector-collector-empty')
@@ -317,7 +316,7 @@ describe('Cordis tree inspection', () => {
       collector.close()
       Reflect.deleteProperty(hooks, probe)
       Reflect.deleteProperty(hooks, empty)
-      if (uidDescriptor !== undefined) Object.defineProperty(runtimeFiber, 'uid', uidDescriptor)
+      disposed.mockRestore()
       await fiber.dispose()
     }
   })
@@ -433,7 +432,7 @@ describe('Cordis tree inspection', () => {
   it('projects Host and Client trees and resolves both node kinds to RemoteObjects', async (test) => {
     inspector = await startTestInspector({ port: 0, captureFetch: false, maxCordisNodes: 100 }, test)
     const host = new Context()
-    const hostFiber = host.plugin({ name: 'host-child', apply() {} })
+    const hostFiber = host.use({ name: 'host-child', apply() {} })
     fibers.push(hostFiber)
     await hostFiber.await()
     Reflect.set(globalThis, '__cordisHostProbe', host)
@@ -674,14 +673,14 @@ describe('Cordis tree inspection', () => {
   it('serves three document levels by default and withheld levels on demand', async (test) => {
     inspector = await startTestInspector({ port: 0, captureFetch: false, maxCordisNodes: 100 }, test)
     const host = new Context()
-    let innerFiber: { uid: number | null } | undefined
-    const outer = host.plugin({
+    let innerFiber: { readonly id: number } | undefined
+    const outer = host.use({
       name: 'outer',
-      apply(ctx: Context) { innerFiber = ctx.plugin({ name: 'inner', apply() {} }) },
+      apply(ctx: Context) { innerFiber = ctx.use({ name: 'inner', apply() {} }) },
     })
     fibers.push(outer)
     await outer.await()
-    const innerUid = innerFiber?.uid
+    const innerUid = innerFiber?.id
     if (innerFiber === undefined || innerUid === null || innerUid === undefined) {
       throw new Error('nested plugin did not register a uid')
     }
@@ -693,7 +692,7 @@ describe('Cordis tree inspection', () => {
     await vi.waitFor(async () => {
       const document = (await cdp!.call('DOM.getDocument')).result?.root as CdpNode
       outerNode = hostContainer(document)?.children?.[0]?.children
-        ?.find(node => node.localName === 'fiber' && node.attributes?.includes(String(outer.uid)))
+        ?.find(node => node.localName === 'fiber' && node.attributes?.includes(String(outer.id)))
       expect(outerNode).toBeDefined()
     })
     expect(outerNode?.children).toBeUndefined()
@@ -729,7 +728,7 @@ describe('Cordis tree inspection', () => {
     secondCdp = await CdpClient.connect(inspector.endpoint.webSocketDebuggerUrl)
     await secondCdp.call('Runtime.enable')
     const secondDocument = (await secondCdp.call('DOM.getDocument')).result?.root as CdpNode
-    const secondOuter = walk(secondDocument).find(node => node.attributes?.includes(String(outer.uid)))
+    const secondOuter = walk(secondDocument).find(node => node.attributes?.includes(String(outer.id)))
     const described = (await secondCdp.call('DOM.describeNode', { nodeId: secondOuter?.nodeId })).result?.node as CdpNode
     expect(described.children?.[0]?.localName).toBe('context')
     expect(described.children?.[0]?.children).toBeUndefined()
@@ -764,9 +763,9 @@ describe('Cordis tree inspection', () => {
     async (delivery, test) => {
       inspector = await startTestInspector({ port: 0, captureFetch: false, maxCordisNodes: 100 }, test)
       const host = new Context()
-      const outer = host.plugin({
+      const outer = host.use({
         name: 'outer',
-        apply(ctx: Context) { ctx.isolate('original').plugin({ name: 'original-child', apply() {} }) },
+        apply(ctx: Context) { ctx.isolate('original').use({ name: 'original-child', apply() {} }) },
       })
       fibers.push(outer)
       await outer.await()
@@ -779,8 +778,8 @@ describe('Cordis tree inspection', () => {
           depth: delivery === 'getDocument' ? -1 : 3,
         })).result?.root as CdpNode
         outerNode = hostContainer(document)?.children?.[0]?.children
-          ?.find(node => node.localName === 'fiber' && node.attributes?.includes(String(outer.uid)))
-        expect(outerNode?.attributes).toEqual(['uid', String(outer.uid)])
+          ?.find(node => node.localName === 'fiber' && node.attributes?.includes(String(outer.id)))
+        expect(outerNode?.attributes).toEqual(['uid', String(outer.id)])
       })
 
       let parent: CdpNode
@@ -812,13 +811,13 @@ describe('Cordis tree inspection', () => {
       const waitForChildren = async (count: number): Promise<void> => {
         await vi.waitFor(async () => {
           const tree = (await cdp!.call('DSHInspector.getCordisTree')).result?.tree as CordisRuntimeTree
-          const projected = tree.host?.root.children.find(node => node.kind === 'fiber' && node.uid === outer.uid)
+          const projected = tree.host?.root.children.find(node => node.kind === 'fiber' && node.uid === outer.id)
           expect(projected?.children[0]?.children).toHaveLength(count)
         })
       }
       let offset = cdp.events.length
-      const first = outer.ctx.plugin({ name: 'first-direct-child', apply() {} })
-      const second = outer.ctx.plugin({ name: 'second-direct-child', apply() {} })
+      const first = outer.ctx.use({ name: 'first-direct-child', apply() {} })
+      const second = outer.ctx.use({ name: 'second-direct-child', apply() {} })
       await Promise.all([first.await(), second.await()])
       await waitForChildren(3)
       expect(cdp.events.slice(offset).filter(event => event.method?.startsWith('DOM.'))).toEqual([{
@@ -841,7 +840,7 @@ describe('Cordis tree inspection', () => {
       const expanded = cdp.events.slice(offset).find(event => event.method === 'DOM.setChildNodes')
       const children = expanded?.params?.nodes as CdpNode[]
       expect(children).toHaveLength(2)
-      expect(children[0]).toMatchObject({ localName: 'fiber', attributes: ['uid', String(second.uid)] })
+      expect(children[0]).toMatchObject({ localName: 'fiber', attributes: ['uid', String(second.id)] })
       expect(children[1]).toMatchObject({ localName: 'context', children: [{ localName: 'fiber' }] })
 
       offset = cdp.events.length

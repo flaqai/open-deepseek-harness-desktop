@@ -5,8 +5,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   NodeKey, RenderEntry,
 } from '@deepseek-ai/dsh-client-ui-conversation/client'
-import type { InboxState } from '@deepseek-ai/dsh-agent/types'
-import type { PendingSubmission } from '@deepseek-ai/dsh-api-session-controller/client'
 import {
   Button, FenceCodeBlock, IconChevronDownOutlineRegular, MarkdownDelegateProvider, Modal,
   type MarkdownDelegateFenceInfo, type MarkdownMenuTarget,
@@ -17,10 +15,14 @@ import type { ChatSnapshot } from '../contract/snapshot.ts'
 import { markdownLabels } from '../markdown-labels.ts'
 import { TurnNavigator } from './TurnNavigator.tsx'
 import { ChatAside } from './ChatAside.tsx'
+import { openTurnHasProgressed } from './ChatFlow.tsx'
 import { mergeTurnRailItems } from './turn-rail-items.ts'
 import { useTextInteraction } from './text-interaction.ts'
 import { useChatScroll } from './use-chat-scroll.ts'
-import { fileMediaUrl, resolveWorkingDirectory, resolveWorkspacePath, sessionFileAddress } from '@deepseek-ai/dsh-util-workspace-path'
+import {
+  fileMediaUrl, resolveWorkingDirectory, resolveWorkspacePath, sessionFileAddress,
+} from '@deepseek-ai/dsh-util-workspace-path'
+import type {} from '@deepseek-ai/dsh-working-directory/types'
 import css from './ChatView.module.css'
 
 /** Host/OS refusal text for the file-open dialog; empty throws keep a locale fallback. */
@@ -29,33 +31,19 @@ function openFailureMessage(error: unknown, fallback: string): string {
   return message === '' ? fallback : message
 }
 
-/**
- * Durable input identities suppress matching echoes in the same render.
- * The last input's Turn also distinguishes an empty opening control from
- * one whose human input or trigger notice is already present.
- */
-function observedInputs(
-  order: readonly string[],
-  nodes: ChatSnapshot['nodes'],
-): { readonly rpcIds: ReadonlySet<string>; readonly lastInputTurn: number | undefined } {
-  const observed = new Set<string>()
-  let lastInputTurn: number | undefined
-  for (const key of order) {
-    const node = nodes.get(key)
-    if (node === undefined || !isAtOrOutside(node, 'input')) continue
-    if (node.location.kind === 'turn' || node.location.kind === 'step') lastInputTurn = node.location.turn.turn
-    const data: unknown = node.data
-    const source = typeof data === 'object' && data !== null && 'source' in data ? data.source : undefined
-    if (typeof source === 'object' && source !== null && 'kind' in source && source.kind === 'user'
-      && 'rpcId' in source && typeof source.rpcId === 'string') observed.add(source.rpcId)
-  }
-  return { rpcIds: observed, lastInputTurn }
-}
-
-type PendingInput = PendingSubmission | InboxState['next-step'][number]
-
 /** How long fold transitions stay enabled after a Turn stops running. */
 const MOTION_TAIL_MS = 800
+
+function lastInputTurnOf(order: readonly string[], nodes: ChatSnapshot['nodes']): number | undefined {
+  for (let i = order.length - 1; i >= 0; i--) {
+    const key = order[i]
+    if (key === undefined) continue
+    const node = nodes.get(key)
+    if (node === undefined || !isAtOrOutside(node, 'input')) continue
+    if (node.location.kind === 'turn' || node.location.kind === 'step') return node.location.turn.turn
+  }
+  return undefined
+}
 
 /**
  * The chat view slot entry: pure component over the composed props; each
@@ -68,17 +56,20 @@ export function ChatView({
   usePresentation, useProjection, useInteractionIds, dispatchInteraction, t, fileDrag,
 }: ChatViewSlotProps) {
   const { getTriggerProps } = useContextMenu()
+  const execHost = useProjection('workingDirectoryHost') ?? undefined
+  const hostId = execHost?.id
   const getMarkdownTriggerProps = useCallback((target: MarkdownMenuTarget) => getTriggerProps(() => {
+    const hostField = hostId === undefined ? {} : { hostId }
     switch (target.kind) {
-      case 'file': return { kind: 'file', value: { sessionId, path: resolveFilePath(target.path),
+      case 'file': return { kind: 'file', value: { sessionId, path: resolveFilePath(target.path), ...hostField,
         ...(target.line === undefined ? {} : { line: target.line }) } }
       case 'url': return { kind: 'url', value: { sessionId, url: target.url } }
-      case 'image': return { kind: 'image', value: { sessionId, url: target.url,
+      case 'image': return { kind: 'image', value: { sessionId, url: target.url, ...hostField,
         ...(target.name === undefined ? {} : { name: target.name }),
         ...(target.mediaType === undefined ? {} : { mediaType: target.mediaType }),
         ...(target.path === undefined ? {} : { path: resolveFilePath(target.path) }) } }
     }
-  }), [getTriggerProps, resolveFilePath, sessionId])
+  }), [getTriggerProps, hostId, resolveFilePath, sessionId])
   const order = useChat(s => s.order)
   const groupedEntries = useConversation(snapshot => snapshot.views.grouped('chat')?.entries)
   const entries = useMemo<readonly RenderEntry[]>(() => groupedEntries
@@ -101,20 +92,20 @@ export function ChatView({
     () => mergeTurnRailItems(turnNavigationItems, inheritedFolded ? undefined : turnOutline),
     [turnNavigationItems, turnOutline, inheritedFolded],
   )
-  const inbox = useProjection('inbox') as InboxState | undefined
   // Original project directory: path summaries display relative to it.
   const cwd = useSession(s => s.cwd)
+  const projectedCwd = useProjection('workingDirectory')
   // The directory the Session works in now: a relative image target resolves from it, as a relative link does.
-  const directory = resolveWorkingDirectory(useProjection('workingDirectory'), cwd)
+  const directory = execHost?.cwd ?? resolveWorkingDirectory(projectedCwd, cwd)
   const fileImages = useMemo(() => ({
     fileDrag,
     resolve: (path: string) => fileMediaUrl(document.baseURI, resolveWorkspacePath(directory, path)),
-    resourceAddress: (path: string) => sessionFileAddress(sessionId, resolveWorkspacePath(directory, path)),
+    resourceAddress: (path: string) => sessionFileAddress(sessionId, resolveWorkspacePath(directory, path), hostId),
     labels: {
       open: t('image.open'), loading: t('image.loading'), failed: t('image.failed'),
       dialog: t('image.dialog'), close: t('image.close'),
     },
-  }), [directory, t, fileDrag, sessionId])
+  }), [directory, hostId, t, fileDrag, sessionId])
   const codeLabels = useMemo(() => markdownLabels(t).code, [t])
   // Every fence in the flow dispatches by language; the content is the plain
   // code block, so a language without a layer renders as code without diff rows.
@@ -204,53 +195,29 @@ export function ChatView({
     else requestOpenFile(fileOpenError.path)
   }, [fileOpenError, requestOpenFile, requestRevealFile])
 
-  const inboxSteering = useMemo(
-    () => inbox?.['next-step'].filter(message => message.source.kind === 'user') ?? [],
-    [inbox],
-  )
-  const pendingSubmissions = useSession(s => s.pendingSubmissions)
-  // Submission echoes still awaiting their durable counterpart. `order` is the
-  // recompute trigger: durable user material always arrives as an append, and
-  // every append replaces the order array.
-  const [visibleSubmissions, lastInputTurn] = useMemo(() => {
-    if (pendingSubmissions.length === 0) return [pendingSubmissions, undefined] as const
-    const observed = observedInputs(order, nodeStore)
-    return [pendingSubmissions.filter(submission => (
-      submission.placement !== 'queued' && !observed.rpcIds.has(submission.requestId)
-    )), observed.lastInputTurn] as const
-  }, [pendingSubmissions, order, nodeStore])
-  const pendingInputs = useMemo(() => {
-    const local = new Map(visibleSubmissions.map(submission => [submission.requestId, submission]))
-    // Admitted local identities outlive their bubbles until the Inbox claim watermark.
-    const localIds = new Set(pendingSubmissions.filter(submission => submission.placement !== 'queued')
-      .map(submission => submission.requestId))
-    const pending = inboxSteering.flatMap<PendingInput>((item) => {
-      const source = item.source
-      if (source.kind !== 'user' || !('rpcId' in source)) return [item]
-      const submission = local.get(source.rpcId)
-      if (submission === undefined) return localIds.has(source.rpcId) ? [] : [item]
-      local.delete(source.rpcId)
-      return [submission]
-    })
-    return [...pending, ...local.values()]
-  }, [inboxSteering, pendingSubmissions, visibleSubmissions])
-  const deferCollapse = deferCompletedTurns
-    && !pendingInputs.some(item => 'requestId' in item && item.placement === 'transcript')
-
+  const inbox = useSession(s => s.inbox)
   const firstKey = order[0]
   const firstSeq = firstKey === undefined ? null : nodeStore.get(firstKey)?.anchorSeq ?? null
   const lastKey = order.at(-1) ?? null
-  const latestSteering = pendingInputs.findLast(item => 'source' in item)
-  const steeringId = latestSteering?.source.kind === 'user' && 'rpcId' in latestSteering.source
-    ? latestSteering.source.rpcId : latestSteering?.id ?? null
+  const openTurnHasStep = useChat(openTurnHasProgressed)
+  const admittingInputs = inbox.admitting
+  const pendingInputs = inbox.steering
+  const lastInputTurn = useMemo(
+    () => admittingInputs.length === 0 ? undefined : lastInputTurnOf(order, nodeStore),
+    [admittingInputs.length, order, nodeStore],
+  )
+  const admittingOpensExchange = admittingInputs.length > 0 && !openTurnHasStep
+  const steeringId = inbox.steeringId
+  const submissionId = inbox.latestLocalChat?.requestId ?? null
+  const submissionSteers = inbox.latestLocalChat?.steers ?? false
+  const deferCollapse = deferCompletedTurns && !admittingOpensExchange
+
   const scroll = useChatScroll({
     isOpen: openState === 'open',
     order, firstSeq, lastKey, running, loadingOlder, historyLoadStatus, hasMore, chatScroll,
     loadOlder, consumeOlder, loadThrough, deferCompletedTurns,
     lastIsUser: lastKey !== null && nodeStore.get(lastKey)?.kind === 'user',
-    steeringId,
-    submissionId: visibleSubmissions.at(-1)?.requestId ?? null,
-    submissionSteers: visibleSubmissions.at(-1)?.placement === 'steering',
+    steeringId, submissionId, submissionSteers,
     loadedTurns: turnNavigationItems,
     transcriptView,
   })
@@ -274,12 +241,11 @@ export function ChatView({
         />
       )}
       <ChatAside renderSlot={renderSlot} />
-      <div className={css.root} data-chat-following-tail={scroll.followingTail ? '' : undefined}
-        data-conversation-overscroll="none" data-conversation-scroll-anchor={scroll.followingTail ? 'none' : undefined}>
+      <div className={css.root} data-chat-following-tail={scroll.followingTail ? '' : undefined}>
         <div ref={listRef} className={css.scroll} tabIndex={-1}>
           <div ref={scroll.columnRef} className={css.column} data-chat-flow=""
             data-chat-motion={deferCompletedTurns && scroll.initialized
-              && (running || motionTail || pendingInputs.length > 0) ? '' : undefined}>
+              && (running || motionTail || pendingInputs.length > 0 || admittingInputs.length > 0) ? '' : undefined}>
             {openState === 'loading' && <div className={css.hint}>{t('chat.loadingHistory')}</div>}
             {openState === 'error' && openError !== null && (
               <div className={css.openError}>
@@ -308,6 +274,7 @@ export function ChatView({
               </div>
             )}
             <MarkdownDelegateProvider
+              selectionRef={textInteraction.selectionRef}
               getTriggerProps={getMarkdownTriggerProps}
               openFile={requestOpenFile}
               openExternalLink={openExternalLink}
@@ -315,7 +282,7 @@ export function ChatView({
               renderCode={renderCode}
             >
               {renderSlot('conversation.chat.flow', {
-                entries, pendingInputs, lastInputTurn, deferCollapse,
+                entries, admittingInputs, pendingInputs, lastInputTurn, deferCollapse,
                 cwd, openFile: requestOpenFile, revealFile: revealFile === undefined ? undefined : requestRevealFile,
                 inspectCall, inspectRequest, forkAt, loadImage,
               }, { hookContext: flowContext })}

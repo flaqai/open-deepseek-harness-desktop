@@ -191,7 +191,7 @@ describe('Loader config interpolation', () => {
     ].join('\n'))
     writeFileSync(join(dir, 'cordis.yml'), '- id: reader\n  name: ./reader.mjs\n')
     const ctx = new Context()
-    await ctx.plugin(Loader)
+    await ctx.use(Loader)
     ctx.loader.builtins.include = Include
     ctx.provide('answer', 42)
     try {
@@ -337,7 +337,7 @@ describe('Loader entry disabled interpolation', () => {
       await entry?.update({ disabled: disabledTrue })
       expect(entry?.disabled).toBe(true)
       await ctx.loader.await()
-      expect(entry?.fiber?.uid).toBeNull()
+      expect(entry?.fiber?.isDisposed).toBe(true)
       await entry?.update({ disabled: disabledFalse })
       expect(entry?.disabled).toBe(false)
       expect(entry?.fiber).toBeDefined()
@@ -384,7 +384,7 @@ describe('profile reconciliation settlement', () => {
     onTestFinished(() => ctx.fiber.dispose())
     await expect(reconcileProfilePatches(ctx, [], NAME)).rejects.toThrow('profile reload requires the root Include entry')
     // A Loader without the pinned root id is no better.
-    await ctx.plugin(Loader)
+    await ctx.use(Loader)
     await expect(reconcileProfilePatches(ctx, [], NAME)).rejects.toThrow('profile reload requires the root Include entry')
   })
 
@@ -430,7 +430,7 @@ describe('profile reconciliation settlement', () => {
     await entered.promise
     const stopped = Promise.withResolvers<undefined>()
     ctx.on('internal/plugin', (fiber) => {
-      if (fiber.uid === null && fiber.entry === entry) stopped.resolve(undefined)
+      if (fiber.isDisposed && fiber.entry === entry) stopped.resolve(undefined)
     })
     const removing = reconcileProfilePatches(ctx, [], NAME)
     await stopped.promise
@@ -532,8 +532,8 @@ describe('boot with user patches', () => {
     const basePatches = [{ id, config: { value: 'generated' } }]
     const ctx = await boot(NAME, writeTree(dir, id, asyncApply), basePatches)
     onTestFinished(() => ctx.fiber.dispose())
-    await ctx.plugin(Timer)
-    await ctx.plugin(Hmr, { root: [], ignored: [], debounce: 0 })
+    await ctx.use(Timer)
+    await ctx.use(Hmr, { root: [], ignored: [], debounce: 0 })
     const failures: Error[] = []
     const warn = vi.spyOn(ctx.logger, 'warn').mockImplementation((value: unknown) => {
       if (value instanceof Error) failures.push(value)
@@ -597,9 +597,9 @@ describe('boot with user patches', () => {
 
     const withoutInclude = new Context()
     withoutInclude.baseUrl = pathToFileURL(`${tmp()}/`).href
-    await withoutInclude.plugin(Loader)
-    await withoutInclude.plugin(Timer)
-    await withoutInclude.plugin(Hmr, { root: [], ignored: [], debounce: 0 })
+    await withoutInclude.use(Loader)
+    await withoutInclude.use(Timer)
+    await withoutInclude.use(Hmr, { root: [], ignored: [], debounce: 0 })
     await expect(watchUserPatches(withoutInclude, { binName: NAME, filename: join(tmp(), PROFILE_PATCH_FILENAME) })).rejects.toThrow('requires the root Include entry')
     await withoutInclude.fiber.dispose()
   })
@@ -609,8 +609,8 @@ describe('boot with user patches', () => {
     const filename = join(tmp(), PROFILE_PATCH_FILENAME)
     const ctx = await boot(NAME, writeTree(dir))
     try {
-      await ctx.plugin(Timer)
-      await ctx.plugin(Hmr, { root: [], ignored: [], debounce: 0 })
+      await ctx.use(Timer)
+      await ctx.use(Hmr, { root: [], ignored: [], debounce: 0 })
       const dispose = await watchUserPatches(ctx, { binName: NAME, filename })
       // Same user-layer path registered twice: the watcher refuses; not a teardown race.
       await expect(watchUserPatches(ctx, { binName: NAME, filename })).rejects.toThrow('already registered')

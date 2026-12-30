@@ -309,29 +309,29 @@ export class SlotTestRuntime {
   } = {}): Promise<SlotTestRuntime> {
     registerDomSnapshotSerializer()
     const ctx = new Context()
-    const fiber = ctx.plugin(SlotRegistry)
+    const fiber = ctx.use(SlotRegistry)
     await fiber.await()
     const runtime = new SlotTestRuntime(ctx, ctx.get('slots') as SlotRegistry)
     const access = options.access
-    if (access === undefined) await ctx.plugin(allowAllAccessPlugin).await()
+    if (access === undefined) await ctx.use(allowAllAccessPlugin).await()
     else {
       ctx.provide('remoteAccess', access)
       runtime.slots.provideRoot({ keyedHooks: {
         remoteAccess: action => access.global(action),
       } })
     }
-    const responsive = ctx.plugin(StaticUiResponsive)
+    const responsive = ctx.use(StaticUiResponsive)
     await responsive.await()
     runtime.releaseResponsive = () => runtime.stabilizer(() => responsive.dispose())
-    await ctx.plugin({ inject: [...uiSessionInject], apply: applyUiSession }).await()
-    await ctx.plugin({ inject: [...sessionStatusInject], apply: applySessionStatus }).await()
+    await ctx.use({ inject: [...uiSessionInject], apply: applyUiSession }).await()
+    await ctx.use({ inject: [...sessionStatusInject], apply: applySessionStatus }).await()
     return runtime
   }
 
   /**
    * Mount a feature plugin on a real fiber. Required services are prechecked
    * so a missing provider fails loud instead of suspending the fiber forever
-   * (deliberate load-order suspension tests use `ctx.plugin` directly).
+   * (deliberate load-order suspension tests use `ctx.use` directly).
    * @param plugin - plugin value (function, class, or `{ inject, apply }` object).
    * @param config - the plugin's `apply` config, such as a {@link syncedConfig} object for a Client face with synced fields.
    * @returns handle owning the fiber's explicit disposal.
@@ -342,7 +342,7 @@ export class SlotTestRuntime {
     if (missing.length > 0) {
       throw new Error(`mount would suspend: missing service(s) ${missing.join(', ')} — provide() them first`)
     }
-    const fiber = this.ctx.plugin(plugin, config)
+    const fiber = this.ctx.use(plugin, config)
     await this.stabilizer(async () => {
       await fiber.await()
     })

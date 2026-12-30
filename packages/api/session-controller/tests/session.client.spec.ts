@@ -887,11 +887,11 @@ describe('prompt and cancel errors', () => {
     const accepted = session.beginSubmission({ mode: 'queue', text: '继续', attachments: [] })
     await session.prompt([{ type: 'text', text: '继续' }], 'queue', undefined, accepted.requestId)
     expect(mock.log.requests('subagents/prompt')).toMatchObject([{ requestId: accepted.requestId, childSessionId: SID }])
-    expect(session.getSnapshot().pendingSubmissions.map(echo => echo.requestId)).toEqual([accepted.requestId])
+    expect(session.getSnapshot().inbox.queue).toMatchObject([{ requestId: accepted.requestId }])
 
     const refused = session.beginSubmission({ mode: 'queue', text: '附件', attachments: [] })
     await session.prompt([{ type: 'file', receiptId: 'receipt' as never }], 'queue', undefined, refused.requestId)
-    expect(session.getSnapshot().pendingSubmissions.map(echo => echo.requestId)).toEqual([accepted.requestId])
+    expect(session.getSnapshot().inbox.queue).toMatchObject([{ requestId: accepted.requestId }])
   })
 
   it('forwards continuation image parts to the subagent prompt Remote unstripped', async ({ mock, start }) => {
@@ -1069,7 +1069,8 @@ describe('prompt and cancel errors', () => {
   it('sends the complete image reference and decodes the gateway response', async ({ mock, start }) => {
     const session = await sessionBench(mock, start, SID)
     const attachment = { attachmentId: brandString<AttachmentId>('attachment-1'), mediaType: 'image/png' as const,
-      bytes: 1, width: 1, height: 1, name: 'picture.png', originalDimensions: { width: 2, height: 2 } }
+      bytes: 1, width: 1, height: 1, name: 'picture.png', originalDimensions: { width: 2, height: 2 },
+      coordinateSpace: { width: 4, height: 6 } }
     const result = await session.readAttachment(attachment)
     expect(result).toEqual({
       ok: true,

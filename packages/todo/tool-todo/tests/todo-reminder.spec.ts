@@ -4,6 +4,7 @@ import AgentRegistry, { agentEvents } from '@deepseek-ai/dsh-agent'
 import type { Agent, PreStepDecision } from '@deepseek-ai/dsh-agent'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 import {
+  createTestAgent,
   checkpointRowsOf,
   createUnpublishedSession,
   MemorySessionDataService,
@@ -57,8 +58,8 @@ async function loopHarness(reminder?: ToolTodo.ReminderConfig): Promise<Context>
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
   await mountAgentLoopTestDependencies(ctx)
-  await ctx.plugin(AgentLoop, {})
-  await ctx.plugin(ToolTodo, { allowParallelInProgress: true, ...reminder ? { reminder } : {} })
+  await ctx.use(AgentLoop, {})
+  await ctx.use(ToolTodo, { allowParallelInProgress: true, ...reminder ? { reminder } : {} })
   ctx.tools.register(defineContentToolFixture({
     name: 'probe',
     description: 'Continue the test task.',
@@ -71,13 +72,13 @@ async function loopHarness(reminder?: ToolTodo.ReminderConfig): Promise<Context>
 async function directHarness(reminder?: ToolTodo.ReminderConfig): Promise<Context> {
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
-  await ctx.plugin(AgentRegistry)
-  await ctx.plugin(MemorySessionDataService)
-  await ctx.plugin(SessionProjectionRegistry)
-  await ctx.plugin(SystemPrompt)
-  await ctx.plugin(ToolRuntime)
-  await ctx.plugin(NativeToolRegistry)
-  await ctx.plugin(ToolTodo, { allowParallelInProgress: true, ...reminder ? { reminder } : {} })
+  await ctx.use(AgentRegistry)
+  await ctx.use(MemorySessionDataService)
+  await ctx.use(SessionProjectionRegistry)
+  await ctx.use(SystemPrompt)
+  await ctx.use(ToolRuntime)
+  await ctx.use(NativeToolRegistry)
+  await ctx.use(ToolTodo, { allowParallelInProgress: true, ...reminder ? { reminder } : {} })
   return ctx
 }
 
@@ -229,7 +230,7 @@ describe('Todo update reminder scheduling', () => {
       textResponse('done'),
     ])
     ctx.llm.registerAdapter(['mock'], adapter)
-    const agent = await ctx.agentLoop.create(SessionId('threshold'), { provider: 'mock', model: 'mock' })
+    const agent = await createTestAgent(ctx, SessionId('threshold'), { provider: 'mock', model: 'mock' })
     agent.followup(createUserMessage({
       content: [{ type: 'text', text: 'Do the multi-step task.' }],
       source: { kind: 'user' },
@@ -259,7 +260,7 @@ describe('Todo update reminder scheduling', () => {
       textResponse('done'),
     ])
     ctx.llm.registerAdapter(['mock'], adapter)
-    const agent = await ctx.agentLoop.create(SessionId('cadence'), { provider: 'mock', model: 'mock' })
+    const agent = await createTestAgent(ctx, SessionId('cadence'), { provider: 'mock', model: 'mock' })
     agent.followup(createUserMessage({
       content: [{ type: 'text', text: 'Continue until done.' }],
       source: { kind: 'user' },
@@ -287,7 +288,7 @@ describe('Todo update reminder scheduling', () => {
       textResponse('done'),
     ])
     ctx.llm.registerAdapter(['mock'], adapter)
-    const agent = await ctx.agentLoop.create(SessionId('write-reset'), { provider: 'mock', model: 'mock' })
+    const agent = await createTestAgent(ctx, SessionId('write-reset'), { provider: 'mock', model: 'mock' })
     agent.followup(createUserMessage({
       content: [{ type: 'text', text: 'Update the task list as work changes.' }],
       source: { kind: 'user' },
@@ -476,7 +477,7 @@ describe('Todo update reminder scheduling', () => {
     }
 
     const loopCtx = await loopHarness({ enabled: true, intervalSteps: 1 })
-    const restrictedAgent = await loopCtx.agentLoop.create(SessionId('restricted-tool'), { provider: 'mock', model: 'mock' })
+    const restrictedAgent = await createTestAgent(loopCtx, SessionId('restricted-tool'), { provider: 'mock', model: 'mock' })
     restrictedAgent.session.append('todo/write', { todos: [{ content: 'Pending', status: 'pending' }] })
     appendAssistant(restrictedAgent.session, 1)
     restrictedAgent.ctx.tools.restrict({ deny: ['todo_write'] })
@@ -495,12 +496,12 @@ describe('Todo update reminder scheduling', () => {
   it('removes its reminder listeners on disposal', async () => {
     const ctx = new Context()
     onTestFinished(() => ctx.fiber.dispose())
-    await ctx.plugin(AgentRegistry)
-    await ctx.plugin(MemorySessionDataService)
-    await ctx.plugin(SessionProjectionRegistry)
-    await ctx.plugin(SystemPrompt)
-    await ctx.plugin(ToolRuntime)
-    const fiber = await ctx.plugin(ToolTodo, {
+    await ctx.use(AgentRegistry)
+    await ctx.use(MemorySessionDataService)
+    await ctx.use(SessionProjectionRegistry)
+    await ctx.use(SystemPrompt)
+    await ctx.use(ToolRuntime)
+    const fiber = await ctx.use(ToolTodo, {
       allowParallelInProgress: true,
       reminder: { enabled: true, intervalSteps: 1 },
     })

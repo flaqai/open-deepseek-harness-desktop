@@ -178,7 +178,7 @@ class FakeSessions implements ISessions {
   declare readonly retainInfo: ISessions['retainInfo']
   declare readonly searchResultLimit: ISessions['searchResultLimit']
   declare readonly refresh: ISessions['refresh']
-  declare readonly search: ISessions['search']
+  declare readonly searchStream: ISessions['searchStream']
   declare readonly scope: ISessions['scope']
   declare readonly scopeOf: ISessions['scopeOf']
   declare readonly sessionOf: ISessions['sessionOf']
@@ -216,6 +216,7 @@ class FakeWorkspaces implements IWorkspaces {
   declare readonly create: IWorkspaces['create']
   declare readonly updateEnvironment: IWorkspaces['updateEnvironment']
   declare readonly checkResources: IWorkspaces['checkResources']
+  readonly insideInstallationDirectory = vi.fn<IWorkspaces['insideInstallationDirectory']>(async () => false)
   declare readonly rename: IWorkspaces['rename']
   declare readonly delete: IWorkspaces['delete']
   declare readonly insertBefore: IWorkspaces['insertBefore']
@@ -951,16 +952,16 @@ describe('UiWorkspaceService', () => {
   it('reuses any blank without a requested preset and only a matching blank with one', async () => {
     const b = bench({
       sessions: sessionState([
-        summary('creator', { blank: true, cwd: '/w/a', projectionValues: { agentPreset: 'cordis' } }),
+        summary('chat', { blank: true, cwd: '/w/a', projectionValues: { agentPreset: 'chat' } }),
         summary('plain', { blank: true, cwd: '/w/a', projectionValues: { agentPreset: 'standard' } }),
       ], 'pending'),
-      workspaces: workspaceState([workspace('a', [sid('creator'), sid('plain')])]),
+      workspaces: workspaceState([workspace('a', [sid('chat'), sid('plain')])]),
     })
-    await expect(b.uiWorkspace.connectWorkspace(wid('a'))).resolves.toBe(sid('creator'))
+    await expect(b.uiWorkspace.connectWorkspace(wid('a'))).resolves.toBe(sid('chat'))
     await expect(b.uiWorkspace.connectWorkspace(wid('a'), { agentPreset: 'standard' })).resolves.toBe(sid('plain'))
     await expect(b.uiWorkspace.connectWorkspace(wid('a'), { agentPreset: 'ptc' })).resolves.toBe(sid('created-a'))
     expect(b.sessions.create.mock.calls).toEqual([
-      [{ workspaceId: wid('a'), sessionId: sid('creator') }],
+      [{ workspaceId: wid('a'), sessionId: sid('chat') }],
       [{ workspaceId: wid('a'), sessionId: sid('plain'), agentPreset: 'standard' }],
       [{ workspaceId: wid('a'), agentPreset: 'ptc' }],
     ])

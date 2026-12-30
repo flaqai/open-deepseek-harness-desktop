@@ -33,8 +33,8 @@ async function open(config: Config = {}, rules?: readonly ForgeCommandRule[]): P
 }
 
 /** Register `rules` from a new plugin fiber, whose disposal ends the registrations. */
-function registering(ctx: Context, ...rules: ForgeCommandRule[]): ReturnType<Context['plugin']> {
-  return ctx.plugin({
+function registering(ctx: Context, ...rules: ForgeCommandRule[]): ReturnType<Context['use']> {
+  return ctx.use({
     inject: ['forgeSession'],
     apply(child: Context) {
       for (const rule of rules) child.forgeSession.registerCommands(rule)
@@ -99,7 +99,7 @@ describe('forgeSession bindings', () => {
 describe('forgeSession discovery', () => {
   it('cancels a closed Session lookup and never writes its result into a same-id replacement', async () => {
     const { ctx, provider } = await open()
-    const owner = ctx.plugin({ inject: ['sessions'], apply() {} })
+    const owner = ctx.use({ inject: ['sessions'], apply() {} })
     await owner
     const session = await createLiveSession(owner.ctx, { id: brandString<SessionId>('forge-lookup-owner') })
     const warn = vi.spyOn(ctx.logger, 'warn').mockImplementation(() => {})
@@ -233,6 +233,18 @@ describe('forgeSession discovery', () => {
     expect(records(session)).toEqual([])
   })
 
+  it('logs a lookup the host refused', async () => {
+    const { ctx, provider, session } = await open()
+    const warn = vi.spyOn(ctx.logger, 'warn').mockImplementation(() => {})
+    provider.findImpl = () => Promise.resolve({ code: 'unauthenticated', message: 'fake: head branch lookup failed: Bad credentials' })
+    push(session, 'push', 'feat')
+
+    await vi.waitFor(() => {
+      expect(warn).toHaveBeenCalledWith('forge-session: change request lookup for feat failed: fake: head branch lookup failed: Bad credentials')
+    })
+    expect(records(session)).toEqual([])
+  })
+
   it('times out a lookup', async () => {
     const { ctx, provider, session } = await open({ discoveryTimeoutMs: 20 })
     const warn = vi.spyOn(ctx.logger, 'warn').mockImplementation(() => {})
@@ -300,11 +312,11 @@ describe('forgeSession watch', () => {
   it('resynchronizes existing watches when providers arrive, leave, and return', async () => {
     const ctx = new Context()
     contexts.push(ctx)
-    await ctx.plugin(SessionStore)
-    await ctx.plugin(PersistedSessionDataService)
-    await ctx.plugin(SessionProjectionRegistry)
-    await ctx.plugin(ForgeService)
-    await ctx.plugin(ForgeSessionService)
+    await ctx.use(SessionStore)
+    await ctx.use(PersistedSessionDataService)
+    await ctx.use(SessionProjectionRegistry)
+    await ctx.use(ForgeService)
+    await ctx.use(ForgeSessionService)
     await registering(ctx, GH_COMMANDS)
     await settled()
     const session = await createLiveSession(ctx, { id: brandString<SessionId>('forge-watch-resync') })
@@ -320,7 +332,7 @@ describe('forgeSession watch', () => {
     })
 
     const provider = new FakeProvider()
-    const register = () => ctx.plugin({ inject: ['forge'], apply(child: Context) { child.forge.register(provider) } })
+    const register = () => ctx.use({ inject: ['forge'], apply(child: Context) { child.forge.register(provider) } })
     const first = register()
     await first
     await vi.waitFor(() => { expect(lastList(listener)[0]?.update).toMatchObject({ snapshot: { ref: pull(7) } }) })
@@ -335,7 +347,7 @@ describe('forgeSession watch', () => {
     const calls = listener.mock.calls.length
     ctx.emit('forge/providers-changed', 'fake')
     expect(listener).toHaveBeenCalledTimes(calls)
-    expect(ctx.forge.latest(pull(7))).toBeUndefined()
+    expect(ctx.forge.status.latest(pull(7))).toBeUndefined()
   })
 
   function lastList(listener: Mock<SessionChangeRequestsListener>): readonly SessionChangeRequest[] {
@@ -348,7 +360,7 @@ describe('forgeSession watch', () => {
     const other = await createLiveSession(ctx, { id: brandString<SessionId>('forge-watch-status-other') })
     create(other, 'other', pullUrl(1))
     // Another watcher read the status before the Sessions are watched.
-    const stop = ctx.forge.watch(pull(1), () => {})
+    const stop = ctx.forge.status.watch(pull(1), () => {})
     await vi.waitFor(() => { expect(provider.fetches).toEqual([[1]]) })
     await new Promise(resolve => setTimeout(resolve, 5))
 
@@ -382,8 +394,8 @@ describe('forgeSession watch', () => {
 
     ctx.forgeSession.dismiss(session, pullUrl(1))
     expect(lastList(listener).map(entry => entry.url)).toEqual(['https://github.com/octo/demo/pull/5', pullUrl(2)])
-    expect(ctx.forge.latest(pull(1))).toBeUndefined()
-    expect(ctx.forge.latest(pull(2))).toBeDefined()
+    expect(ctx.forge.status.latest(pull(1))).toBeUndefined()
+    expect(ctx.forge.status.latest(pull(2))).toBeDefined()
     expect(ctx.forgeSession.changeRequests(session)).toEqual(lastList(listener))
   })
 
@@ -416,23 +428,23 @@ describe('forgeSession watch', () => {
     const { ctx, session } = await open()
     create(session, 'create', pullUrl(1))
     const stop = ctx.forgeSession.watch(session, () => {})
-    const fiber = ctx.plugin({
+    const fiber = ctx.use({
       inject: ['forgeSession'],
       apply(child: Context) {
         child.forgeSession.watch(session, () => {})
       },
     })
     await fiber
-    await vi.waitFor(() => { expect(ctx.forge.latest(pull(1))).toBeDefined() })
+    await vi.waitFor(() => { expect(ctx.forge.status.latest(pull(1))).toBeDefined() })
 
     stop()
-    expect(ctx.forge.latest(pull(1))).toBeDefined()
+    expect(ctx.forge.status.latest(pull(1))).toBeDefined()
     await fiber.dispose()
-    expect(ctx.forge.latest(pull(1))).toBeUndefined()
+    expect(ctx.forge.status.latest(pull(1))).toBeUndefined()
 
     create(session, 'second', pullUrl(2))
     await settle()
-    expect(ctx.forge.latest(pull(2))).toBeUndefined()
+    expect(ctx.forge.status.latest(pull(2))).toBeUndefined()
   })
 
   it('logs a listener failure and still notifies the others', async () => {
@@ -462,7 +474,7 @@ describe('forgeSession polls after commands', () => {
     create(session, 'unserved', UNSERVED)
     create(session, 'hidden', pullUrl(3))
     ctx.forgeSession.dismiss(session, pullUrl(3))
-    const announced = vi.spyOn(ForgeService.prototype, 'expectChange')
+    const announced = vi.spyOn(ctx.forge.status, 'expectChange')
     onTestFinished(() => { announced.mockRestore() })
 
     push(session, 'push', 'feat')
@@ -498,7 +510,7 @@ describe('forgeSession polls after commands', () => {
 
     const end = startShellTurn(session, [{ callId: 'merge', command: 'gh pr merge 1 --squash', output: '' }])
     await pause(5)
-    ctx.forge.refresh(pull(1))
+    ctx.forge.status.refresh(pull(1))
     await vi.waitFor(() => { expect(provider.fetches).toEqual([[1], [1]]) })
     end()
     await pause(20)
@@ -680,11 +692,11 @@ describe('forgeSession lifecycle', () => {
   it.each([0, 1.5, 2_147_483_648])('rejects discoveryTimeoutMs %s at load', async (discoveryTimeoutMs) => {
     const ctx = new Context()
     contexts.push(ctx)
-    await ctx.plugin(SessionStore)
-    await ctx.plugin(PersistedSessionDataService)
-    await ctx.plugin(SessionProjectionRegistry)
-    await ctx.plugin(ForgeService, {})
+    await ctx.use(SessionStore)
+    await ctx.use(PersistedSessionDataService)
+    await ctx.use(SessionProjectionRegistry)
+    await ctx.use(ForgeService, {})
 
-    await expect(ctx.plugin(ForgeSessionService, { discoveryTimeoutMs })).rejects.toThrow('forge-session: discoveryTimeoutMs must be a positive integer no greater than 2147483647')
+    await expect(ctx.use(ForgeSessionService, { discoveryTimeoutMs })).rejects.toThrow('forge-session: discoveryTimeoutMs must be a positive integer no greater than 2147483647')
   })
 })

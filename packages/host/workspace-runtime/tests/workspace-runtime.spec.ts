@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
+import { MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SkillRegistry from '@deepseek-ai/dsh-skill'
@@ -83,14 +84,15 @@ describe('host workspace-runtime adapter', () => {
     const ctx = new Context()
     try {
       ctx.baseUrl = 'file:///'
-      await ctx.plugin(Loader).await()
+      await ctx.use(Loader).await()
       ctx.loader.builtins.workspaceRuntime = workspaceRuntime
-      await ctx.plugin(SessionProjectionRegistry).await()
-      await ctx.plugin(AgentRegistry).await()
-      await ctx.plugin(SystemPrompt).await()
-      await ctx.plugin(SkillRegistry).await()
-      await ctx.plugin(ToolRuntime).await()
-      await ctx.plugin(NativeToolRegistry).await()
+      await ctx.use(MemorySessionDataService)
+      await ctx.use(SessionProjectionRegistry).await()
+      await ctx.use(AgentRegistry).await()
+      await ctx.use(SystemPrompt).await()
+      await ctx.use(SkillRegistry).await()
+      await ctx.use(ToolRuntime).await()
+      await ctx.use(NativeToolRegistry).await()
       await ctx.loader.root.update([{
         id: 'workspace-runtime',
         name: 'cordis:workspaceRuntime',

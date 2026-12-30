@@ -39,8 +39,8 @@ async function open(repo: string, config: Parameters<typeof bench>[1] = {}): Pro
 }
 
 /** Register `lens` from its own plugin fiber, as a third-party plugin does. */
-async function provideLens(ctx: Context, lens: ForgeLens): Promise<ReturnType<Context['plugin']>> {
-  const fiber = ctx.plugin({ inject: ['forgePanel'], apply(child: Context) { child.forgePanel.registerLens(lens) } })
+async function provideLens(ctx: Context, lens: ForgeLens): Promise<ReturnType<Context['use']>> {
+  const fiber = ctx.use({ inject: ['forgePanel'], apply(child: Context) { child.forgePanel.registerLens(lens) } })
   await fiber
   return fiber
 }
@@ -320,7 +320,7 @@ describe('forgePanel lenses over change requests', () => {
   it('reads the new side at the head and the old side at the merge base the provider names', async () => {
     const opened = await bound()
     const mergeBase = vi.fn(async () => MERGE_BASE)
-    Object.assign(opened.provider, { mergeBase })
+    Object.assign(opened.provider.code, { mergeBase })
     opened.provider.texts.set(`${HEAD}:src/a.ts`, 'export const a = 1\n')
     opened.provider.texts.set(`${MERGE_BASE}:src/a.ts`, 'const a = 1\n')
     opened.provider.texts.set(`${HEAD}:src/new.ts`, 'export new\n')
@@ -373,7 +373,7 @@ describe('forgePanel lenses over change requests', () => {
     const opened = await bound()
     const written = 'd'.repeat(40)
     const mergeBase = vi.fn(async () => MERGE_BASE)
-    Object.assign(opened.provider, { mergeBase })
+    Object.assign(opened.provider.code, { mergeBase })
     opened.provider.comparisons.set(`${MERGE_BASE}..${written}`, PATCH)
     opened.provider.texts.set(`${MERGE_BASE}:src/a.ts`, 'const a = 1\n')
     opened.provider.texts.set(`${written}:src/a.ts`, 'written\n')
@@ -403,7 +403,7 @@ describe('forgePanel lenses over change requests', () => {
     const mergeBase = vi.fn()
       .mockResolvedValueOnce({ code: 'unavailable', message: 'compare failed' })
       .mockResolvedValue(MERGE_BASE)
-    Object.assign(flaky.provider, { mergeBase })
+    Object.assign(flaky.provider.code, { mergeBase })
     flaky.provider.texts.set(`${HEAD}:src/a.ts`, 'export const a = 1\n')
     flaky.provider.texts.set(`${MERGE_BASE}:src/a.ts`, 'const a = 1\n')
     await provideLens(flaky.ctx, {

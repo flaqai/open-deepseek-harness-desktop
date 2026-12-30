@@ -82,7 +82,7 @@ async function bench() {
       },
     },
   } as never)
-  await ctx.plugin(SlotRegistry).await()
+  await ctx.use(SlotRegistry).await()
   const locale = new LocaleRuntime(ctx)
   ctx.provide('locale', locale)
   const slots = ctx.get('slots') as SlotRegistry
@@ -112,7 +112,7 @@ async function bench() {
 describe('ui-desktop-shell apply', () => {
   it('registers the complete community language catalog and removes it with the plugin', async () => {
     const b = await bench()
-    const fiber = b.ctx.plugin({ inject: [...inject], apply })
+    const fiber = b.ctx.use({ inject: [...inject], apply })
     await fiber.await()
     expect(b.locale.getLocale().locales.map(language => language.id)).toEqual([
       'zh', 'en', 'ru', 'es', 'fr', 'pt-BR', 'de', 'ja', 'ko',
@@ -150,7 +150,7 @@ describe('ui-desktop-shell apply', () => {
     const startSession = vi.fn()
     b.ctx.provide('uiWorkspace', { startSession } as never)
     new SettingsNavigation(b.ctx)
-    const fiber = b.ctx.plugin({ inject: [...inject], apply })
+    const fiber = b.ctx.use({ inject: [...inject], apply })
     await fiber.await()
     expect(reportState).toHaveBeenLastCalledWith(expect.objectContaining({ ready: false }))
     b.connect()
@@ -165,7 +165,7 @@ describe('ui-desktop-shell apply', () => {
   })
   it('registers nothing in an ordinary browser', async () => {
     const b = await bench()
-    const fiber = b.ctx.plugin({ inject: [...inject], apply })
+    const fiber = b.ctx.use({ inject: [...inject], apply })
     await fiber.await()
     expect(b.slots.entries('settings.general.item')).toEqual([])
     await fiber.dispose()
@@ -175,7 +175,7 @@ describe('ui-desktop-shell apply', () => {
     const returnUrl = 'http://127.0.0.1:51777/show?token=abc_DEF-123'
     window.history.replaceState(null, '', `/#dsh-desktop-return=${encodeURIComponent(returnUrl)}`)
     const b = await bench()
-    const fiber = b.ctx.plugin({ inject: [...inject], apply })
+    const fiber = b.ctx.use({ inject: [...inject], apply })
     await fiber.await()
     expect(b.slots.entries('settings.general.item')).toEqual([])
     expect(b.slots.entries('settings.action')).toEqual([])
@@ -189,7 +189,7 @@ describe('ui-desktop-shell apply', () => {
     const reportReadiness = installBridge()
     const b = await bench()
     new SettingsNavigation(b.ctx)
-    const fiber = b.ctx.plugin({ inject: [...inject], apply })
+    const fiber = b.ctx.use({ inject: [...inject], apply })
     await fiber.await()
     expect(reportReadiness).toHaveBeenCalledWith('client')
     expect(reportReadiness).not.toHaveBeenCalledWith('event-dispatch')
@@ -220,7 +220,7 @@ it('owns native editable subscriptions in the Conversation-dependent registrant 
   const stop = vi.fn()
   const subscribe = vi.fn(() => stop)
   desktopBridge.editableMenu = { subscribe, execute: vi.fn(), dismiss: vi.fn() }
-  const fiber = b.ctx.plugin({ inject: [...inject], apply })
+  const fiber = b.ctx.use({ inject: [...inject], apply })
   await fiber.await()
   expect(subscribe).not.toHaveBeenCalled()
   const registry = new EditableHistoryRegistry()

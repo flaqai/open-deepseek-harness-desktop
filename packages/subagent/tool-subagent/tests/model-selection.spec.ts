@@ -75,8 +75,8 @@ describe('dsh-tool-subagent model selection', () => {
         await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
       }
     })
-    await ctx.plugin(JsonlSessionPersistence, { root })
-    await ctx.plugin(TestSessionQuery)
+    await ctx.use(JsonlSessionPersistence, { root })
+    await ctx.use(TestSessionQuery)
     ctx.subagents.registerProvider({
       name: 'local',
       capabilities: { agentOptions: supportsOverrides, agentPreset: false, depthLimit: true },
@@ -193,7 +193,7 @@ describe('dsh-tool-subagent model selection', () => {
       const ctx = await setup({ provider: 'mock', modelSelection, modelDiscovery: true }, {
         onStart: () => { starts += 1 },
       })
-      await ctx.plugin(SubagentModelSelectionConfig, { enabled: true, allowedModels })
+      await ctx.use(SubagentModelSelectionConfig, { enabled: true, allowedModels })
 
       const ordinary = await callSubagent(ctx, { description: 'default route', prompt: 'do it' })
       expect(ordinary.isError).toBe(false)
@@ -220,13 +220,42 @@ describe('dsh-tool-subagent model selection', () => {
     }
   })
 
+  it('discovers and authorizes the same parent at each call alongside the fixed default', async () => {
+    const ctx = await setup({
+      provider: 'mock', modelSelection: true, modelDiscovery: true, parentAgentOptions: PARENT_MODEL,
+    })
+    const fixed = { provider: 'alpha', model: 'fixed' }
+    await ctx.use(SubagentModelSelectionConfig, {
+      enabled: true, defaultModel: fixed, allowedModels: [], allowParentModel: true,
+    })
+    ctx.llm.registerAdapter(['alpha'], new MockAdapter([], REASONING))
+    const agent = modelSelectionSetupAgent(ctx)
+    const discover = (model: string) => executeToolFixture(ctx, {
+      signal: new AbortController().signal,
+      callId: brandString<ToolCallId>(`discover-${model}`),
+      name: 'list_subagent_models', arguments: { provider: 'alpha', model }, agent,
+    })
+    const start = (model: string) => callSubagent(ctx, {
+      description: 'selected model', prompt: 'do it', provider: 'alpha', model,
+    })
+    expect((await discover('parent-model')).isError).toBe(false)
+    expect((await start('parent-model')).isError).toBe(false)
+    agent.model.select({ provider: 'alpha', model: 'next-parent' })
+    expect((await discover('parent-model')).error?.info).toMatchObject({ code: 'MODEL_ROUTE_NOT_ALLOWED' })
+    expect((await start('parent-model')).error?.info).toMatchObject({ code: 'MODEL_ROUTE_NOT_ALLOWED' })
+    for (const model of ['next-parent', 'fixed']) {
+      expect((await discover(model)).isError).toBe(false)
+      expect((await start(model)).isError).toBe(false)
+    }
+  })
+
   it('uses the parent route when disabled Host settings retain duplicate routes', async () => {
     let starts = 0
     const parentRoute = { provider: 'alpha', model: 'parent-model' }
     const ctx = await setup({
       provider: 'mock', modelSelection: true, modelDiscovery: true, parentAgentOptions: parentRoute,
     }, { onStart: () => { starts += 1 } })
-    await ctx.plugin(SubagentModelSelectionConfig, {
+    await ctx.use(SubagentModelSelectionConfig, {
       enabled: false,
       allowedModels: [parentRoute, parentRoute],
     })
@@ -768,15 +797,15 @@ describe('dsh-tool-subagent model selection', () => {
 
   it('rejects selected routes or configured efforts when the LLM service is absent', async () => {
     const ctx = new Context()
-    await ctx.plugin(PersistedSessionDataService)
-    await ctx.plugin(SessionProjectionRegistry)
-    await ctx.plugin(SystemPrompt)
-    await ctx.plugin(ToolRuntime)
-    await ctx.plugin(NativeToolRegistry)
+    await ctx.use(PersistedSessionDataService)
+    await ctx.use(SessionProjectionRegistry)
+    await ctx.use(SystemPrompt)
+    await ctx.use(ToolRuntime)
+    await ctx.use(NativeToolRegistry)
     await mountWorkingDirectoryFixture(ctx)
-    await ctx.plugin(SubagentRuntime)
+    await ctx.use(SubagentRuntime)
     await mock.mountScriptedProvider(ctx, { name: 'mock' })
-    await ctx.plugin(tool, {
+    await ctx.use(tool, {
       provider: 'mock',
       agentOptions: {
         provider: 'alpha',
@@ -847,7 +876,7 @@ describe('dsh-tool-subagent model selection', () => {
       inheritsParentContext: true,
       onStart: started,
     })
-    await ctx.plugin(SubagentModelSelectionConfig, {
+    await ctx.use(SubagentModelSelectionConfig, {
       enabled: true, allowedModels: [{ provider: 'alpha', model: 'fast-model' }],
     })
     const agent = modelSelectionSetupAgent(ctx)

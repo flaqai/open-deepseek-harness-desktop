@@ -59,11 +59,11 @@ async function fixture(source = plugin('a'), options: { lateHmr?: boolean; packa
   const trace: string[] = []
   ctx.baseUrl = pathToFileURL(join(root, 'app')).href + '/'
   ctx.provide('manifestTrace', trace)
-  await ctx.plugin(Loader)
-  await ctx.plugin(Timer)
+  await ctx.use(Loader)
+  await ctx.use(Timer)
   const startHmr = async () => {
     const start = watchers.length
-    const fiber = (await ctx.plugin(Hmr, { root: ['../plugins'], ignored: [], debounce: 0 })).ctx.fiber
+    const fiber = (await ctx.use(Hmr, { root: ['../plugins'], ignored: [], debounce: 0 })).ctx.fiber
     return { fiber, watcher: watchers.slice(start).at(-1)! }
   }
   const initialHmr = options.lateHmr ? undefined : await startHmr()
@@ -438,7 +438,7 @@ function cachedNamespace(f: DispatchFixture, filename: string): unknown {
 function liveFibers(runtime: Plugin.Runtime | null | undefined) {
   expect(runtime).toBeDefined()
   expect(runtime).not.toBeNull()
-  return [...runtime!.fibers].filter(fiber => fiber.uid !== null)
+  return [...runtime!.fibers].filter(fiber => !fiber.isDisposed)
 }
 
 async function sharedEntryFixture(kind: 'default' | 'named') {
@@ -516,7 +516,7 @@ it('refreshes both default re-export namespaces sharing one plugin without multi
   expect(f.ctx.loader.unwrapExports(f.entry.moduleNamespace)).toBe(f.ctx.loader.unwrapExports(f.second.moduleNamespace))
   expect(f.entry.fiber?.runtime).toBe(f.second.fiber?.runtime)
   expect(liveFibers(f.entry.fiber?.runtime)).toHaveLength(2)
-  expect(oldFibers.every(fiber => fiber.uid === null)).toBe(true)
+  expect(oldFibers.every(fiber => fiber.isDisposed)).toBe(true)
   expect(f.trace.slice(before).sort()).toEqual(['start:b:2', 'start:b:2', 'stop:b', 'stop:b'])
   expect(f.warn).not.toHaveBeenCalled()
 })
@@ -537,7 +537,7 @@ it('refreshes named re-export and implementation namespaces sharing a callback w
   expect(f.ctx.loader.unwrapExports(f.entry.moduleNamespace)).not.toBe(f.ctx.loader.unwrapExports(f.second.moduleNamespace))
   expect(f.entry.fiber?.runtime).toBe(f.second.fiber?.runtime)
   expect(liveFibers(f.entry.fiber?.runtime)).toHaveLength(2)
-  expect(oldFibers.every(fiber => fiber.uid === null)).toBe(true)
+  expect(oldFibers.every(fiber => fiber.isDisposed)).toBe(true)
   expect(f.trace.slice(before).sort()).toEqual([
     'start:implementation-updated:1', 'start:implementation-updated:1', 'stop:b', 'stop:b',
   ])
@@ -568,7 +568,7 @@ it('assigns each entry its own replacement when a shared runtime splits into dis
   expect(f.entry.fiber?.runtime).not.toBe(f.second.fiber?.runtime)
   expect(liveFibers(f.entry.fiber?.runtime)).toHaveLength(1)
   expect(liveFibers(f.second.fiber?.runtime)).toHaveLength(1)
-  expect(oldFibers.every(fiber => fiber.uid === null)).toBe(true)
+  expect(oldFibers.every(fiber => fiber.isDisposed)).toBe(true)
   expect(f.trace.slice(before).sort()).toEqual(['start:a-split:1', 'start:c-split:1', 'stop:b', 'stop:b'])
   expect(f.warn).not.toHaveBeenCalled()
 })
@@ -577,7 +577,7 @@ it('restores shared entries and a programmatic instance when split replacements 
   const f = await sharedEntryFixture('default')
   const firstNamespace = f.entry.moduleNamespace
   const secondNamespace = f.second.moduleNamespace
-  const programmatic = (await f.ctx.plugin(f.firstPlugin)).ctx.fiber
+  const programmatic = (await f.ctx.use(f.firstPlugin)).ctx.fiber
   expect(programmatic.entry).toBeUndefined()
   expect(liveFibers(f.ctx.registry.get(f.firstPlugin))).toHaveLength(3)
   file(join(f.pkg, 'a.mjs'), plugin('a-split'))

@@ -26,6 +26,7 @@ import {
 } from '@deepseek-ai/dsh-client-ui-chat/client'
 import { RemoteError } from '@deepseek-ai/dsh-typert-protocol'
 import type { SessionWireEvent } from '@deepseek-ai/dsh-api-session-controller/types'
+import { sessionExecutionHost, sessionFilePath } from '../src/client/file-path.ts'
 import { SessionSeq, type SessionId } from '@deepseek-ai/dsh-session/types'
 import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
 import { createChatStore } from '../src/client/stores.ts'
@@ -339,6 +340,18 @@ describe('Chat inject API', () => {
     await injected.revealFile?.('result.png')
     expect(b.open).toHaveBeenCalledWith({ path: '/proj/result.png', action: 'reveal' })
     await b.runtime.dispose()
+  })
+
+  it('takes execution paths only from an open Session binding', async () => {
+    const b = await bench()
+    const path = sessionFilePath(b.runtime.ctx, ROOT)
+    const { injected } = b.chatViewApi(b.rootReference)
+    await b.runtime.sessions.setProjection(ROOT, 'workingDirectoryHost', { id: 'build', cwd: '/remote' })
+    expect(sessionExecutionHost(b.runtime.ctx, ROOT)?.id).toBe('build')
+    expect(path('a.ts')).toBe('/remote/a.ts')
+    await injected.revealFile?.('result.png')
+    expect(b.open).not.toHaveBeenCalled()
+    expect(sessionExecutionHost(b.runtime.ctx, 'closed' as SessionId)).toBeUndefined()
   })
 
   it('resolves relative file paths against the Session\'s current working directory', async () => {

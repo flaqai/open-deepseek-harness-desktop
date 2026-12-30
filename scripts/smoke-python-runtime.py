@@ -947,7 +947,8 @@ def smoke_cua_skill(base_url: str, executable: Path | None) -> None:
         assert not reply.get("is_error"), reply
         expected = asset.read_text(encoding="utf-8").rstrip()
         content = message_text(reply["content"]).replace("\r\n", "\n")
-        assert f"<skill_instructions>\n{expected}\n</skill_instructions>" in content
+        assert "<skill_instructions>\n# CUA API reference and platform rules\n\n" in content
+        assert f"\n\n{expected}\n</skill_instructions>" in content
 
 
 def smoke_sdk_authoring(base_url: str, executable: Path, update_snapshots: bool) -> None:
@@ -1263,6 +1264,16 @@ def assert_installed_wheel_environment() -> Path:
     runtime_files = importlib.metadata.files("deepseek-harness-runtime-bin") or []
     if not any(Path(file).name == executable.name for file in runtime_files):
         raise AssertionError(f"runtime executable is absent from installed distribution records: {executable}")
+    if sys.platform == "linux":
+        # An installed launcher must run even on hosts without Landlock support.
+        probe = subprocess.run(
+            [f"{executable}-landlock-run", "--probe"], capture_output=True, text=True, timeout=5,
+        )
+        if probe.returncode == 0:
+            if probe.stdout.strip() not in {"landlock: fully enforced", "landlock: partially enforced (older ABI)"}:
+                raise AssertionError(f"unexpected Landlock report: {probe.stdout!r}")
+        elif probe.returncode != 125 or not probe.stderr.startswith("landlock-run: landlock "):
+            raise AssertionError(f"Landlock launcher failed: {probe.returncode} {probe.stderr!r}")
     return executable
 
 
@@ -1951,7 +1962,9 @@ def smoke_sdk_restart_snapshot(base_url: str, executable: Path, update_snapshots
     """Check isolated sessions and explicit history restoration across runtime restarts."""
     from deepseek_harness import DeepSeekHarness
 
-    with tempfile.TemporaryDirectory(prefix="dsh-sdk-restart-") as temporary:
+    # Hosted Windows runners provide a workspace drive in RUNNER_TEMP while Python's temp dir can be on C:.
+    parent = os.environ.get("RUNNER_TEMP") if IS_WINDOWS else None
+    with tempfile.TemporaryDirectory(prefix="dsh-sdk-restart-", dir=parent) as temporary:
         root = Path(temporary).resolve()
         dsh_home = root / "home"
         sessions = dsh_home / "sessions"

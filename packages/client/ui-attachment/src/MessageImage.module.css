@@ -51,7 +51,7 @@
   width: 100%;
   min-height: 160px;
   max-height: 520px;
-  border-radius: 14px;
+  border-radius: var(--dsw-radius-xl);
 }
 
 .frame[data-variant='expanded'] img {

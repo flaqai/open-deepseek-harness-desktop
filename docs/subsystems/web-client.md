@@ -57,7 +57,7 @@ This pairing is not a second source of business truth. Host controllers decide d
 
 ## Conversation and presentation
 
-Web and desktop share the [Coding Tools preference](../../packages/client/ui-settings/README.md#use-this-package). It controls diagnostic Views, [available preset choices](../../packages/client/ui-agent-preset/README.md), changed-file cards, and the builtin HTML preview policy without changing Session records.
+Web and desktop share the [Coding Tools preference](../../packages/client/ui-settings/README.md#use-this-package). It controls diagnostic Views, changed-file cards, and the builtin HTML preview policy without changing Session records.
 
 `ui-session` installs the Session scope adapter and publishes `useSessions`, `useSessionRetainInfo`, `useSessionAccess`, `useSession`, `sessionId`, `useProjection`, and the Session-scope `useAccess` over the [remote-access](../../packages/api/remote-access/README.md) Client service. `SessionProvider` inherits an outer binding or binds an explicit `SessionReference`, so concurrent subtrees can target different Sessions. [`ui-session-status`](../../packages/client/ui-session-status/README.md) publishes `useSessionStatus` from the `ctx.uiSession.sessionStatus` table of running state, the effective pending interaction, and reading reminders that its Host face keeps for every Client of one Host. Domain adapters add further standard sources without putting React hooks on the model objects.
 
@@ -108,9 +108,9 @@ A follow generation starts with `type: 'baseline'` and every accessible record i
 
 ## Package boundaries
 
-Feature plugin packages may share declarations through `import type`; they do not runtime-import or re-export another feature plugin's values. Cross-package behavior uses injected Cordis services, and cross-package UI uses Slots. Target-specific Conversation Definitions, projection helpers, and final view data stay with their target package even when Chat and Trajectory intentionally implement parallel logic.
+Feature plugins share declarations through `import type`, behavior through injected Cordis services, and UI through Slots. A Service Provider may import a named abstract Service Definition solely to extend it directly. It declares the definition's exact `/client` entry in `dsh.client.external` so the module loader supplies the base class. Only the provider registers the service. Consumers depend on the definition, not the implementation. Other runtime imports and re-exports between feature plugins are forbidden.
 
-Shared runtime values need a narrow static owner with no feature lifecycle, such as `client/store` or a browser-safe utility package. The `/client` value exports of the dynamic plugin packages `ui-slots`, `ui-primitives`, and `ui-dockkit`, which other bundles require through their module-table rows, are a historical exception that will be reduced over time. Transport and generated API assembly may import runtime contributions because assembling one protocol is their explicit responsibility. A feature package may request the runtime values of a row under `packages/api/` through `dsh.client.external`, but never another feature plugin's row.
+Target-specific Conversation Definitions, projection helpers, and final view data stay with their target package even when Chat and Trajectory implement parallel logic. Shared runtime helpers need a narrow static owner with no feature lifecycle, such as `client/store` or a browser-safe utility package. The `/client` value exports of `ui-slots`, `ui-primitives`, and `ui-dockkit` are a historical exception. Transport and generated API assemblies may import runtime contributions to assemble a protocol. A feature package may request a `packages/api/` row through `dsh.client.external`.
 
 Use the four detailed references according to the extension being added:
 

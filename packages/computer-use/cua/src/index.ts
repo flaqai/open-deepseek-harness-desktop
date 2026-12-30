@@ -14,7 +14,6 @@ import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import { z } from 'zod'
 import { NativeClient, NativeError, type NativeClientConfig, type NativeChannelFactory, type NativePrepareObserver } from './native-client.ts'
 import { SystemInputControl } from './system-input.ts'
-import { registerComputerUseSkill } from './skill.ts'
 import { CuaHeldInputs } from './held-inputs.ts'
 import { withHeldInputGuidance, withSystemInputGuidance } from './guidance.ts'
 import { CuaPermissionStore } from './permission-store.ts'
@@ -35,7 +34,7 @@ import { brandString } from '@deepseek-ai/dsh-brand'
 
 export { CuaAccess } from './access.ts'
 export type { CuaCompanionLauncher, CuaOperationInput, CuaOperationPrepareEvent, CuaOperationSubmitEvent, CuaStartupCapabilities } from './types.ts'
-export type { CuaPrograms } from './tool-registration.ts'
+export type { CuaProgramExtension, CuaPrograms, CuaTools } from './tool-registration.ts'
 
 const DEFAULT_BLOCK_SYSTEM_INPUT = false
 
@@ -54,15 +53,17 @@ export interface CuaConfig {
    */
   approvalTimeoutMs: number | false
   /**
-   * Preset receiving raw cua; every other Agent, with or without a preset, receives cua_run_code while its
-   * program services are available. False registers raw cua globally.
+   * False limits the provider to raw cua. Preset rows choose their tool form. Legacy string IDs
+   * enable the standalone runtime for program rows and Agents without a preset.
    */
   agentPreset: string | false
   /**
-   * Register the `computer-use` skill by default while this provider runs and a skill registry is mounted.
+   * Offer the `computer-use` skill in scopes with a CUA tool and a skill registry.
    * Set this field in Cordis configuration files. It is absent from settings forms and changes reload the provider.
    */
   offerSkill: boolean
+  /** Disclose full CUA API guidance through the `computer-use` runtime skill when `offerSkill`, `skills`, and `skill` are available. */
+  progressiveDisclosure: boolean
   /** Dedicated persistent program limits, independent of the profile's PTC runtime. */
   standaloneRunCode: CuaStandaloneRunCodeConfig
   /**
@@ -75,9 +76,9 @@ export interface CuaConfig {
     /** Unbranded digest at the profile configuration boundary; admitted by the Config schema. */
     id: string
   }>
-  /** Absolute executable inside the signed macOS helper .app; omission prepares the package-owned application. */
+  /** Absolute helper executable, inside the signed application on macOS. Omit to use the prebuilt helper. */
   helperPath?: string
-  /** Maximum time in milliseconds for native component preparation. */
+  /** Retained for existing profiles. The provider starts a prebuilt helper and ignores this timeout. */
   buildTimeoutMs: number
   /** Deadline for one native operation, including capture and AX traversal. */
   timeoutMs: number
@@ -308,7 +309,7 @@ export function installCua(ctx: Context, config: CuaConfig, backend: CuaBackend)
       }
     }
     if (preference && config.blockSystemInput === undefined && backend.capabilities.systemInput) {
-      const runtime = ctx.plugin((scope: Context, inputBlocked: boolean) => {
+      const runtime = ctx.use((scope: Context, inputBlocked: boolean) => {
         installCuaRuntime(scope, config, backend, native, access, !inputBlocked)
       }, blocked())
       yield runtime.dispose
@@ -317,8 +318,6 @@ export function installCua(ctx: Context, config: CuaConfig, backend: CuaBackend)
       yield installCuaRuntime(ctx, config, backend, native, access, backend.capabilities.systemInput === true && !blocked())
     }
   }, 'dsh-cua.provider')
-  // Providers also run without a skill registry; outside the runtime above, the skill survives system-input changes.
-  if (config.offerSkill) ctx.inject(['skills'], registerComputerUseSkill)
   return native
 }
 
@@ -378,7 +377,6 @@ function installCuaRuntime(ctx: Context, config: CuaConfig, backend: CuaBackend,
   return ctx.effect(function* () {
     if (heldInputs) yield* heldInputs.install()
     yield async () => {
-      lifetime.abort()
       await Promise.allSettled(pending.keys())
       const owners = [...ownerCleanups.values()]
       const results = await Promise.allSettled(owners.map(owner => owner.close()))
@@ -625,6 +623,8 @@ function installCuaRuntime(ctx: Context, config: CuaConfig, backend: CuaBackend,
       },
     }
     yield installCuaTools(ctx, config, tool, guidance, programGuidance, agent => heldInputs?.release(agent) ?? Promise.resolve())
+    // Stop native acquisition before asynchronous tool and service withdrawal can yield.
+    yield () => { lifetime.abort() }
   }, 'dsh-cua.runtime')
 }
 
@@ -660,6 +660,8 @@ declare module '@deepseek-ai/cordis' {
     }
     /** Companion launch of the loaded platform provider; absent where its helper holds no grant worth sharing. */
     cuaCompanionLauncher: CuaCompanionLauncher
+    /** Bundled capture helper executable path from a platform provider that ships it outside app-cast. */
+    cuaAppCastHelperPath: string
   }
 }
 

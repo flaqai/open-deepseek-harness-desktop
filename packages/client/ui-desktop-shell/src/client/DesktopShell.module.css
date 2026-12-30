@@ -15,7 +15,7 @@
 .description, .error { color: var(--dsw-alias-label-tertiary); font-size: 12px; line-height: 18px; }
 .path { color: var(--dsw-alias-label-secondary); font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 11px; line-height: 17px; overflow-wrap: anywhere; }
 .error { color: var(--dsw-alias-state-error-primary); overflow-wrap: anywhere; }
-.selector { display: inline-flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 14px; border: 0; border-radius: 18px; background: var(--dsw-alias-bg-module-platform); color: var(--dsw-alias-label-primary); font: inherit; cursor: pointer; }
+.selector { display: inline-flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; corner-shape: round; background: var(--dsw-alias-bg-module-platform); color: var(--dsw-alias-label-primary); font: inherit; cursor: pointer; }
 .toggle { width: 42px; height: 24px; padding: 2px; border: 0; border-radius: 999px; corner-shape: round; background: color-mix(in srgb, var(--dsw-alias-label-tertiary) 38%, var(--dsw-alias-bg-base)); cursor: pointer; transition: background .16s ease; }
 .toggle > span { display: block; width: 20px; height: 20px; border-radius: 50%; corner-shape: round; background: var(--dsw-alias-community-desktop-shell-toggle-span-background-0); box-shadow: 0 1px 3px rgb(0 0 0 / 22%); transition: transform .16s ease; }
 .toggle[data-enabled='true'] { background: var(--dsw-alias-brand-primary-new-colorprimary-new-color); }
@@ -27,7 +27,7 @@
 .aboutUpdateRow .text { flex: 1 1 220px; padding-right: 0; }
 .aboutUpdateRow .actions { flex-wrap: wrap; }
 .networkSection { display: grid; gap: 12px; padding: 18px 0; border-bottom: 0.5px solid var(--dsw-alias-border-l2); }
-.networkCard { display: grid; gap: 14px; min-width: 0; padding: 16px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 14px; background: color-mix(in srgb, var(--dsw-alias-bg-module-platform) 42%, transparent); }
+.networkCard { display: grid; gap: 14px; min-width: 0; padding: 16px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-xl); background: color-mix(in srgb, var(--dsw-alias-bg-module-platform) 42%, transparent); }
 .networkHeading { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: start; }
 .networkHeading > div { display: grid; gap: 3px; min-width: 0; }
 .networkHeading strong { color: var(--dsw-alias-label-primary); font-size: 14px; line-height: 21px; }
@@ -35,7 +35,7 @@
 .networkHeading > span { max-width: 220px; padding: 4px 9px; border-radius: 999px; corner-shape: round; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 16px; overflow-wrap: anywhere; text-align: right; }
 .networkFields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 10px; min-width: 0; }
 .networkFields label { display: grid; gap: 6px; min-width: 0; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 18px; }
-.networkFields select, .networkFields input { box-sizing: border-box; width: 100%; min-width: 0; min-height: 36px; padding: 7px 10px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 9px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; }
+.networkFields select, .networkFields input { box-sizing: border-box; width: 100%; min-width: 0; min-height: 36px; padding: 7px 10px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; }
 .networkFields select:focus-visible, .networkFields input:focus-visible { outline: 2px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); outline-offset: 1px; }
 .networkActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .networkSuccess { color: var(--dsw-alias-state-success-primary); font-size: 12px; line-height: 18px; }
@@ -46,7 +46,7 @@
 .progress::-webkit-progress-value { border-radius: 999px; corner-shape: round; background: var(--dsw-alias-brand-primary-new-colorprimary-new-color); }
 .modalActions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 20px; }
 .dataHomeChoices { display: grid; gap: 10px; padding-top: 4px; }
-.dataHomeChoice { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; padding: 13px 14px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 12px; background: var(--dsw-alias-bg-base); cursor: pointer; transition: border-color .16s ease, background .16s ease, box-shadow .16s ease; }
+.dataHomeChoice { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; padding: 13px 14px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-lg); background: var(--dsw-alias-bg-base); cursor: pointer; transition: border-color .16s ease, background .16s ease, box-shadow .16s ease; }
 @media (hover: hover) {
 .dataHomeChoice:hover { border-color: var(--dsw-alias-label-tertiary); } }
 .dataHomeChoice[data-selected='true'] { border-color: var(--dsw-alias-label-primary); background: color-mix(in srgb, var(--dsw-alias-bg-module-platform) 72%, transparent); box-shadow: 0 0 0 1px var(--dsw-alias-label-primary); }
@@ -58,7 +58,7 @@
 .dataHomeChoice code { color: var(--dsw-alias-label-secondary); font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 11px; line-height: 17px; overflow-wrap: anywhere; }
 .dataHomePicker { display: flex; align-items: center; gap: 10px; min-width: 0; padding-left: 29px; }
 .dataHomePicker > span { min-width: 0; }
-.dataHomeWarning { margin: 4px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--dsw-alias-bg-module-platform); color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 18px; }
+.dataHomeWarning { margin: 4px 0 0; padding: 10px 12px; border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-module-platform); color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 18px; }
 
 @media (prefers-reduced-motion: reduce) {
   .dataHomeChoice { transition: none; }

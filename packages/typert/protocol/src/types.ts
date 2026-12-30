@@ -332,8 +332,8 @@ export interface TypertSchema<Output = unknown> {
   parse(value: unknown): Output
 }
 
-/** Native byte views reconstructed by a Remote carrier have ordinary ArrayBuffer backing. */
-export type RemoteDecoded<Value> = Value extends Uint8Array ? Uint8Array<ArrayBuffer>
+/** The browser retains unary result attachments as immutable Blobs. */
+export type RemoteDecoded<Value> = Value extends Uint8Array ? Blob
   : Value extends string | number | boolean | bigint | symbol ? Value
     : Value extends object ? { [Key in keyof Value]: RemoteDecoded<Value[Key]> } : Value
 
@@ -345,7 +345,7 @@ export type TypertCodec<Value = unknown> =
     /**
      * Decode a unary result whose fields require type-specific handling.
      * @param value - result reconstructed by the RPC carrier.
-     * @returns the validated result, retaining native byte views.
+     * @returns the validated result, retaining browser Blob attachments.
      */
     readonly decode?: ((value: unknown) => unknown) | undefined
     /**
@@ -942,16 +942,4 @@ export interface TypertRegistryContract {
   readonly lookups: TypertLookupRegistry
   readonly contexts: TypertContextRegistry
   readonly resources: TypertResourceRegistry
-}
-
-declare module '@deepseek-ai/cordis' {
-  interface Context {
-    typert: TypertRegistryContract
-    /**
-     * The Remote call this Context was derived for, or `undefined` on a
-     * Context no Remote call derived. A Service method reads it as
-     * `this.ctx.invocation`.
-     */
-    readonly invocation: RemoteInvocation | undefined
-  }
 }

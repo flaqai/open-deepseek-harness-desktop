@@ -75,5 +75,5 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     execute: () => Promise.resolve(dependencies),
     presentCall: () => ({ card: 'generic', title: 'Load workspace dependencies', kind: 'read' }),
   }))
-  if (config.office === true) await ctx.plugin(officeSkills, { pythonEnvironment: 'workspace-dependencies' })
+  if (config.office === true) await ctx.use(officeSkills, { pythonEnvironment: 'workspace-dependencies' })
 }

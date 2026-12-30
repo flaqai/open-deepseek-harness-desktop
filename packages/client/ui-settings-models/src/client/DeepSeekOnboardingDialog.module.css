@@ -13,7 +13,7 @@
   margin-top: 16px;
   padding: 12px 14px;
   border: 0.5px solid color-mix(in srgb, var(--dsw-alias-border-l3) 72%, transparent);
-  border-radius: 12px;
+  border-radius: var(--dsw-radius-lg);
   background: color-mix(in srgb, var(--dsw-alias-bg-module-platform) 86%, transparent);
 }
 

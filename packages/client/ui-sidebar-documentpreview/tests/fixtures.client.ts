@@ -30,9 +30,8 @@ import { createTextStore } from '../src/client/store.ts'
 import type { TextStore } from '../src/client/store.ts'
 import type { DocumentPreviewProps } from '../src/client/document/contract.ts'
 import type { CodeViewerInput } from '@deepseek-ai/dsh-client-ui-code-viewer/client'
-import { CodeViewer } from '@deepseek-ai/dsh-client-ui-code-viewer/src/client/CodeViewer.tsx'
-import { TextBody } from '../src/client/text/TextBody.tsx'
-import { textBodyDefinition } from '../src/client/text/index.ts'
+import { LazyCodeViewer } from '@deepseek-ai/dsh-client-ui-code-viewer/src/client/LazyCodeViewer.tsx'
+import { CODE_BODY_ID } from '../src/client/code/index.ts'
 import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit/client'
 
 type BodySlot = PropsRenderSlots<'sidebar.right.tab.document'>['renderSlot']
@@ -48,10 +47,10 @@ const emptyFindShortcut: <T>(select: (value: undefined) => T) => T = select => s
 const lightColorScheme: <T>(select: (value: 'light') => T) => T = select => select('light')
 const echoTranslate = (key: string): string => key
 
-/** Factory renderer mounting the real `CodeViewer` for `code.viewer` occurrences without keyboard or theme services. */
+/** Factory renderer mounting the real `LazyCodeViewer` for `code.viewer` occurrences without keyboard or theme services. */
 export const codeViewerFactory: PropsRenderFactories['renderFactorySlot'] = (name, input) => {
   if (name !== 'code.viewer') return createElement('div', { 'data-navigator-factory': name })
-  return createElement(CodeViewer, {
+  return createElement(LazyCodeViewer, {
     ...(input as CodeViewerInput),
     registerEditor: noopRegisterEditor,
     useFindShortcut: emptyFindShortcut,
@@ -168,6 +167,7 @@ export function harness(
   script: Record<number, RemoteResult<WorkspaceFileText>> = {},
   tabId = TAB_ID,
   address = ADDRESS,
+  host?: { id: string; cwd: string },
 ): Harness {
   const instance = createTextStore().create()
   const pages: Record<number, RemoteResult<WorkspaceFileText>> = { ...script }
@@ -183,17 +183,17 @@ export function harness(
   const tabActions = { bindCommands: vi.fn(() => vi.fn()), openResource: vi.fn(), openTab: vi.fn(), close: vi.fn(), replace: vi.fn() }
   const browser = { registered: true, directory: ROOT as string | undefined }
   const useSession: SnapshotSelectorHook<SessionSnapshot> = select => select(sessionSnapshot(SESSION))
-  const definitions = [textBodyDefinition(() => t('viewer.text'))]
-  // The document slot renders the plain body; other positions mark their input.
-  const renderSlot: TextPreviewProps['renderSlot'] = (key: string, owner: unknown, opts?: { hookContext?: unknown }) =>
-    key === 'sidebar.right.tab.document'
-      ? createElement(TextBody, {
-        ...owner as object, useTabInfo: opts?.hookContext, sessionId: SESSION, useResource,
-      } as DocumentPreviewProps)
-      : key === 'sidebar.right.tab.document.action' ? null : createElement('div', {
-        'data-slot': key,
-        'data-slot-path': (owner as { absolutePath: string }).absolutePath,
-      })
+  const definitions = [rowDefinition]
+  const renderSlot: TextPreviewProps['renderSlot'] = (key: string, owner: unknown) => {
+    if (key === 'sidebar.right.tab.document') {
+      return createElement(FixtureRows, { content: (owner as DocumentPreviewProps).content })
+    }
+    if (key === 'sidebar.right.tab.document.action') return null
+    return createElement('div', {
+      'data-slot': key,
+      'data-slot-path': (owner as { absolutePath: string }).absolutePath,
+    })
+  }
   const props = (navigation: { params?: unknown; revision: number } = { revision: 1 }) => ({
     useTabInfo: () => ({
       sidebar: { expanded: true, fullscreen: false },
@@ -217,7 +217,7 @@ export function harness(
     addResource: face.addResource, setResources: face.setResources,
     useDirectoryPreviews: (select: (registered: boolean) => unknown) => select(browser.registered),
     useSession,
-    useProjection: (key: string) => key === 'workingDirectory' ? browser.directory : undefined,
+    useProjection: (key: string) => key === 'workingDirectory' ? browser.directory : host,
     useDocumentPreviews: () => definitions,
     renderSlot,
     renderFactorySlot: (key: string) => createElement('div', { 'data-navigator-factory': key }),
@@ -243,7 +243,7 @@ export function harness(
 
 /** Native byte result returned by the generated workspace Remote. */
 export function byteResult(data = new Uint8Array([0, 1, 255])): RemoteResult<DocumentFileBytes> {
-  return { ok: true, value: { absolutePath: '/host/notes', version: 'v1', offset: 0, eof: true, bytes: data.byteLength, data } }
+  return { ok: true, value: { absolutePath: '/host/notes', version: 'v1', offset: 0, eof: true, bytes: data.byteLength, data: new Blob([data]) } }
 }
 
 /**
@@ -260,3 +260,18 @@ export function unservedConfigForms(): never {
     whileServed: () => () => {},
   } as never
 }
+
+/** A DOM-based renderer exercises the document owner's source-row navigation without mounting CodeMirror. */
+export function FixtureRows({ content }: Pick<DocumentPreviewProps, 'content'>) {
+  if (content.kind !== 'text') return null
+  return content.pages.flatMap((page) => {
+    if (page.lines === 0) return []
+    return page.text.split('\n').map((line, index) => createElement('div', {
+      key: page.offset + index, 'data-textpreview-line': page.offset + index,
+    }, line + '\n'))
+  })
+}
+
+export const rowDefinition = {
+  id: CODE_BODY_ID, extensions: [], priority: 'builtin', title: () => 'Code', loading: 'text-pages', wrap: true, sourceLines: true,
+} as const

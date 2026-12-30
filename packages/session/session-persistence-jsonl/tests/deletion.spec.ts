@@ -138,7 +138,7 @@ async function freshRoot(): Promise<string> {
 async function mount(root: string): Promise<{ ctx: Context; persistence: SessionPersistence }> {
   const ctx = new Context()
   contexts.push(ctx)
-  await ctx.plugin(JsonlSessionPersistence, { root, compression: 'none' })
+  await ctx.use(JsonlSessionPersistence, { root, compression: 'none' })
   return { ctx, persistence: ctx.sessionPersistence }
 }
 
@@ -262,7 +262,7 @@ describe('JSONL session deletion', () => {
   it('releases held reservations at unload and reports a release failure', async () => {
     const root = await freshRoot()
     const ctx = new Context()
-    await ctx.plugin(JsonlSessionPersistence, { root, compression: 'none' })
+    await ctx.use(JsonlSessionPersistence, { root, compression: 'none' })
     const reported = vi.spyOn(ctx.logger, 'error').mockImplementation(() => undefined)
     await stored(ctx.sessionPersistence, 'held-at-unload')
     const reservation = await ctx.sessionPersistence.reserveDeletion(id('held-at-unload'))
@@ -292,9 +292,16 @@ describe('JSONL session deletion', () => {
     expect((await first.list()).map(entry => entry.header.id).sort()).toEqual(['doomed', 'neighbor'])
     expect(await readEvents(first, 'doomed')).toEqual(EVENTS)
 
+    const batches: (readonly SessionId[])[] = []
+    contexts[0]?.on('session-persistence/flush', (ids) => { batches.push(ids) })
+    first.drainFlushed()
+    batches.length = 0
     const reservation = await first.reserveDeletion(id('doomed'))
     await reservation.delete()
     expect(existsSync(dir)).toBe(false)
+    // Derived indexes learn of the removal through the coalesced flush notification.
+    first.drainFlushed()
+    expect(batches).toEqual([['doomed']])
     expect((await readdir(dirname(dir))).filter(isDeletionResidue)).toEqual([])
 
     for (const persistence of [first, second]) {

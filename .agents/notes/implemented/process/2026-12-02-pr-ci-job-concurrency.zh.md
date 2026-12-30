@@ -10,7 +10,7 @@ PR 检查把相互独立的作业排在为资源规划而非数据依赖引入�
 
 ## 决策
 
-[ci-workflow.spec.ts](../../../../scripts/ci-workflow.spec.ts) 中的计划峰值从十七个 worker job 提高到二十一个。该上限按现有阶段模型计入两个 publisher smoke、两条 compatibility 腿，以及和 Windows publisher smoke 并行的 Windows build。
+[ci-workflow.spec.ts](../../../../scripts/ci-workflow.spec.ts) 中的计划峰值从十七个 worker job 提高到二十二个。其中二十一个按现有阶段模型计入两个 publisher smoke、两条 compatibility 腿，以及和 Windows publisher smoke 并行的 Windows build。第二十二个是第三个基准作业，它在标准托管运行器上检查[对话样式重算基准](../testing/2026-12-26-transcript-restyle-counts.zh.md)的 macOS 和 Windows 布局。它在构建完成、构建作业已释放运行器之后才运行，使最长的 Linux 作业缩短这两种布局所需的 200 秒。
 
 从 [ci.yml](../../../../.github/workflows/ci.yml) 与 [ci-windows.yml](../../../../.github/workflows/ci-windows.yml) 中移除仅为并发而设的串行关系：
 
@@ -20,6 +20,8 @@ PR 检查把相互独立的作业排在为资源规划而非数据依赖引入�
 
 保留传递产物或决定最终结果的依赖。Linux 消费方需要[构建产物](../../../../docs/development.zh.md#typescript-project-layout)，Python 构建需要计划与 SDK wheel 包，覆盖率报告需要各分片。Windows 最终检查等待发布验证、构建、覆盖率分片、覆盖率报告与原生测试。[编译器决策](2026-11-28-typescript-7-native-compiler.zh.md)说明第二次类型检查的成本。[基准测试要求](../../../../benchmarks/AGENTS.md)独立于并发作业上限。
 
+并发上限按完整验证计算。[草稿拉取请求](../../../../docs/development.zh.md)推迟覆盖率检查、Web 快照测试和 Windows 诊断，减少重复执行的工作。基准测试和 Python 检查仍能及早发现性能和运行时打包问题。GitHub 可能将跳过的作业视为成功，因此草稿的汇总检查不使用 Linux 或 Windows 必需检查的名称。重跑可能只包含失败作业及依赖它们的作业。尝试次数可以允许执行推迟的作业，但不能证明所有作业都已运行。因此，即使草稿重跑过，标记为可供评审仍会触发两个完整工作流。转回草稿时不打断当前运行，以免重复执行未变的工作。
+
 ## 考虑过的替代方案
 
 **保留串行依赖，只提高守卫。** 不采用，因为该守卫在运行时不起作用；排队的作业仍会等待独立作业结束。
@@ -28,8 +30,10 @@ PR 检查把相互独立的作业排在为资源规划而非数据依赖引入�
 
 **提高 GitHub 或 Blacksmith 的运行器并发额度。** 这并非仓库状态，也不能消除掩盖独立工作的依赖；运行器池饱和仍需单独由运维处理。
 
-**取消上限守卫。** 不采用，因为该守卫限制共享运行器负载并使工作流拓扑可审查；新的计划最大值为二十一。
+**取消上限守卫。** 不采用，因为该守卫限制共享运行器负载并使工作流拓扑可审查；计划最大值为二十二。
 
 ## 影响
 
-相互独立的发布、兼容性、构建与 Windows 作业同时启动，检查列表不再等待仅为并发而设的依赖。声明的最大活跃 worker job 提高到二十一个，后续新增必须更新 spec 公式与共享资源理由。artifact 消费者、Python plan 与 wheel 阶段、覆盖率报表及必需判定仍保留必要排队。实际运行器可用性造成的排队不会因仓库工作流改动而消失。
+社区工作流不运行上游可选的会话升级报告。可在本地使用 `pnpm run session:upgrades verify` 校验样本集。
+
+相互独立的发布、兼容性、构建与 Windows 作业同时启动，检查列表不再等待仅为并发而设的依赖。声明的最大活跃 worker job 提高到二十二个，后续新增必须更新 spec 公式与共享资源理由。artifact 消费者、Python plan 与 wheel 阶段、覆盖率报表及必需判定仍保留必要排队。实际运行器可用性造成的排队不会因仓库工作流改动而消失。

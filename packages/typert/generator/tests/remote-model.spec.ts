@@ -1,10 +1,10 @@
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import ts from 'typescript'
 import { afterEach, describe, expect, it } from 'vitest'
-import { WorkspaceAnalyzer } from '../src/analyzer.ts'
-import type { InvocationModel } from '../src/model.ts'
+import { WorkspaceAnalyzer } from '../src/compiler/analyzer.ts'
+import type { InvocationModel } from '../src/model/model.ts'
 import { WorkspaceTypertGenerator } from '../src/workspace.ts'
 import { executableRemoteModule } from './remote-module.ts'
 
@@ -59,6 +59,141 @@ afterEach(() => {
 })
 
 describe('Remote model generation', { timeout: 60_000 }, () => {
+  it.each(['host', 'client'] as const)('rejects unresolved workspace imports in the %s source program', (face) => {
+    const root = sourceConsumer(face, "import '@fixture/remote/typert'\n")
+    const generator = new WorkspaceTypertGenerator(root, { checkDiagnostics: false, rejectBuildOutputs: true })
+    expect(() => generator.analyzeSources()).toThrow("'@fixture/remote/typert' imported by apps/consumer/index.ts")
+  })
+
+  it('accepts a workspace asset import only when the checker binds its ambient module', () => {
+    const root = sourceConsumer('client', "import '@fixture/remote/theme.css'\n")
+    const read = () => new WorkspaceAnalyzer({ root, faces: ['client'], rejectBuildOutputs: true }).analyzeSources()
+    expect(read).toThrow("'@fixture/remote/theme.css' imported by apps/consumer/index.ts")
+    writeFileSync(join(root, 'packages/domain/src/assets.d.ts'), "declare module '*.css'\n")
+    expect(read()[0]?.files).toContain('apps/consumer/index.ts')
+  })
+
+  it.each(['host', 'client'] as const)('rejects disk declarations with the Remote filename in the %s source program', (face) => {
+    const root = sourceConsumer(face, "import './lib/typert.remote-client.js'\n")
+    mkdirSync(join(root, 'apps/consumer/lib'))
+    writeFileSync(join(root, 'apps/consumer/lib/typert.remote-client.d.ts'), 'export {}\n')
+    const generator = new WorkspaceTypertGenerator(root, { checkDiagnostics: false, rejectBuildOutputs: true })
+    expect(() => generator.analyzeSources()).toThrow("imported as './lib/typert.remote-client.js' by apps/consumer/index.ts")
+  })
+
+  it.each([false, true])('resolves linked Client imports from the current Host declarations (stale output: %s)', (stale) => {
+    const root = sourceConsumer('client', "import '@fixture/remote/remote'\n")
+    if (stale) {
+      mkdirSync(join(root, 'packages/remote/lib'))
+      writeFileSync(join(root, 'packages/remote/lib/typert.remote-client.d.ts'), 'export {}\n')
+    }
+    const generator = new WorkspaceTypertGenerator(root, { checkDiagnostics: false, rejectBuildOutputs: true })
+    const { remotes } = generator.analyzeSources()
+    expect(remotes.get('@fixture/remote#goals/create')?.proxies.length).toBeGreaterThan(0)
+  })
+
+  it('checks workspace imports inside virtual Client declarations', () => {
+    const root = sourceConsumer('client', "import '@fixture/remote/remote'\n")
+    const analyzer = new WorkspaceAnalyzer({ root, faces: ['client'], rejectBuildOutputs: true })
+    const file = 'packages/remote/lib/typert.remote-client.d.ts'
+    const overlay = new Map([[file, "import '@fixture/remote/typert'\n"]])
+    expect(() => analyzer.analyzeSources(undefined, overlay)).toThrow(`'@fixture/remote/typert' imported by ${file}`)
+  })
+
+  it.each(['workspace', 'package'])('checks virtual imports through a %s link before lib exists', (link) => {
+    const root = sourceConsumer('client', 'export {}\n')
+    const file = 'packages/remote/lib/generated.d.ts'
+    let alias = 'node_modules/@fixture/remote/lib/generated.d.ts'
+    if (link === 'workspace') {
+      const parent = mkdtempSync(join(tmpdir(), 'dsh-typert-link-'))
+      temporaryRoots.push(parent)
+      symlinkSync(root, join(parent, 'workspace'), 'junction')
+      alias = join(parent, 'workspace', file)
+    }
+    const read = (specifier: string) => new WorkspaceAnalyzer({
+      root, faces: ['client'], checkDiagnostics: false, rejectBuildOutputs: true,
+    }).analyzeSources(undefined, new Map([
+      [alias, `import '${specifier}'\n`],
+      ['node_modules/external/lib/generated.d.ts', "import '@fixture/remote/typert'\n"],
+    ]))
+    expect(() => read('@fixture/remote/typert')).toThrow(`'@fixture/remote/typert' imported by ${file}`)
+    expect(read('@fixture/remote/types')[0]?.files).toContain('apps/consumer/index.ts')
+  })
+
+  it('returns source snapshots and bound proxies in one workspace query without loading runtime artifacts', () => {
+    const root = copyFixture()
+    writeFileSync(join(root, 'tsconfig.client.json'), readFileSync(join(root, 'tsconfig.host.json')))
+    const { host, client, remotes } = new WorkspaceTypertGenerator(root).analyzeSources()
+    if (!host || !client) throw new Error('Missing fixture face')
+    const generated = 'packages/remote/lib/typert.remote-client.d.ts'
+    expect(client.files).not.toContain(generated)
+    expect(client.calls.some(site => site.at.file === generated)).toBe(false)
+    expect(host.declarations.some(item => item.at.file === generated)).toBe(false)
+    expect(new Set([...remotes].map(r => r.invocation.method))).toEqual(new Set(['create', 'rename', 'watch']))
+    for (const remote of remotes) {
+      const { handler, invocation, proxies } = remote
+      if (!handler) throw new Error('Missing Host declaration')
+      expect(handler.name).toBe(invocation.method)
+      expect(host.declaration(handler.id)).toBe(handler)
+      expect(remotes.get(invocation.id)).toBe(remote)
+      expect(remotes.forHandler(handler.id)).toContain(remote)
+      expect(proxies.length).toBeGreaterThan(0)
+      for (const proxy of proxies) {
+        expect(client.declaration(proxy.id)).toBe(proxy)
+        expect(proxy.at.file).toBe(generated)
+        expect(remotes.forProxy(proxy.id)).toBe(remote)
+        expect(remotes.forHandler(proxy.id)).toEqual([])
+      }
+    }
+    expect(remotes.forProxy('missing')).toBeUndefined()
+    expect(remotes.get('missing')).toBeUndefined()
+  })
+
+  it('retains the same Remote identities when readers return only counts, even after a failed projection', () => {
+    const root = copyFixture()
+    writeFileSync(join(root, 'tsconfig.client.json'), readFileSync(join(root, 'tsconfig.host.json')))
+    const generator = new WorkspaceTypertGenerator(root)
+    const full = generator.analyzeSources()
+    expect(() => generator.analyzeSources(() => ({ roots: [], read(face) {
+      if (face.face === 'client') throw new Error('failed projection')
+      return 0
+    } }))).toThrow('failed projection')
+    const counts = generator.analyzeSources(() => ({ roots: [], read: face => face.snapshot.calls.length }))
+    const hostCount: number | undefined = counts.host
+    expect(hostCount).toBe(full.host?.calls.length)
+    expect(counts.client).toBe(full.client?.calls.length)
+    const create = counts.remotes.get('@fixture/remote#goals/create')
+    expect(create?.proxies.length).toBeGreaterThan(1)
+    expect(create?.handler?.name).toBe('create')
+    expect([...counts.remotes]).toEqual([...full.remotes])
+    expect(counts.remotes).not.toBe(full.remotes)
+    expect(JSON.parse(JSON.stringify(counts))).toEqual({ host: hostCount, client: counts.client, remotes: [...counts.remotes] })
+  })
+
+  it('keeps Host invocations without fabricating proxies for a missing Client face', () => {
+    const result = new WorkspaceTypertGenerator(copyFixture()).analyzeSources()
+    expect(result.client).toBeUndefined()
+    expect(result.remotes.get('@fixture/remote#goals/create')).toMatchObject({ handler: { name: 'create' }, proxies: [] })
+    expect(result.remotes.mapProxies(proxy => proxy.id)).toEqual([])
+  })
+
+  it('follows the emitted name through an alias and ignores a projection that discards every declaration', () => {
+    const root = copyFixture()
+    writeFileSync(join(root, 'tsconfig.client.json'), readFileSync(join(root, 'tsconfig.host.json')))
+    editFile(root, 'packages/remote/src/index.ts', source => source.replace('  @Remote\n  async create(',
+      "  @Remote('publish')\n  async create(") + '\nclass Unrelated { publish() {} }\n')
+    const workspace = new WorkspaceTypertGenerator(root).analyzeSources(() => ({ roots: [], read: () => null }))
+    expect(workspace.host).toBeNull()
+    expect(workspace.client).toBeNull()
+    const published = workspace.remotes.get('@fixture/remote#goals/publish')
+    expect(published?.handler?.name).toBe('create')
+    expect(published?.proxies.map(proxy => proxy.name)).toContain('publish')
+    expect(workspace.remotes.get('@fixture/remote#goals/create')).toBeUndefined()
+    const pairs = workspace.remotes.mapProxies((proxy, remote) => [proxy.id, remote.invocation.id])
+    expect(new Set(pairs.map(pair => pair[0])).size).toBe(pairs.length)
+    expect(pairs.filter(pair => pair[1] === published?.invocation.id)).toHaveLength(published?.proxies.length ?? 0)
+  })
+
   it('projects ordinary unary binary results and metadata without copying or freezing bytes', async () => {
     const root = copyFixture()
     editFile(root, 'packages/remote/src/types.ts', source => `${source}\nexport type BinaryFile<Data extends Uint8Array = Uint8Array> = {\n  readonly data: Data\n} & { readonly size: number }\n`)
@@ -91,12 +226,12 @@ describe('Remote model generation', { timeout: 60_000 }, () => {
 async function readBytes() {
   const result = await ctx.remote.goals.bytes()
   if (!result.ok) return
-  const data: Uint8Array<ArrayBuffer> = result.value.data
-  new Blob([data])
+  const data: Blob = result.value.data
+  await data.arrayBuffer()
   // @ts-expect-error binary results do not carry base64 strings.
   const base64: string = result.value.data
-  // @ts-expect-error the Client bytes have ordinary ArrayBuffer backing.
-  const shared: Uint8Array<SharedArrayBuffer> = result.value.data
+  // @ts-expect-error the Client exposes an immutable Blob.
+  const shared: Uint8Array = result.value.data
   void base64
   void shared
 }
@@ -174,34 +309,42 @@ export interface BinaryTree {
       if (descriptor === undefined) throw new Error(`descriptor missing: ${method}`)
       return descriptor.result
     }
-    const content = new Uint8Array([128, 255])
-    const leaf = { name: 'leaf', files: [], pair: [content], tail: ['parts', content], choice: content, variants: [], chunks: {} }
-    const value = {
-      ...leaf, content, files: [{ ...leaf, content: null }], pair: [content, { raw: content }],
-      choice: { preview: content }, variants: [{ content, size: 2 }], chunks: { 'a.b/c': content },
+    function tree<T>(content: T) {
+      const leaf = { name: 'leaf', files: [], pair: [content], tail: ['parts', content], choice: content, variants: [], chunks: {} }
+      const value = {
+        ...leaf, content, files: [{ ...leaf, content: null }], pair: [content, { raw: content }],
+        choice: { preview: content }, variants: [{ content, size: 2 }], chunks: { 'a.b/c': content },
+      }
+      return { leaf, value }
     }
-    expect(codec('tree').decode?.(value)).toEqual(value)
-    const parsed = codec('tree').decode?.(value) as typeof value
-    expect(parsed.content).toBe(content)
+    const blob = new Blob([new Uint8Array([128, 255])])
+    const { value: decoded, leaf } = tree(blob)
+    expect(() => codec('raw').decode?.(new Uint8Array())).toThrow()
+    expect(codec('raw').create().safeParse(blob).success).toBe(false)
+    expect(codec('tree').decode?.(decoded)).toEqual(decoded)
+    const parsed = codec('tree').decode?.(decoded) as typeof decoded
+    expect(parsed.content).toBe(blob)
     expect(Object.isFrozen(parsed.files)).toBe(true)
     expect(Object.isFrozen(parsed.pair)).toBe(true)
-    expect(parsed.pair[0]).toBe(content)
-    expect(parsed.variants[0]?.content).toBe(content)
-    expect(parsed.tail[1]).toBe(content)
-    expect(Object.isFrozen(content)).toBe(false)
+    expect(parsed.pair[0]).toBe(blob)
+    expect(parsed.variants[0]?.content).toBe(blob)
+    expect(parsed.tail[1]).toBe(blob)
+    expect(Object.isFrozen(blob)).toBe(false)
     expect(codec('tree').decode?.(leaf)).toEqual(leaf)
-    expect(() => codec('tree').decode?.({ ...value, files: [{ ...leaf, content: 'base64' }] })).toThrow()
-    expect(() => codec('tree').decode?.({ ...value, variants: [{ content, size: '2' }] })).toThrow()
-    expect(codec('raw').decode?.(content)).toBe(content)
+    expect(() => codec('tree').decode?.({ ...decoded, files: [{ ...leaf, content: 'base64' }] })).toThrow()
+    expect(() => codec('tree').decode?.({ ...decoded, variants: [{ content: blob, size: '2' }] })).toThrow()
+    expect(codec('raw').decode?.(blob)).toBe(blob)
     expect(codec('nullable').decode?.(null)).toBe(null)
-    expect(codec('nullable').decode?.(content)).toBe(content)
+    expect(codec('nullable').decode?.(blob)).toBe(blob)
     expect(codec('maybe').decode?.(undefined)).toBeUndefined()
-    expect(codec('maybe').decode?.(content)).toBe(content)
+    expect(codec('maybe').decode?.(blob)).toBe(blob)
     expect(() => codec('raw').decode?.([128, 255])).toThrow()
-    expect(codec('array').decode?.([content])).toEqual([content])
-    expect((codec('array').decode?.([content]) as Uint8Array[])[0]).toBe(content)
+    expect(codec('array').decode?.([blob])).toEqual([blob])
+    expect((codec('array').decode?.([blob]) as Blob[])[0]).toBe(blob)
     expect(codec('create').decode).toBeUndefined()
     expect(codec('create').encode).toBeUndefined()
+    const content = new Uint8Array([128, 255])
+    const { value } = tree(content)
     const attachments: { bytes: Uint8Array; path: readonly (string | number)[] }[] = []
     const writeBytes = (bytes: Uint8Array, path: readonly (string | number)[]): null => {
       attachments.push({ bytes, path })
@@ -264,22 +407,23 @@ import type { BinaryTree, FileName } from '@fixture/remote/types'
 async function binaryTree() {
   const result = await ctx.remote.goals.tree()
   if (!result.ok) return
+  // @ts-expect-error the Host type still uses Uint8Array.
   const tree: BinaryTree = result.value
   const name: FileName = result.value.name
   const leaf = result.value.files[0]!
-  if (leaf.content) new Blob([leaf.content])
-  const pair: readonly [Uint8Array<ArrayBuffer>, { readonly raw: Uint8Array<ArrayBuffer> }?] = leaf.pair
-  const choice: Uint8Array<ArrayBuffer> | { readonly preview: Uint8Array<ArrayBuffer> } = leaf.choice
-  const chunk: Uint8Array<ArrayBuffer> = leaf.chunks['file']!
+  if (leaf.content) await leaf.content.arrayBuffer()
+  const pair: readonly [Blob, { readonly raw: Blob }?] = leaf.pair
+  const choice: Blob | { readonly preview: Blob } = leaf.choice
+  const chunk: Blob = leaf.chunks['file']!
   // @ts-expect-error array readonly modifier is preserved.
   result.value.files.push(leaf)
   // @ts-expect-error property readonly modifier is preserved.
   result.value.name = name
   const raw = await ctx.remote.goals.raw()
-  if (raw.ok) new Blob([raw.value])
-  const maybe: Promise<RemoteResult<Uint8Array<ArrayBuffer> | void>> = ctx.remote.goals.maybe()
+  if (raw.ok) await raw.value.arrayBuffer()
+  const maybe: Promise<RemoteResult<Blob | void>> = ctx.remote.goals.maybe()
   const absent = await maybe
-  if (absent.ok && absent.value !== undefined) new Blob([absent.value])
+  if (absent.ok && absent.value !== undefined) await absent.value.arrayBuffer()
   void tree; void pair; void choice; void chunk
 }
 void binaryTree
@@ -767,7 +911,7 @@ export interface RemainingSchema {
       .toThrow('publishes Remote artifacts but has no Remote methods')
   })
 
-  it('validates Remote artifacts only on the host face of a dual-face package', () => {
+  function dualFaceFixture(): string {
     const root = copyFixture()
     const manifestPath = join(root, 'packages/remote/package.json')
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
@@ -793,11 +937,33 @@ export interface ClientMarker {
   readonly ready: boolean
 }
 `)
+    return root
+  }
 
-    const artifacts = new WorkspaceTypertGenerator(root).generate()
+  it('validates Remote artifacts only on the host face of a dual-face package', () => {
+    const artifacts = new WorkspaceTypertGenerator(dualFaceFixture()).generate()
     expect(artifacts.map(artifact => artifact.face)).toEqual(['host', 'client'])
     expect(artifacts.find(artifact => artifact.face === 'host')?.dts).not.toContain('ClientMarker')
     expect(artifacts.find(artifact => artifact.face === 'client')?.dts).toContain('ClientMarker')
+  })
+
+  it('follows the current Client declaration imports even after generating against a different resolution', () => {
+    const root = dualFaceFixture()
+    editFile(root, 'tsconfig.base.json', source => source.replace('"paths": {', `"paths": {
+      "@fixture/proxy": ["./packages/remote/lib/typert.remote-client.d.ts", "./packages/remote/src/fallback.ts"],`))
+    writeFileSync(join(root, 'packages/remote/src/fallback.ts'), 'export {}\n')
+    editFile(root, 'packages/remote/src/client.ts', source => `import '@fixture/proxy'\n${source}`)
+    // Only the generated declaration imports the types module on this face.
+    const types = 'packages/remote/src/types.ts'
+    editFile(root, types, source => `${source}\nfunction helper() {}\nexport function replay() { helper() }\n`)
+    const generator = new WorkspaceTypertGenerator(root, { rejectBuildOutputs: true })
+    generator.generate(undefined, ['client'])
+    const { client, remotes } = generator.analyzeSources()
+    expect(client?.files).toContain(types)
+    expect(client?.files).not.toContain('packages/remote/src/fallback.ts')
+    const site = client?.calls.find(call => call.at.file === types)
+    expect(client?.declaration(site?.target ?? '')?.name).toBe('helper')
+    expect(remotes.get('@fixture/remote#goals/create')?.proxies.length).toBeGreaterThan(0)
   })
 
   it.each([
@@ -1025,6 +1191,22 @@ function copyFixture(sourceRoot = fixtureRoot): string {
   const root = mkdtempSync(join(tmpdir(), 'dsh-typert-remote-model-'))
   cpSync(sourceRoot, root, { recursive: true })
   temporaryRoots.push(root)
+  return root
+}
+
+/** Apps belong to source analysis, not the Host contributor program that emits Remote declarations. */
+function sourceConsumer(face: 'host' | 'client', source: string): string {
+  const root = copyFixture()
+  const app = join(root, 'apps/consumer')
+  mkdirSync(app, { recursive: true })
+  writeFileSync(join(app, 'package.json'), JSON.stringify({ name: '@fixture/consumer' }))
+  writeFileSync(join(app, 'tsconfig.json'), JSON.stringify({ extends: '../../tsconfig.base.json', files: ['index.ts'] }))
+  writeFileSync(join(app, 'index.ts'), source)
+  const aggregate = JSON.parse(readFileSync(join(root, 'tsconfig.host.json'), 'utf8')) as { references: { path: string }[] }
+  aggregate.references.push({ path: './apps/consumer' })
+  writeFileSync(join(root, `tsconfig.${face}.json`), JSON.stringify(aggregate))
+  mkdirSync(join(root, 'node_modules/@fixture'), { recursive: true })
+  symlinkSync(join(root, 'packages/remote'), join(root, 'node_modules/@fixture/remote'), 'junction')
   return root
 }
 

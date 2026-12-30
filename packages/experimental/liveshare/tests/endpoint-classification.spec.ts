@@ -38,6 +38,15 @@ it('keeps community plugin repair and installation owner-only', () => {
 })
 
 describe('owner-only namespaces', () => {
+  it('keeps search and host-routed file and document reads owner-only', () => {
+    expect(VIEWER_ENDPOINT_CLASSES['session/searchStream']).toBe('owner-only')
+    expect(VIEWER_ENDPOINT_CLASSES['workspaceFiles/readBytes']).toBe('owner-only')
+    expect(VIEWER_ENDPOINT_CLASSES['officeKit/render']).toBe('owner-only')
+    for (const [endpoint, access] of Object.entries(VIEWER_ENDPOINT_CLASSES)) {
+      if (endpoint.startsWith('workspaceFiles/') || endpoint.startsWith('officeKit/')) expect(access, endpoint).toBe('owner-only')
+    }
+  })
+
   it('classifies every permission preset endpoint, read or write, as owner-only', () => {
     const presets = Object.entries(VIEWER_ENDPOINT_CLASSES)
       .filter(([endpoint]) => endpoint.startsWith('permissionPresets/'))

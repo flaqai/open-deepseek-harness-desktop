@@ -49,12 +49,12 @@ function betweenRows(action: () => void): void {
 async function harness(rows: readonly Row[], summaryMs = 8, workSliceMs = 8) {
   const ctx = new Context()
   contexts.add(ctx)
-  await ctx.plugin(SessionStore)
-  await ctx.plugin(PersistedSessionDataService)
-  await ctx.plugin(SessionProjectionRegistry)
-  await ctx.plugin(AgentRegistry)
+  await ctx.use(SessionStore)
+  await ctx.use(PersistedSessionDataService)
+  await ctx.use(SessionProjectionRegistry)
+  await ctx.use(AgentRegistry)
   ctx.provide('attachments', { imageLimits: TEST_IMAGE_LIMITS } as never)
-  const list = new ApiSessionList(ctx, workSliceMs)
+  const list = new ApiSessionList(ctx, workSliceMs, 100)
   await list.initialize()
   const clock = { now: 0 }
   const prepared = new Map<string, Session>()

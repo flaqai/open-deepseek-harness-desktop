@@ -148,11 +148,22 @@ reflect: ReflectService
 ### ctx.registry
 
 ```ts cordis-catalog
-/** The plugin registry. Its methods are mixed onto `ctx` (`ctx.plugin`, `ctx.inject`). */
+/** The plugin registry. Its methods are mixed onto `ctx` (`ctx.use`, `ctx.inject`). */
 registry: RegistryService
 ```
 
-插件注册表。它的方法会混入 `ctx`（`ctx.plugin`、`ctx.inject`）。
+插件注册表。它的方法会混入 `ctx`（`ctx.use`、`ctx.inject`）。
+
+[源码](../../vendor/cordis/src/context.ts)
+
+### ctx.std
+
+```ts cordis-catalog
+/** Namespace accessor exposing `std:*` services as `ctx.std.*`. */
+std: Namespace<this, 'std'>
+```
+
+暴露 `std:*` 服务的命名空间访问器，以 `ctx.std.*` 访问。
 
 [源码](../../vendor/cordis/src/context.ts)
 
