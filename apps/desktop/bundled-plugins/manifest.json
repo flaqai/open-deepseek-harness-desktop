@@ -4,12 +4,12 @@
     {
       "seedId": "dshmarket",
       "packageName": "dshmarket",
-      "version": "1.88.2",
+      "version": "1.88.11",
       "profile": "web",
       "installPolicy": "startup",
-      "registrySpec": "dshmarket@1.88.2",
-      "archive": "dshmarket-1.88.2.tgz",
-      "integrity": "sha512-CG9F7jmjTwP2YdpJ2I8cXD3UkomzOHXm4d9j7cX4Mn9flB8DKd8QIhLa3M6h0XmhhIcIftnYF0m4dQeeFaMXHw=="
+      "registrySpec": "dshmarket@1.88.11",
+      "archive": "dshmarket-1.88.11.tgz",
+      "integrity": "sha512-+XKFDwDvEc+pidRxedVB+DMb8+KXeHZ13Te1w9Jzrh+930KBpdZbAB1XvMQKuQ+VVkeF6w9e5npIfc696rgKjw=="
     },
     {
       "seedId": "xmanrui-dsh-im",
