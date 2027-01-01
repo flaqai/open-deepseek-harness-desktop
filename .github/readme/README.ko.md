@@ -12,9 +12,9 @@
 
 > [!IMPORTANT]
 >
-> **[v0.4.0-alpha.1 출시](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.4.0-alpha.1)** · [CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/odsh-v0.4.0-alpha.1) · [SHA256SUMS](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.4.0-alpha.1/SHA256SUMS)
+> **[v0.4.1-alpha.1 출시](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.4.1-alpha.1)** · [CNB](https://cnb.cool/hecoococ/open-deepseek-harness-desktop/-/releases/tag/odsh-v0.4.1-alpha.1) · [SHA256SUMS](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.4.1-alpha.1/SHA256SUMS)
 >
-> [DeepSeek Harness `dsh-v0.4.0-alpha.1`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.0-alpha.1) · DeepSeek 4.1-1017(DeepSeek-V4.1-Flash, 1017 업데이트)을 지원합니다.
+> [DeepSeek Harness `dsh-v0.4.1-alpha.1`](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.1-alpha.1) · DeepSeek 4.1-1017(DeepSeek-V4.1-Flash, 1017 업데이트)을 지원합니다.
 
 Open DeepSeek Harness Desktop는 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)를 기반으로 하는 독립적인 커뮤니티 배포판입니다. 설치 프로그램에 Node.js, pnpm, Harness 런타임이 포함되어 모델 설정, 코딩 세션, 실행 기록, 플러그인과 Skill, 외부 코딩 도구 및 IM 봇을 별도 개발 환경 없이 사용할 수 있습니다.
 
@@ -22,11 +22,11 @@ Open DeepSeek Harness Desktop는 [DeepSeek Harness](https://github.com/deepseek-
 >
 > 이 저장소는 DeepSeek의 공식 제품이 아닙니다. 현재 프리뷰 단계이므로 데이터 형식, 플러그인 호환 정책, 설치 방식이 계속 변경될 수 있습니다.
 
-## 0.4.0-alpha.1의 새로운 기능
+## 0.4.1-alpha.1의 새로운 기능
 
-- 공식 0.4.0-alpha.1을 반영해 하나의 작업 공간에 여러 폴더를 연결할 수 있습니다. 첫 마이그레이션 전에 핵심 데이터를 자동으로 백업하며, 대화와 첨부 파일도 포함할 수 있습니다.
-- 진단 자료를 민감 정보를 제거한 상태로 내보내거나 안전 모드에서 복구 도우미를 사용할 수 있습니다. 데스크톱과 웹의 사용 통계는 기본적으로 꺼져 있습니다.
-- Windows ARM64 네이티브 설치 프로그램과 휴대용 ZIP을 제공합니다. 앱 내 업데이트는 현재 아키텍처를 유지합니다.
+- DeepSeek Harness 0.4.1-alpha.1로 업데이트했습니다. 사이드바에서 이전 세션의 전체 텍스트를 검색할 수 있으며, 유휴 상태에서 인덱스를 조금씩 구축합니다.
+- 에이전트가 현재 작업 공간의 세션 기록을 검색하는 기능은 기본적으로 꺼져 있습니다.
+- 기본 세션 모드는 공식 마이그레이션 규칙을 따릅니다. 기존 사용자 지정 프리셋에서 Computer Use를 직접 활성화하세요.
 
 ## 현재 주요 기능
 
@@ -194,14 +194,14 @@ Cordis Context, Service, Symbol은 버전 번호뿐 아니라 물리 모듈의 �
 
 ## 다운로드 및 설치
 
-[GitHub Releases](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.4.0-alpha.1)에서 운영체제에 맞는 파일을 다운로드하세요.
+[GitHub Releases](https://github.com/flaqai/open-deepseek-harness-desktop/releases/tag/odsh-v0.4.1-alpha.1)에서 운영체제에 맞는 파일을 다운로드하세요.
 
 | 운영체제 | 아키텍처 | 패키지 |
 | --- | --- | --- |
 | macOS | Apple Silicon arm64 | DeepSeek-Harness-macos-arm64.dmg |
 | macOS | Intel x64 | DeepSeek-Harness-macos-x64.dmg |
-| Windows | x64 | [`DeepSeek-Harness-windows-x64.exe`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.4.0-alpha.1/DeepSeek-Harness-windows-x64.exe) / [`.zip`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.4.0-alpha.1/DeepSeek-Harness-windows-x64.zip) |
-| Windows | arm64 | [`DeepSeek-Harness-windows-arm64.exe`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.4.0-alpha.1/DeepSeek-Harness-windows-arm64.exe) / [`.zip`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.4.0-alpha.1/DeepSeek-Harness-windows-arm64.zip) |
+| Windows | x64 | [`DeepSeek-Harness-windows-x64.exe`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.4.1-alpha.1/DeepSeek-Harness-windows-x64.exe) / [`.zip`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.4.1-alpha.1/DeepSeek-Harness-windows-x64.zip) |
+| Windows | arm64 | [`DeepSeek-Harness-windows-arm64.exe`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.4.1-alpha.1/DeepSeek-Harness-windows-arm64.exe) / [`.zip`](https://github.com/flaqai/open-deepseek-harness-desktop/releases/download/odsh-v0.4.1-alpha.1/DeepSeek-Harness-windows-arm64.zip) |
 | Linux | Debian / Ubuntu x64 | DeepSeek-Harness-linux-x64.deb |
 | Linux | Fedora / RHEL x64 | DeepSeek-Harness-linux-x64.rpm |
 
